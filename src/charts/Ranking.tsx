@@ -155,6 +155,11 @@ export const Ranking = memo(function Ranking({ rows, metric, grouped, descending
 }) {
   const root = useRef<HTMLDivElement>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [prevMetric, setPrevMetric] = useState(metric);
+  if (prevMetric !== metric) {
+    setPrevMetric(metric);
+    setExpanded(null);
+  }
   const [plotWidth, setPlotWidth] = useState(300);
 
   useLayoutEffect(() => {

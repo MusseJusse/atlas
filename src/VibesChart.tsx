@@ -172,6 +172,7 @@ export const VibesChart = memo(function VibesChart({
   showBenchmarks,
   showCost,
   layoutRef,
+  onLayoutSettled,
   onPreview,
   onTogglePin,
   onClear,
@@ -183,6 +184,7 @@ export const VibesChart = memo(function VibesChart({
   showBenchmarks: boolean;
   showCost: boolean;
   layoutRef?: MutableRefObject<VibesLayoutSnapshot | null>;
+  onLayoutSettled?: () => void;
   onPreview: (family: string | null) => void;
   onTogglePin: (family: string) => void;
   onClear: () => void;
@@ -211,6 +213,10 @@ export const VibesChart = memo(function VibesChart({
   const dragRafRef = useRef(0);
   const svgRectRef = useRef<DOMRect | null>(null);
   const lastHitRef = useRef<string | null>(null);
+  // Keep hover dedupe ref synced when selection is externally cleared (e.g. Escape, Close, or background click).
+  if (activeFamily === null) lastHitRef.current = null;
+  const onLayoutSettledRef = useRef(onLayoutSettled);
+  onLayoutSettledRef.current = onLayoutSettled;
   const animTRef = useRef(showCost ? 1 : 0);
   const id = useId();
 
@@ -263,6 +269,7 @@ export const VibesChart = memo(function VibesChart({
     if (reduced || typeof requestAnimationFrame === 'undefined') {
       animTRef.current = target;
       setAnimT(target);
+      onLayoutSettledRef.current?.();
       return;
     }
 
@@ -276,6 +283,7 @@ export const VibesChart = memo(function VibesChart({
       if (Math.abs(diff) < 0.004) {
         animTRef.current = target;
         setAnimT(target);
+        onLayoutSettledRef.current?.();
         return;
       }
       // Refresh-rate-independent damping (~260ms settle on both 60Hz and 120Hz displays).
@@ -622,7 +630,10 @@ export const VibesChart = memo(function VibesChart({
           <button
             ref={rotateLeftRef}
             type="button"
-            onClick={() => setAngles((current) => ({ ...current, yaw: clamp(current.yaw - 0.16, MIN_YAW, MAX_YAW) }))}
+            onClick={() => {
+              setAngles((current) => ({ ...current, yaw: clamp(current.yaw - 0.16, MIN_YAW, MAX_YAW) }));
+              onLayoutSettledRef.current?.();
+            }}
             className="flex size-8 items-center justify-center rounded-md text-fg-2 hover:bg-thumb hover:text-fg"
             aria-label="Rotate 3D view left"
             title="Rotate left"
@@ -631,7 +642,10 @@ export const VibesChart = memo(function VibesChart({
           </button>
           <button
             type="button"
-            onClick={() => setAngles((current) => ({ ...current, yaw: clamp(current.yaw + 0.16, MIN_YAW, MAX_YAW) }))}
+            onClick={() => {
+              setAngles((current) => ({ ...current, yaw: clamp(current.yaw + 0.16, MIN_YAW, MAX_YAW) }));
+              onLayoutSettledRef.current?.();
+            }}
             className="flex size-8 items-center justify-center rounded-md text-fg-2 hover:bg-thumb hover:text-fg"
             aria-label="Rotate 3D view right"
             title="Rotate right"
@@ -644,6 +658,7 @@ export const VibesChart = memo(function VibesChart({
               onClick={() => {
                 rotateLeftRef.current?.focus({ preventScroll: true });
                 setAngles({ yaw: DEFAULT_YAW, pitch: DEFAULT_PITCH });
+                onLayoutSettledRef.current?.();
               }}
               className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-[12px] font-[500] text-fg-2 hover:bg-thumb hover:text-fg"
               aria-label="Reset 3D view angle"
@@ -722,14 +737,17 @@ export const VibesChart = memo(function VibesChart({
               flushDrag();
               setDragging(false);
               event.currentTarget.releasePointerCapture?.(event.pointerId);
+              onLayoutSettledRef.current?.();
             }
           }
         }}
         onPointerCancel={(event) => {
           if (dragState.current.pointerId === event.pointerId) {
+            const wasDragging = dragState.current.moved;
             dragState.current = { pointerId: null, startX: 0, startY: 0, lastX: 0, lastY: 0, moved: false };
             flushDrag();
             setDragging(false);
+            if (wasDragging) onLayoutSettledRef.current?.();
           }
         }}
         onPointerLeave={() => {

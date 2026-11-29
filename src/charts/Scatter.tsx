@@ -278,8 +278,8 @@ export const Scatter = memo(function Scatter({
   geometry?: ScatterGeometry;
 }) {
   const fallbackGeometry = useMemo(
-    () => (providedGeometry ? null : scatterGeometry(rows, metric, width, height, settings.labels, linear)),
-    [providedGeometry, rows, metric, width, height, settings.labels, linear],
+    () => (providedGeometry ? null : scatterGeometry(rows, metric, width, height, settings.labels, linear, settings.frontier)),
+    [providedGeometry, rows, metric, width, height, settings.labels, linear, settings.frontier],
   );
   const geometry = providedGeometry ?? fallbackGeometry!;
   const {
@@ -318,6 +318,10 @@ export const Scatter = memo(function Scatter({
   const hoverRafRef = useRef(0);
   const pendingHoverRef = useRef<ScatterRow | null | undefined>(undefined);
   const lastHoveredIdRef = useRef<string | null>(null);
+  // Keep hover dedupe ref synced when selection is externally cleared (e.g. Escape, Close, or background click).
+  if (activeModel === null && pendingHoverRef.current === undefined) {
+    lastHoveredIdRef.current = null;
+  }
   const pinnedRef = useRef(pinned);
   pinnedRef.current = pinned;
   const pointsRef = useRef(points);
@@ -382,11 +386,17 @@ export const Scatter = memo(function Scatter({
 
   const handlePointLeave = useCallback(() => {
     svgRectRef.current = null;
-    if (pinnedRef.current) return;
+    // Always clear hover state on pointer leave, even while pinned, so later dismissal doesn't revive a ghost preview.
+    if (pinnedRef.current) {
+      lastHoveredIdRef.current = null;
+      hoverRef.current(null);
+      return;
+    }
     scheduleHover(null);
   }, [scheduleHover]);
 
   const handlePointFocus = useCallback((model: ScatterRow) => {
+    if (pinnedRef.current) return;
     lastHoveredIdRef.current = model.id;
     hoverRef.current(model);
   }, []);

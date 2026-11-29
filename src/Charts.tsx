@@ -127,8 +127,8 @@ export const Chart = memo(function Chart({
 
   // Compute plot geometry once per data/dimension change; shared by Scatter/Bars, FixedBarAxis, and card placement.
   const scatterGeo = useMemo(
-    () => (prepared.scatter && validRows.length > 0 ? scatterGeometry(prepared.rows, view.metric, plotWidth, height, settings.labels, linear) : null),
-    [prepared, validRows.length, view.metric, plotWidth, height, settings.labels, linear],
+    () => (prepared.scatter && validRows.length > 0 ? scatterGeometry(prepared.rows, view.metric, plotWidth, height, settings.labels, linear, settings.frontier) : null),
+    [prepared, validRows.length, view.metric, plotWidth, height, settings.labels, linear, settings.frontier],
   );
   const barGeo = useMemo(
     () => (!prepared.scatter && !phone && validRows.length > 0 ? barGeometry(prepared.rows, view.metric, plotWidth, height, settings.grouped, settings.descending ?? false, settings.combined) : null),
@@ -140,16 +140,23 @@ export const Chart = memo(function Chart({
   const effectiveHighlight = localHighlighted ?? highlighted;
   const resolvedHighlight = effectiveHighlight && validFamilies.has(effectiveHighlight) ? effectiveHighlight : null;
 
-  const pinnedIdRef = useRef(pinnedId);
-  pinnedIdRef.current = pinnedId;
+  // Gate hover suppression on the *resolved* pin so filtering out a pinned model never locks hover.
+  const resolvedPinnedRef = useRef(pinned);
+  resolvedPinnedRef.current = pinned;
 
   const handleHover = useCallback((model: Model | null) => {
-    if (pinnedIdRef.current !== null) return;
-    const next = model?.id ?? null;
+    // Always allow clearing stale hover state on mouseleave even while pinned, so later background clicks dismiss cleanly.
+    if (model === null) {
+      setHoveredId((previous) => (previous === null ? previous : null));
+      return;
+    }
+    if (resolvedPinnedRef.current !== null) return;
+    const next = model.id;
     setHoveredId((previous) => (previous === next ? previous : next));
   }, []);
 
   const handleTogglePin = useCallback((model: Model) => {
+    setHoveredId(null);
     setPinnedId((previous) => (previous === model.id ? null : model.id));
   }, []);
 
@@ -265,8 +272,10 @@ export const Chart = memo(function Chart({
     if (
       event.target instanceof SVGRectElement &&
       event.target.classList.contains('chart-background')
-    )
+    ) {
       setPinnedId(null);
+      setHoveredId(null);
+    }
   }
 
   function clearSelection() {

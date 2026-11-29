@@ -38,6 +38,7 @@ export function scatterGeometry(
   height: number,
   labelsEnabled: boolean,
   linear: boolean,
+  frontierEnabled = true,
 ) {
   const mobile = width < 600;
   const left = mobile ? 46 : 64;
@@ -58,9 +59,9 @@ export function scatterGeometry(
   const scoreMin = Math.max(0, Math.floor((minScore - 4) / 10) * 10);
   const scoreMax = Math.ceil((maxScore + 2) / 5) * 5;
   const y = linearScale([scoreMin, scoreMax], [bottom, top]);
-  const frontier = paretoFrontier(rows, metric, (row) => row.score);
-  const frontierIds = new Set(frontier.map((row) => row.id));
-  const frontierFamilies = new Set(frontier.map((row) => row.family));
+  const frontier = frontierEnabled ? paretoFrontier(rows, metric, (row) => row.score) : [];
+  const frontierIds = frontierEnabled ? new Set(frontier.map((row) => row.id)) : new Set<string>();
+  const frontierFamilies = frontierEnabled ? new Set(frontier.map((row) => row.family)) : new Set<string>();
   const grouped = new Map<string, ScatterRow[]>();
   for (const row of rows) {
     const id = row.codingAgent ? row.id : row.family;

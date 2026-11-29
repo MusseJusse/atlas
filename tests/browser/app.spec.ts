@@ -389,3 +389,140 @@ test('vibes page supports label clicks, pin precedence, 3D cost axis, and mobile
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(await hasLabelCollision()).toBe(false);
 });
+
+test('chart pin dismissal, escape re-hover, filtered-out pin, and vibes re-hover stay responsive', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/');
+  const section = page.locator('#cost-intelligence');
+  await expect(section.locator('svg[role=group]')).toBeVisible();
+  const details = section.getByRole('complementary', { name: 'Selected configuration' });
+
+  // 1. Scatter: hover -> pin -> move to empty background -> click background dismisses card cleanly.
+  const firstPoint = section.locator('[data-point] circle:last-child').first();
+  const ptBox = (await firstPoint.boundingBox())!;
+  await page.mouse.move(ptBox.x + ptBox.width / 2, ptBox.y + ptBox.height / 2);
+  await expect(details).toBeVisible();
+  await page.mouse.click(ptBox.x + ptBox.width / 2, ptBox.y + ptBox.height / 2);
+  await expect(details.getByRole('button', { name: 'Clear selected configuration' })).toBeVisible();
+  const bg = section.locator('rect.chart-background');
+  const bgBox = (await bg.boundingBox())!;
+  await page.mouse.move(bgBox.x + 12, bgBox.y + 12);
+  await page.mouse.click(bgBox.x + 12, bgBox.y + 12);
+  await expect(details).not.toBeVisible();
+
+  // 2. Scatter: pin -> Escape -> re-hover same point re-opens preview.
+  await page.mouse.move(ptBox.x + ptBox.width / 2, ptBox.y + ptBox.height / 2);
+  await expect(details).toBeVisible();
+  await page.mouse.click(ptBox.x + ptBox.width / 2, ptBox.y + ptBox.height / 2);
+  await page.keyboard.press('Escape');
+  await expect(details).not.toBeVisible();
+  await page.mouse.move(ptBox.x + ptBox.width / 2 + 1, ptBox.y + ptBox.height / 2);
+  await expect(details).toBeVisible();
+
+  // 3. Filtered-out pin: pin Fable 5.2, deselect it in picker, then hover another visible point.
+  const fablePoint = section.locator('[data-point^="claude-fable-5-2"] circle:last-child').first();
+  const fableBox = (await fablePoint.boundingBox())!;
+  await page.mouse.click(fableBox.x + fableBox.width / 2, fableBox.y + fableBox.height / 2);
+  await expect(details).toContainText('Fable 5.2');
+  await page.locator('button[aria-controls="model-filters"]').click();
+  await page.getByRole('dialog', { name: 'Model filters' }).getByRole('button', { name: /Fable 5\.2/ }).click();
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  const otherPoint = section.locator('[data-point] circle:last-child').first();
+  const otherBox = (await otherPoint.boundingBox())!;
+  await page.mouse.move(otherBox.x + otherBox.width / 2, otherBox.y + otherBox.height / 2);
+  await expect(details).toBeVisible();
+
+  // 4. Bars: hover -> pin -> move to empty background -> click background dismisses card cleanly.
+  await page.goto('/?chart=intelligence');
+  const barSection = page.locator('#intelligence');
+  const bar = barSection.locator('rect[data-bar-segment]').first();
+  await expect(bar).toBeVisible();
+  const barBox = (await bar.boundingBox())!;
+  const barDetails = barSection.getByRole('complementary', { name: 'Selected configuration' });
+  await page.mouse.move(barBox.x + barBox.width / 2, barBox.y + Math.min(barBox.height / 2, 10));
+  await expect(barDetails).toBeVisible();
+  await page.mouse.click(barBox.x + barBox.width / 2, barBox.y + Math.min(barBox.height / 2, 10));
+  await expect(barDetails.getByRole('button', { name: 'Clear selected configuration' })).toBeVisible();
+  const barBgBox = (await barSection.locator('rect.chart-background').boundingBox())!;
+  await page.mouse.move(barBgBox.x + 12, barBgBox.y + 12);
+  await page.mouse.click(barBgBox.x + 12, barBgBox.y + 12);
+  await expect(barDetails).not.toBeVisible();
+
+  // 5. Vibes: hover -> pin -> Escape -> re-hover same dot re-opens preview.
+  await page.goto('/?page=vibes');
+  const dot = page.locator('[data-vibe-family="claude-opus-5-5"] [data-vibe-dot]');
+  await expect(dot).toBeVisible();
+  const dotBox = (await dot.boundingBox())!;
+  const vibesDetails = page.getByRole('complementary', { name: 'Selected model details' });
+  await page.mouse.move(dotBox.x + dotBox.width / 2, dotBox.y + dotBox.height / 2);
+  await expect(vibesDetails).toBeVisible();
+  await page.mouse.click(dotBox.x + dotBox.width / 2, dotBox.y + dotBox.height / 2);
+  await page.keyboard.press('Escape');
+  await expect(vibesDetails).not.toBeVisible();
+  await page.mouse.move(dotBox.x + dotBox.width / 2 + 1, dotBox.y + dotBox.height / 2);
+  await expect(vibesDetails).toBeVisible();
+});
+
+test('phone ranking resets expansion on view change and keeps axis menu above ticks', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/?chart=intelligence');
+  const firstRow = page.locator('#intelligence .ranking-row').first();
+  await expect(firstRow).toBeVisible();
+  await firstRow.click();
+  await expect(firstRow).toHaveAttribute('aria-expanded', 'true');
+
+  // Vertical axis menu must sit above the ranking axis ticks and remain clickable.
+  await page.locator('summary[aria-label^="Vertical axis"]').click();
+  const costOption = page.getByRole('group', { name: 'Vertical axis' }).getByRole('button', { name: 'Cost per task', exact: true });
+  await expect(costOption).toBeVisible();
+  await costOption.click();
+  await expect(page).toHaveURL(/chart=cost-task/);
+  await expect(page.locator('#cost-task .ranking-row[aria-expanded="true"]')).toHaveCount(0);
+});
+
+test('changelog keeps Added whole, windows All changes with focus preserved, and recovers from archive errors', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  // Simulate a transient archive fetch failure on the first attempt, then allow retry to succeed.
+  let failArchive = true;
+  await page.route('**/*changelog-archive*.json', async (route) => {
+    if (failArchive) {
+      failArchive = false;
+      await route.abort();
+      return;
+    }
+    await route.continue();
+  });
+
+  await page.goto('/?page=changelog');
+  await expect(page.getByRole('heading', { name: 'Model changes', exact: true })).toBeVisible();
+  // Added mounts whole (no virtual feed wrapper) so native Ctrl+F reaches every entry.
+  await expect(page.locator('#changelog-workspace [role="feed"]')).toHaveCount(0);
+  expect(await page.locator('#changelog-workspace article').count()).toBeGreaterThan(50);
+
+  // First attempt fails cleanly with Retry UI (no uncaught errors).
+  await page.getByRole('button', { name: 'All changes', exact: true }).click();
+  const retry = page.getByRole('button', { name: 'Retry', exact: true });
+  await expect(retry).toBeVisible();
+  await retry.click();
+
+  // Archive loads into bounded virtual feed.
+  const feed = page.locator('#changelog-workspace [role="feed"]');
+  await expect(feed).toBeVisible();
+  const mountedNodes = await page.evaluate(() => document.querySelectorAll('*').length);
+  expect(mountedNodes).toBeLessThan(2500);
+
+  // Focus an exact-value button, open it, scroll far away, and verify focus does not drop to BODY.
+  const exactBtn = feed.locator('th button[aria-expanded]').first();
+  await exactBtn.focus();
+  await exactBtn.click();
+  await expect(exactBtn).toHaveAttribute('aria-expanded', 'true');
+  await page.evaluate(() => window.scrollTo(0, 40000));
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  expect(await page.evaluate(() => document.activeElement?.tagName)).toBe('BUTTON');
+
+  // Clear only the expected browser network log from our simulated route.abort(); any runtime/unhandled error still fails.
+  const errors = browserErrors.get(page) ?? [];
+  const unexpected = errors.filter((message) => !message.includes('Failed to load resource: net::ERR_FAILED'));
+  errors.length = 0;
+  errors.push(...unexpected);
+});

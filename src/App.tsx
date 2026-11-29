@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, startTransition, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Search, Settings2 } from 'lucide-react';
 import { PricingControls } from './PricingControls';
 import { pricingDisclosure, subscriptionRows, usesSubscriptionPricing } from './data/subscriptions';
@@ -15,14 +15,14 @@ import { formatUtcDate } from './formatDate';
 import { SiteHeader } from './SiteHeader';
 import { markNavigation, usePage } from './usePage';
 import { segment, segments } from './segments';
-import { loadChangelog, loadEfficiency, loadVibes } from './routes';
+import { getLoadedPage, loadChangelog, loadEfficiency, loadVibes } from './routes';
 
 const menuItem = 'inline-flex min-h-10 w-full items-center gap-2.5 rounded-md px-2 text-[13px] text-fg hover:bg-hover';
 const menuLabel = 'px-2 pb-1 text-[13px] font-[600] text-fg';
 
-const Changelog = lazy(() => loadChangelog().then(({ Changelog }) => ({ default: Changelog })));
-const Efficiency = lazy(() => loadEfficiency().then(({ Efficiency }) => ({ default: Efficiency })));
-const Vibes = lazy(() => loadVibes().then(({ Vibes }) => ({ default: Vibes })));
+const LazyChangelog = lazy(() => loadChangelog().then(({ Changelog }) => ({ default: Changelog })));
+const LazyEfficiency = lazy(() => loadEfficiency().then(({ Efficiency }) => ({ default: Efficiency })));
+const LazyVibes = lazy(() => loadVibes().then(({ Vibes }) => ({ default: Vibes })));
 
 function currentPage() {
   return typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('page');
@@ -32,7 +32,7 @@ export function App() {
   const [page, setPage] = useState(currentPage);
 
   useEffect(() => {
-    const pop = () => setPage(currentPage());
+    const pop = () => startTransition(() => setPage(currentPage()));
     const click = (event: MouseEvent) => {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const target = event.target instanceof Element ? event.target.closest('a') : null;
@@ -46,7 +46,7 @@ export function App() {
       markNavigation();
       const nextPage = currentPage();
       if (previousPage === nextPage) window.dispatchEvent(new PopStateEvent('popstate'));
-      else setPage(nextPage);
+      else startTransition(() => setPage(nextPage));
       window.scrollTo(0, 0);
     };
     window.addEventListener('popstate', pop);
@@ -55,6 +55,7 @@ export function App() {
     const warm = () => {
       void loadEfficiency().catch(() => {});
       void loadVibes().catch(() => {});
+      void loadChangelog().catch(() => {});
     };
     const idleId = typeof window.requestIdleCallback === 'function'
       ? window.requestIdleCallback(warm, { timeout: 2500 })
@@ -67,8 +68,10 @@ export function App() {
       if (timer !== null) window.clearTimeout(timer);
     };
   }, []);
-  const Page = page === 'changelog' ? Changelog : page === 'efficiency' ? Efficiency : page === 'vibes' ? Vibes : null;
-  return Page ? (
+  const LoadedPage = getLoadedPage(page);
+  if (LoadedPage) return <LoadedPage />;
+  const LazyPage = page === 'changelog' ? LazyChangelog : page === 'efficiency' ? LazyEfficiency : page === 'vibes' ? LazyVibes : null;
+  return LazyPage ? (
     <Suspense
       fallback={
         <p className="p-7 text-[14px] text-fg-2" role="status">
@@ -76,7 +79,7 @@ export function App() {
         </p>
       }
     >
-      <Page />
+      <LazyPage />
     </Suspense>
   ) : (
     <Benchmarks />
@@ -212,8 +215,8 @@ function Benchmarks() {
           aria-label={view.label}
         >
           <h2 className="sr-only">{view.label}</h2>
-          {/* Above the chart, so focus rings on the toolbar paint over the plot instead of under it. */}
-          <div className="relative z-[1] flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2">
+          {/* Above the chart and sticky phone ranking axis (z-2), so dropdowns and focus rings paint cleanly over the plot. */}
+          <div className="relative z-[5] flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2">
             {/* Phones put both axis menus first, so switching charts never waits below a long ranking. */}
             <div className="flex flex-wrap gap-2 phone:w-full">
               <ChoiceMenu

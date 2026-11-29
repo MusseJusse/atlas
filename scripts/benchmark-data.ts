@@ -44,15 +44,36 @@ export function benchmarkData(): Plugin {
   const moduleId = '\0virtual:benchmarks';
   const source = new URL('../src/data/benchmarks.json', import.meta.url);
   const historyId = '\0virtual:changelog';
-  const historyArchiveId = '\0virtual:changelog-archive';
+  const historyArchiveUrlId = '\0virtual:changelog-archive-url';
   const historySource = new URL('../src/data/changelog.json', import.meta.url);
+  let isBuild = false;
+
+  async function loadArchiveJson() {
+    const history = historySchema.parse(JSON.parse(await readFile(historySource, 'utf8')));
+    return JSON.stringify(encodeUpdatedArchive(history));
+  }
+
   return {
     name: 'benchmark-data',
+    configResolved(config) {
+      isBuild = config.command === 'build';
+    },
+    configureServer(server) {
+      server.middlewares.use('/@changelog-archive.json', async (_req, res, next) => {
+        try {
+          const json = await loadArchiveJson();
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          res.end(json);
+        } catch (error) {
+          next(error);
+        }
+      });
+    },
     resolveId(id) {
       if (id === 'virtual:subscriptions') return '\0virtual:subscriptions';
       if (id === 'virtual:benchmarks') return moduleId;
       if (id === 'virtual:changelog') return historyId;
-      if (id === 'virtual:changelog-archive') return historyArchiveId;
+      if (id === 'virtual:changelog-archive-url') return historyArchiveUrlId;
     },
     async load(id) {
       if (id === '\0virtual:subscriptions') {
@@ -95,30 +116,18 @@ export function benchmarkData(): Plugin {
         };
         return `export default JSON.parse(${JSON.stringify(JSON.stringify(summary))});`;
       }
-      if (id === historyArchiveId) {
+      if (id === historyArchiveUrlId) {
         this.addWatchFile(fileURLToPath(historySource));
-        const history = historySchema.parse(JSON.parse(await readFile(historySource, 'utf8')));
-        const encoded = encodeUpdatedArchive(history);
-        return `const raw = JSON.parse(${JSON.stringify(JSON.stringify(encoded))});
-const s = raw.s;
-const val = (v) => Array.isArray(v) ? s[v[0]] : v;
-const archive = Object.create(null);
-for (let i = 0; i < raw.b.length; i++) {
-  const [checkedAt, rows] = raw.b[i];
-  const out = new Array(rows.length);
-  for (let j = 0; j < rows.length; j++) {
-    const r = rows[j];
-    const fs = r[3];
-    const fields = new Array(fs.length);
-    for (let k = 0; k < fs.length; k++) {
-      const f = fs[k];
-      fields[k] = { field: s[f[0]], before: val(f[1]), after: val(f[2]) };
-    }
-    out[j] = { id: s[r[0]], name: s[r[1]], effortLabel: s[r[2]], kind: 'updated', fields };
-  }
-  archive[checkedAt] = out;
-}
-export default archive;`;
+        if (isBuild) {
+          const json = await loadArchiveJson();
+          const refId = this.emitFile({
+            type: 'asset',
+            name: 'changelog-archive.json',
+            source: json,
+          });
+          return `export default import.meta.ROLLUP_FILE_URL_${refId};`;
+        }
+        return `export default "/@changelog-archive.json";`;
       }
       if (id !== moduleId) return;
       this.addWatchFile(fileURLToPath(source));

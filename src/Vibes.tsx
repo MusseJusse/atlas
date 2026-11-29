@@ -46,6 +46,7 @@ export function Vibes() {
   const [pinned, setPinned] = useState<VibeSelection | null>(null);
   const [showBenchmarks, setShowBenchmarks] = useState(false);
   const [showCost, setShowCost] = useState(false);
+  const [layoutVersion, setLayoutVersion] = useState(0);
   const [plotSize, setPlotSize] = useState({ width: 960, height: 520 });
   const chartRef = useRef<HTMLDivElement>(null);
   const picksRef = useRef<HTMLDivElement>(null);
@@ -138,7 +139,13 @@ export function Vibes() {
       compact: compactCard,
     });
     setPlacement((current) => (shallowStyleEqual(current, next) ? current : next));
-  }, [detailsBelow, activeEntry?.family, activeUseCase?.id, isPinned, showCost, showBenchmarks, plotSize, corners, compactCard]);
+  }, [detailsBelow, activeEntry?.family, activeUseCase?.id, isPinned, showCost, showBenchmarks, plotSize, corners, compactCard, layoutVersion]);
+
+  const activeFamilyRef = useRef(activeEntry?.family ?? null);
+  activeFamilyRef.current = activeEntry?.family ?? null;
+  const handleLayoutSettled = useCallback(() => {
+    if (activeFamilyRef.current !== null) setLayoutVersion((version) => version + 1);
+  }, []);
 
   const pinnedRef = useRef(pinned);
   pinnedRef.current = pinned;
@@ -387,6 +394,7 @@ export function Vibes() {
               showBenchmarks={showBenchmarks}
               showCost={showCost}
               layoutRef={layoutRef}
+              onLayoutSettled={handleLayoutSettled}
               onPreview={handlePreview}
               onTogglePin={togglePinModel}
               onClear={handleClear}

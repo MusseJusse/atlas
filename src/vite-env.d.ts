@@ -10,9 +10,9 @@ declare module 'virtual:changelog' {
   export default history;
 }
 
-declare module 'virtual:changelog-archive' {
-  const archive: import('./data/changelog').ChangelogArchive;
-  export default archive;
+declare module 'virtual:changelog-archive-url' {
+  const url: string;
+  export default url;
 }
 
 declare module 'virtual:subscriptions' {

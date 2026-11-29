@@ -13,6 +13,9 @@
       } catch {
         // Use the default light theme when storage is unavailable.
       }
+      if (/[?&]page=(changelog|efficiency|vibes)(?:&|$)/.test(location.search)) {
+        document.documentElement.dataset.routePending = '1';
+      }
     </script>
     <meta
       name="description"

@@ -7,6 +7,8 @@ import { Logo } from './Logo';
 import { browseFamilies, curatedSections, searchableFamilies, selectedOtherFamilies } from './sidebar-catalogue';
 
 const allFamilyIds = families.map((family) => family.family);
+const INITIAL_CATALOG_LIMIT = 40;
+const CATALOG_STEP = 80;
 
 const SidebarRow = memo(function SidebarRow({
   family,
@@ -65,12 +67,15 @@ export const Sidebar = memo(function Sidebar({
 }) {
   const [search, setSearch] = useState('');
   const deferredSearch = useDeferredValue(search);
+  const deferredSelected = useDeferredValue(settings.selected);
   const [browse, setBrowse] = useState(false);
   const [showOpen, setShowOpen] = useState(false);
   const [showOlder, setShowOlder] = useState(false);
+  const [catalogLimit, setCatalogLimit] = useState(INITIAL_CATALOG_LIMIT);
   const input = useRef<HTMLInputElement>(null);
   const catalog = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLElement>(null);
+  const sentinelRef = useRef<HTMLDivElement>(null);
   // "/" opens the picker straight into search; the Models button opens it on the Done button.
   const focusSearch = useRef(false);
 
@@ -132,6 +137,7 @@ export const Sidebar = memo(function Sidebar({
   }, [open, setOpen, onHighlight]);
 
   const selectedSet = useMemo(() => new Set(settings.selected), [settings.selected]);
+  const deferredSelectedSet = useMemo(() => new Set(deferredSelected), [deferredSelected]);
   const selectedRef = useRef(settings.selected);
   selectedRef.current = settings.selected;
   const selectedSetRef = useRef(selectedSet);
@@ -170,7 +176,7 @@ export const Sidebar = memo(function Sidebar({
       }
       return [{ name: 'Results', items }];
     }
-    const selectedOthers = selectedOtherFamilies(selectedSet);
+    const selectedOthers = selectedOtherFamilies(deferredSelectedSet);
     return [
       ...curatedSections,
       ...(browse || selectedOthers.length > 0
@@ -178,13 +184,38 @@ export const Sidebar = memo(function Sidebar({
             {
               name: 'Other',
               items: browse
-                ? browseFamilies(selectedSet, showOpen, showOlder)
+                ? browseFamilies(deferredSelectedSet, showOpen, showOlder)
                 : selectedOthers,
             },
           ]
         : []),
     ];
-  }, [open, query, selectedSet, browse, showOpen, showOlder]);
+  }, [open, query, deferredSelectedSet, browse, showOpen, showOlder]);
+
+  const hasMoreRows = useMemo(
+    () => sections.some((section) => (section.name === 'Other' || section.name === 'Results') && section.items.length > catalogLimit),
+    [sections, catalogLimit],
+  );
+
+  useEffect(() => {
+    setCatalogLimit(INITIAL_CATALOG_LIMIT);
+  }, [open, query, browse, showOpen, showOlder]);
+
+  useEffect(() => {
+    if (!open || !hasMoreRows || typeof IntersectionObserver === 'undefined') return;
+    const target = sentinelRef.current;
+    if (!target) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setCatalogLimit((current) => current + CATALOG_STEP);
+        }
+      },
+      { root: null, rootMargin: '400px' },
+    );
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [open, hasMoreRows, catalogLimit]);
 
   const isDefaultSelected =
     settings.selected.length === defaults.selected.length &&
@@ -292,7 +323,7 @@ export const Sidebar = memo(function Sidebar({
                       </button>
                     )}
                   </div>
-                  {section.items.map((family) => {
+                  {(section.name === 'Other' || section.name === 'Results' ? section.items.slice(0, catalogLimit) : section.items).map((family) => {
                     const selected = selectedSet.has(family.family);
                     const onFrontier = settings.frontier && selected;
                     return (
@@ -307,6 +338,11 @@ export const Sidebar = memo(function Sidebar({
                       />
                     );
                   })}
+                  {(section.name === 'Other' || section.name === 'Results') && section.items.length > catalogLimit && (
+                    <div ref={sentinelRef} className="py-1 text-center text-[11px] text-fg-3" aria-hidden="true">
+                      Showing {catalogLimit} of {section.items.length}…
+                    </div>
+                  )}
                   {section.items.length === 0 && (
                     <p className="m-0 text-[12px] text-fg-2">No models match. Try another model or lab name.</p>
                   )}

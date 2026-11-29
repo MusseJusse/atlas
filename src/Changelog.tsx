@@ -1,11 +1,15 @@
-import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, useTransition } from 'react';
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useTransition } from 'react';
+import { flushSync } from 'react-dom';
 import { ChevronDown } from 'lucide-react';
 import bundledHistory from 'virtual:changelog';
+import archiveUrl from 'virtual:changelog-archive-url';
 import {
+  decodeChangelogArchive,
   fieldLabels,
   type ChangeCounts,
   type ChangeKind,
   type ChangelogArchive,
+  type EncodedChangelogArchive,
   type FieldChange,
   type ModelChange,
   type SummaryChangeBatch,
@@ -28,8 +32,8 @@ const filters = [
 type Filter = (typeof filters)[number]['id'];
 
 /**
- * Added and Removed stay small enough to mount whole (preserving native Ctrl+F).
- * Large lists (All changes / Updated, 11,000+ entries) window to the viewport plus overscan
+ * Added and Removed stay small enough to mount whole (preserving native Ctrl+F across every row).
+ * Large archive filters (All changes / Updated, 11,000+ entries) window to the viewport plus overscan
  * so DOM size, theme switches, and scroll frames stay constant at any history scale.
  * Trade-off: native Ctrl+F only searches mounted rows inside windowed views.
  */
@@ -56,10 +60,22 @@ let loadedArchive: ChangelogArchive | null = null;
 function loadChangelogArchive(): Promise<ChangelogArchive> {
   if (loadedArchive) return Promise.resolve(loadedArchive);
   if (!archivePromise) {
-    archivePromise = import('virtual:changelog-archive').then((mod) => {
-      loadedArchive = mod.default;
-      return mod.default;
-    });
+    // Use fetch() against the emitted JSON asset so transient network failures can genuinely retry
+    // without being poisoned by the browser's ES module error cache.
+    archivePromise = fetch(archiveUrl)
+      .then((response) => {
+        if (!response.ok) throw new Error(`Failed to load change history (${response.status})`);
+        return response.json() as Promise<EncodedChangelogArchive>;
+      })
+      .then((raw) => {
+        const decoded = decodeChangelogArchive(raw);
+        loadedArchive = decoded;
+        return decoded;
+      })
+      .catch((error) => {
+        archivePromise = null;
+        throw error;
+      });
   }
   return archivePromise;
 }
@@ -325,10 +341,22 @@ function VirtualChangelogList({
   const containerRef = useRef<HTMLDivElement>(null);
   const heightsRef = useRef<Map<string, number>>(new Map());
   const observerRef = useRef<ResizeObserver | null>(null);
-  const nodeKeysRef = useRef<WeakMap<Element, string>>(new WeakMap());
+  const nodeMetaRef = useRef<WeakMap<Element, { key: string; index: number }>>(new WeakMap());
+  const pendingScrollAdjustRef = useRef(0);
   const [measureTick, setMeasureTick] = useState(0);
-  const measureRafRef = useRef(0);
   const [range, setRange] = useState(() => ({ start: 0, end: Math.min(items.length, 40) }));
+  const [focusedKey, setFocusedKey] = useState<string | null>(null);
+
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
+  const rangeRef = useRef(range);
+  rangeRef.current = range;
+
+  const indexByKey = useMemo(() => {
+    const map = new Map<string, number>();
+    for (let i = 0; i < items.length; i++) map.set(items[i]!.key, i);
+    return map;
+  }, [items]);
 
   const offsets = useMemo(() => {
     const arr = new Float64Array(items.length + 1);
@@ -342,12 +370,75 @@ function VirtualChangelogList({
 
   const offsetsRef = useRef(offsets);
   offsetsRef.current = offsets;
-  const itemsLenRef = useRef(items.length);
-  itemsLenRef.current = items.length;
+
+  // Compensate scroll position in the same layout frame when items above the viewport finish measuring.
+  useLayoutEffect(() => {
+    const delta = pendingScrollAdjustRef.current;
+    if (delta !== 0) {
+      pendingScrollAdjustRef.current = 0;
+      if (window.scrollY > 0) window.scrollBy(0, delta);
+    }
+  }, [offsets]);
+
+  // Lazily construct the item ResizeObserver so initially mounted ref callbacks observe immediately (never 0/N).
+  const getObserver = useCallback(() => {
+    if (observerRef.current || typeof ResizeObserver === 'undefined') return observerRef.current;
+    const observer = new ResizeObserver((entries) => {
+      let changed = false;
+      const currentItems = itemsRef.current;
+      const currentStart = rangeRef.current.start;
+      for (const entry of entries) {
+        const meta = nodeMetaRef.current.get(entry.target);
+        if (!meta) continue;
+        const height = Math.round(entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height);
+        if (height <= 0) continue;
+        const previous = heightsRef.current.get(meta.key) ?? currentItems[meta.index]?.estimatedHeight ?? height;
+        if (Math.abs(previous - height) > 1) {
+          heightsRef.current.set(meta.key, height);
+          changed = true;
+          // If an item above the visible viewport changed height while scrolled, keep the viewport anchored.
+          const rect = entry.target.getBoundingClientRect();
+          if (window.scrollY > 0 && (meta.index < currentStart || rect.bottom < 0)) {
+            pendingScrollAdjustRef.current += height - previous;
+          }
+        }
+      }
+      if (changed) setMeasureTick((tick) => tick + 1);
+    });
+    observerRef.current = observer;
+    return observer;
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      observerRef.current?.disconnect();
+      observerRef.current = null;
+    };
+  }, []);
+
+  // Invalidate cached offscreen heights whenever the list container width changes (e.g. desktop <-> phone resize).
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container || typeof ResizeObserver === 'undefined') return;
+    let lastWidth = Math.round(container.clientWidth);
+    const widthObserver = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      if (!entry) return;
+      const nextWidth = Math.round(entry.contentRect.width);
+      if (nextWidth > 0 && Math.abs(nextWidth - lastWidth) > 1) {
+        lastWidth = nextWidth;
+        heightsRef.current.clear();
+        pendingScrollAdjustRef.current = 0;
+        setMeasureTick((tick) => tick + 1);
+      }
+    });
+    widthObserver.observe(container);
+    return () => widthObserver.disconnect();
+  }, []);
 
   const updateWindow = useCallback(() => {
     const container = containerRef.current;
-    const count = itemsLenRef.current;
+    const count = itemsRef.current.length;
     if (!container || count === 0) {
       setRange((prev) => (prev.start === 0 && prev.end === 0 ? prev : { start: 0, end: 0 }));
       return;
@@ -365,111 +456,161 @@ function VirtualChangelogList({
   useEffect(() => {
     updateWindow();
     let raf = 0;
-    const schedule = () => {
+    const onScroll = () => {
+      const container = containerRef.current;
+      if (container) {
+        const listTop = container.getBoundingClientRect().top + window.scrollY;
+        const relTop = window.scrollY - listTop;
+        const { start, end } = rangeRef.current;
+        const currentOffsets = offsetsRef.current;
+        const winTop = currentOffsets[start] ?? 0;
+        const winBottom = currentOffsets[end] ?? 0;
+        // Large programmatic or scrollbar-thumb jumps outside current overscan commit synchronously before paint so no blank frame flashes.
+        if (relTop + window.innerHeight < winTop || relTop > winBottom) {
+          if (raf) {
+            cancelAnimationFrame(raf);
+            raf = 0;
+          }
+          flushSync(() => updateWindow());
+          return;
+        }
+      }
       if (raf) return;
       raf = requestAnimationFrame(() => {
         raf = 0;
         updateWindow();
       });
     };
-    window.addEventListener('scroll', schedule, { passive: true });
-    window.addEventListener('resize', schedule, { passive: true });
+    const onResize = () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        updateWindow();
+      });
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onResize, { passive: true });
     return () => {
-      window.removeEventListener('scroll', schedule);
-      window.removeEventListener('resize', schedule);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onResize);
       if (raf) cancelAnimationFrame(raf);
     };
   }, [updateWindow, items]);
 
-  useEffect(() => {
-    if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver((entries) => {
-      let changed = false;
-      for (const entry of entries) {
-        const key = nodeKeysRef.current.get(entry.target);
-        if (!key) continue;
-        const height = Math.round(entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height);
-        if (height > 0 && Math.abs((heightsRef.current.get(key) ?? -1) - height) > 1) {
-          heightsRef.current.set(key, height);
-          changed = true;
-        }
-      }
-      if (changed && !measureRafRef.current) {
-        measureRafRef.current = requestAnimationFrame(() => {
-          measureRafRef.current = 0;
-          setMeasureTick((tick) => tick + 1);
-        });
-      }
-    });
-    observerRef.current = observer;
-    return () => {
-      observer.disconnect();
-      observerRef.current = null;
-      if (measureRafRef.current) {
-        cancelAnimationFrame(measureRafRef.current);
-        measureRafRef.current = 0;
-      }
-    };
-  }, []);
+  const attachItemRef = useCallback(
+    (key: string, index: number, node: HTMLDivElement | null) => {
+      if (!node) return;
+      const observer = getObserver();
+      nodeMetaRef.current.set(node, { key, index });
+      observer?.observe(node);
+      return () => {
+        observer?.unobserve(node);
+      };
+    },
+    [getObserver],
+  );
 
-  const attachItemRef = useCallback((key: string, node: HTMLDivElement | null) => {
-    const observer = observerRef.current;
-    if (!node) return;
-    nodeKeysRef.current.set(node, key);
-    observer?.observe(node);
-    return () => {
-      observer?.unobserve(node);
-    };
+  // Preserve keyboard focus across scroll and expand the window ahead of Tab / Shift+Tab so focus never jumps to the footer.
+  const handleFocusCapture = useCallback(
+    (event: React.FocusEvent<HTMLDivElement>) => {
+      const wrapper = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-vkey]') : null;
+      const key = wrapper?.dataset.vkey ?? null;
+      setFocusedKey(key);
+      if (!key) return;
+      const idx = indexByKey.get(key);
+      if (idx === undefined) return;
+      const count = itemsRef.current.length;
+      setRange((prev) => {
+        let nextStart = prev.start;
+        let nextEnd = prev.end;
+        if (idx >= prev.end - 4 && prev.end < count) nextEnd = Math.min(count, idx + 20);
+        if (idx <= prev.start + 3 && prev.start > 0) nextStart = Math.max(0, idx - 20);
+        return nextStart === prev.start && nextEnd === prev.end ? prev : { start: nextStart, end: nextEnd };
+      });
+    },
+    [indexByKey],
+  );
+
+  const handleBlurCapture = useCallback((event: React.FocusEvent<HTMLDivElement>) => {
+    const next = event.relatedTarget;
+    if (!(next instanceof Node) || !containerRef.current?.contains(next)) {
+      setFocusedKey(null);
+    }
   }, []);
 
   const start = Math.min(range.start, items.length);
   const end = Math.min(range.end, items.length);
-  const topHeight = offsets[start] ?? 0;
   const totalHeight = offsets[items.length] ?? 0;
-  const bottomHeight = Math.max(0, totalHeight - (offsets[end] ?? totalHeight));
-  const slice = items.slice(start, end);
+
+  const focusedIdx = focusedKey !== null ? indexByKey.get(focusedKey) : undefined;
+  // Single flat array in strict ascending order so React never unmounts a focused item when scrolling past it.
+  const renderedIndices: number[] = [];
+  if (focusedIdx !== undefined && focusedIdx < start) renderedIndices.push(focusedIdx);
+  for (let i = start; i < end; i++) renderedIndices.push(i);
+  if (focusedIdx !== undefined && focusedIdx >= end && focusedIdx < items.length) renderedIndices.push(focusedIdx);
 
   return (
-    <div ref={containerRef} role="feed" aria-label="Model changes">
-      {topHeight > 0 && <div aria-hidden="true" style={{ height: topHeight }} />}
-      {slice.map((item) => (
-        <ItemWrapper key={item.key} itemKey={item.key} attach={attachItemRef}>
-          {item.type === 'header' ? (
-            <h2 className={`${item.isFirst ? 'mt-9' : 'pt-9'} mb-3 flex flex-wrap items-baseline gap-x-3 text-[15px] font-[600] tracking-[-0.2px]`}>
-              <time dateTime={item.batch.checkedAt}>{item.batch.checkedShort}</time>{' '}
-              <span className="text-[13px] font-normal tracking-normal text-fg-2">{item.batch.summary}</span>
-            </h2>
-          ) : item.type === 'change' ? (
-            <ChangeRow
-              change={item.change}
-              filter={item.filter}
-              rowPrefix={`${item.batchCheckedAt}:${item.change.id}`}
-              expanded={expanded}
-              onToggleField={onToggleField}
-            />
-          ) : (
-            <p className="mt-2 mb-0 text-[12px] leading-5 text-fg-3">
-              Source snapshot {item.fetchedShort}
-            </p>
-          )}
-        </ItemWrapper>
-      ))}
-      {bottomHeight > 0 && <div aria-hidden="true" style={{ height: bottomHeight }} />}
+    <div
+      ref={containerRef}
+      className="relative"
+      style={{ height: totalHeight }}
+      role="feed"
+      aria-label="Model changes"
+      onFocusCapture={handleFocusCapture}
+      onBlurCapture={handleBlurCapture}
+    >
+      {renderedIndices.map((idx) => {
+        const item = items[idx]!;
+        return (
+          <ItemWrapper key={item.key} itemKey={item.key} index={idx} attach={attachItemRef} top={offsets[idx]!}>
+            {item.type === 'header' ? (
+              <h2 className={`${item.isFirst ? 'pt-9' : 'pt-9'} pb-3 flex flex-wrap items-baseline gap-x-3 text-[15px] font-[600] tracking-[-0.2px]`}>
+                <time dateTime={item.batch.checkedAt}>{item.batch.checkedShort}</time>{' '}
+                <span className="text-[13px] font-normal tracking-normal text-fg-2">{item.batch.summary}</span>
+              </h2>
+            ) : item.type === 'change' ? (
+              <ChangeRow
+                change={item.change}
+                filter={item.filter}
+                rowPrefix={`${item.batchCheckedAt}:${item.change.id}`}
+                expanded={expanded}
+                onToggleField={onToggleField}
+              />
+            ) : (
+              <p className="pt-2 pb-0 m-0 text-[12px] leading-5 text-fg-3">
+                Source snapshot {item.fetchedShort}
+              </p>
+            )}
+          </ItemWrapper>
+        );
+      })}
     </div>
   );
 }
 
 const ItemWrapper = memo(function ItemWrapper({
   itemKey,
+  index,
   attach,
+  top,
   children,
 }: {
   itemKey: string;
-  attach: (key: string, node: HTMLDivElement | null) => (() => void) | void;
+  index: number;
+  attach: (key: string, index: number, node: HTMLDivElement | null) => (() => void) | void;
+  top: number;
   children: React.ReactNode;
 }) {
-  const ref = useCallback((node: HTMLDivElement | null) => attach(itemKey, node), [attach, itemKey]);
-  return <div ref={ref}>{children}</div>;
+  const ref = useCallback((node: HTMLDivElement | null) => attach(itemKey, index, node), [attach, itemKey, index]);
+  return (
+    <div
+      ref={ref}
+      data-vkey={itemKey}
+      style={{ position: 'absolute', top: 0, left: 0, right: 0, transform: `translateY(${top}px)` }}
+    >
+      {children}
+    </div>
+  );
 });
 
 export function Changelog({ history = bundledHistory }: { history?: SummaryChangeHistory }) {
@@ -478,6 +619,8 @@ export function Changelog({ history = bundledHistory }: { history?: SummaryChang
   const [displayFilter, setDisplayFilter] = useState<Filter>('added');
   const [, startTransition] = useTransition();
   const [archive, setArchive] = useState<ChangelogArchive | null>(() => (history.archiveSplit ? loadedArchive : null));
+  const [archiveError, setArchiveError] = useState(false);
+  const [retryToken, setRetryToken] = useState(0);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
   const hydrated = useHydrated();
   usePage('Atlas · Changelog');
@@ -488,11 +631,17 @@ export function Changelog({ history = bundledHistory }: { history?: SummaryChang
     if (!history.archiveSplit || archive) return;
     if (filter !== 'all' && filter !== 'updated') return;
     let active = true;
-    void loadChangelogArchive().then((data) => {
-      if (active) startTransition(() => setArchive(data));
-    });
+    setArchiveError(false);
+    void loadChangelogArchive().then(
+      (data) => {
+        if (active) startTransition(() => setArchive(data));
+      },
+      () => {
+        if (active) setArchiveError(true);
+      },
+    );
     return () => { active = false; };
-  }, [history.archiveSplit, archive, filter]);
+  }, [history.archiveSplit, archive, filter, retryToken]);
 
   // Cache formatted batch metadata once per history object.
   const batchMeta = useMemo(
@@ -556,7 +705,12 @@ export function Changelog({ history = bundledHistory }: { history?: SummaryChang
     [batchMeta, filter],
   );
 
+  // Window only the large archive filters; Added and Removed always mount whole for native Ctrl+F.
+  const isArchiveFilter = displayFilter === 'all' || displayFilter === 'updated';
+  const virtualize = hydrated && isArchiveFilter && changeCount > VIRTUALIZE_THRESHOLD;
+
   const items = useMemo<VirtualItem[]>(() => {
+    if (!virtualize) return [];
     const flat: VirtualItem[] = [];
     for (let i = 0; i < updates.length; i++) {
       const batch = updates[i]!;
@@ -588,7 +742,7 @@ export function Changelog({ history = bundledHistory }: { history?: SummaryChang
       }
     }
     return flat;
-  }, [updates, displayFilter]);
+  }, [virtualize, updates, displayFilter]);
 
   const toggleField = useCallback((key: string) => {
     setExpanded((current) => {
@@ -604,8 +758,7 @@ export function Changelog({ history = bundledHistory }: { history?: SummaryChang
   }, [history.archiveSplit]);
 
   const latest = batchMeta[0];
-  const loadingArchive = needsArchive && !archive;
-  const virtualize = hydrated && items.length > VIRTUALIZE_THRESHOLD;
+  const loadingArchive = needsArchive && !archive && !archiveError;
 
   return (
     <div className="min-h-dvh select-text">
@@ -643,7 +796,10 @@ export function Changelog({ history = bundledHistory }: { history?: SummaryChang
                 onFocus={usesArchive ? preloadArchive : undefined}
                 onClick={() => {
                   setFilter(id);
-                  if (usesArchive) preloadArchive();
+                  if (usesArchive) {
+                    setArchiveError(false);
+                    preloadArchive();
+                  }
                   startTransition(() => setDisplayFilter(id));
                 }}
                 aria-pressed={filter === id}
@@ -657,7 +813,21 @@ export function Changelog({ history = bundledHistory }: { history?: SummaryChang
         <div aria-live="polite" aria-atomic="true" className="sr-only">
           {changeCount} {changeCount === 1 ? 'change' : 'changes'} shown
         </div>
-        {loadingArchive ? (
+        {needsArchive && archiveError ? (
+          <div className="my-10 flex flex-wrap items-center gap-3 text-[14px] text-fg-2" role="alert">
+            <span>Could not load the full change history.</span>
+            <button
+              type="button"
+              className="rounded-md border border-line-2 px-3 py-1.5 text-[13px] font-[550] text-fg hover:border-accent hover:text-accent"
+              onClick={() => {
+                setArchiveError(false);
+                setRetryToken((token) => token + 1);
+              }}
+            >
+              Retry
+            </button>
+          </div>
+        ) : loadingArchive ? (
           <p className="my-10 max-w-[65ch] text-[14px] leading-7 text-fg-2" role="status">
             Loading full change history…
           </p>

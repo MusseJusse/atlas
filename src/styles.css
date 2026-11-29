@@ -67,6 +67,9 @@
     color-scheme: dark;
     --logo-filter: none;
   }
+  :root[data-route-pending] #root {
+    visibility: hidden;
+  }
   * {
     box-sizing: border-box;
   }
