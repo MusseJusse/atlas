@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Search, Settings2 } from 'lucide-react';
 import { PricingControls } from './PricingControls';
 import { pricingDisclosure, subscriptionRows, usesSubscriptionPricing } from './data/subscriptions';
@@ -15,13 +15,11 @@ import { formatUtcDate } from './formatDate';
 import { SiteHeader } from './SiteHeader';
 import { markNavigation, usePage } from './usePage';
 import { segment, segments } from './segments';
+import { loadChangelog, loadEfficiency, loadVibes } from './routes';
 
 const menuItem = 'inline-flex min-h-10 w-full items-center gap-2.5 rounded-md px-2 text-[13px] text-fg hover:bg-hover';
 const menuLabel = 'px-2 pb-1 text-[13px] font-[600] text-fg';
 
-const loadChangelog = () => import('./Changelog');
-const loadEfficiency = () => import('./Efficiency');
-const loadVibes = () => import('./Vibes');
 const Changelog = lazy(() => loadChangelog().then(({ Changelog }) => ({ default: Changelog })));
 const Efficiency = lazy(() => loadEfficiency().then(({ Efficiency }) => ({ default: Efficiency })));
 const Vibes = lazy(() => loadVibes().then(({ Vibes }) => ({ default: Vibes })));
@@ -51,29 +49,22 @@ export function App() {
       else setPage(nextPage);
       window.scrollTo(0, 0);
     };
-    const preload = (event: Event) => {
-      const link = event.target instanceof Element ? event.target.closest('a') : null;
-      if (link?.getAttribute('href') === '?page=changelog') void loadChangelog().catch(() => {});
-      if (link?.getAttribute('href') === '?page=efficiency') void loadEfficiency().catch(() => {});
-      if (link?.getAttribute('href') === '?page=vibes') void loadVibes().catch(() => {});
-    };
     window.addEventListener('popstate', pop);
     document.addEventListener('click', click);
-    document.addEventListener('pointerover', preload);
-    document.addEventListener('focusin', preload);
-    document.addEventListener('touchstart', preload, { passive: true });
-    // Load other sections after the initial render without blocking it.
-    const timer = window.setTimeout(() => {
+    // Warm lightweight secondary sections during idle time without competing with first paint or input.
+    const warm = () => {
       void loadEfficiency().catch(() => {});
       void loadVibes().catch(() => {});
-    }, 1000);
+    };
+    const idleId = typeof window.requestIdleCallback === 'function'
+      ? window.requestIdleCallback(warm, { timeout: 2500 })
+      : null;
+    const timer = idleId === null ? window.setTimeout(warm, 1500) : null;
     return () => {
       window.removeEventListener('popstate', pop);
       document.removeEventListener('click', click);
-      document.removeEventListener('pointerover', preload);
-      document.removeEventListener('focusin', preload);
-      document.removeEventListener('touchstart', preload);
-      window.clearTimeout(timer);
+      if (idleId !== null && typeof window.cancelIdleCallback === 'function') window.cancelIdleCallback(idleId);
+      if (timer !== null) window.clearTimeout(timer);
     };
   }, []);
   const Page = page === 'changelog' ? Changelog : page === 'efficiency' ? Efficiency : page === 'vibes' ? Vibes : null;
@@ -102,6 +93,8 @@ const horizontalOptions = [
   { id: 'models', label: 'Models, ranked', divider: true },
 ] as const satisfies readonly ChoiceOption<ViewId | 'models'>[];
 
+const emptyFrontier = new Set<string>();
+
 function Benchmarks() {
   usePage('Atlas · AI model benchmarks');
   const search = typeof location === 'undefined' ? '' : location.search;
@@ -114,25 +107,51 @@ function Benchmarks() {
     (patch: Partial<Settings>) => setSettings((current) => ({ ...current, ...patch })),
     [],
   );
-  const rows = useMemo(
-    () => visibleModels(settings.selected, []),
-    [settings.selected],
-  );
+  // Defer heavy chart row derivation & SVG reconciliation so controls and picker checkboxes paint on the first frame.
+  const deferredSettings = useDeferredValue(settings);
+  const deferredActive = useDeferredValue(active);
+
   const view = views.find((view) => view.id === active) ?? views[0]!;
   const { scatter, linear, score } = resolveView(view, settings);
   const subscription = usesSubscriptionPricing(view.id, settings);
-  const pricedRows = useMemo(() => subscriptionRows(rows, settings),
-    [rows, settings.pricingMode, settings.subscriptionPlans, settings.countResets]);
+
+  const chartView = views.find((v) => v.id === deferredActive) ?? views[0]!;
+  const chartResolved = resolveView(chartView, deferredSettings);
+  const chartSubscription = usesSubscriptionPricing(chartView.id, deferredSettings);
+  const rows = useMemo(
+    () => visibleModels(deferredSettings.selected, []),
+    [deferredSettings.selected],
+  );
+  const pricedRows = useMemo(() => subscriptionRows(rows, deferredSettings),
+    [rows, deferredSettings.pricingMode, deferredSettings.subscriptionPlans, deferredSettings.countResets]);
   const chartRows = useMemo(
-    () => visibleChartRows(subscription ? pricedRows : rows, view, settings),
-    [subscription, pricedRows, rows, view, settings],
+    () => visibleChartRows(chartSubscription ? pricedRows : rows, chartView, deferredSettings),
+    [chartSubscription, pricedRows, rows, chartView, deferredSettings.excluded, deferredSettings.pricingMode, deferredSettings.subscriptionPlans, deferredSettings.countResets],
   );
   // With the frontier on, subscription pricing compares subscription estimates only.
-  const plotted = subscription && scatter && settings.frontier ? chartRows.filter((row) => row.taskPricing?.basis === 'subscription') : chartRows;
-  const frontier = useMemo(
-    () => new Set(paretoFrontier(subscription ? chartRows.filter((row) => row.taskPricing?.basis === 'subscription') : chartRows, view.metric, (model) => model[score]).map((model) => model.family)),
-    [chartRows, view.metric, score, subscription],
+  const plotted = useMemo(
+    () => (chartSubscription && chartResolved.scatter && deferredSettings.frontier ? chartRows.filter((row) => row.taskPricing?.basis === 'subscription') : chartRows),
+    [chartSubscription, chartResolved.scatter, deferredSettings.frontier, chartRows],
   );
+  const pricingContext = useMemo(
+    () => (chartSubscription ? pricingDisclosure(plotted, deferredSettings.countResets) : undefined),
+    [chartSubscription, plotted, deferredSettings.countResets],
+  );
+  // Only compute frontier family set when frontier highlighting is actually enabled.
+  const frontier = useMemo(
+    () =>
+      deferredSettings.frontier
+        ? new Set(
+            paretoFrontier(
+              chartSubscription ? chartRows.filter((row) => row.taskPricing?.basis === 'subscription') : chartRows,
+              chartView.metric,
+              (model) => model[chartResolved.score],
+            ).map((model) => model.family),
+          )
+        : emptyFrontier,
+    [deferredSettings.frontier, chartRows, chartView.metric, chartResolved.score, chartSubscription],
+  );
+
   const horizontalMenu = (side: 'above' | 'below', align: 'start' | 'end') => (
     <ChoiceMenu
       name="Horizontal axis"
@@ -144,10 +163,15 @@ function Benchmarks() {
       align={align}
     />
   );
-  const hasFallback = !(scatter && settings.frontier) && chartRows.some((row) => row.cost !== null && row.taskPricing?.basis === 'api-fallback');
+  const hasFallback = useMemo(
+    () => !(scatter && settings.frontier) && chartRows.some((row) => row.cost !== null && row.taskPricing?.basis === 'api-fallback'),
+    [scatter, settings.frontier, chartRows],
+  );
 
   useEffect(() => {
-    history.replaceState(null, '', writeSettings(settings, active));
+    const nextUrl = writeSettings(settings, active);
+    const currentUrl = location.search ? `?${location.search.slice(1)}` : '/';
+    if (nextUrl !== currentUrl) history.replaceState(null, '', nextUrl);
   }, [settings, active]);
   useEffect(() => {
     const pop = () => {
@@ -266,14 +290,12 @@ function Benchmarks() {
             </p>
           )}
           <Chart
-            key={view.id}
             phone={phone}
-            view={view}
+            view={chartView}
             rows={plotted}
-            pricingContext={subscription ? pricingDisclosure(plotted, settings.countResets) : undefined}
-            settings={settings}
+            pricingContext={pricingContext}
+            settings={deferredSettings}
             highlighted={highlighted}
-            onHighlight={setHighlighted}
           />
           <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-2 pt-2 mobile:pt-3">
             <p className="m-0 min-w-0 flex-1 basis-[280px] text-[12px] leading-5 text-pretty text-fg-2">
@@ -325,9 +347,10 @@ function ChartOptions({
   ranking: boolean;
 }) {
   const menu = useRef<HTMLDetailsElement>(null);
+  const fittedFromClick = useRef(false);
   const [open, setOpen] = useState(false);
   const [side, setSide] = useState<'below' | 'above'>('below');
-  function fitMenu() {
+  const fitMenu = useCallback(() => {
     const element = menu.current;
     if (!element) return;
     // Open toward whichever side of the trigger has more of the visible chart area.
@@ -341,27 +364,41 @@ function ChartOptions({
     setSide(next);
     // Cap the height to the chosen side, so every control stays reachable by scrolling the menu.
     element.style.setProperty('--chart-menu-height', `${Math.max(0, next === 'below' ? below : above)}px`);
-  }
+  }, []);
   useEffect(() => {
     if (!open) return;
     const outside = (event: PointerEvent) => {
       if (event.target instanceof Node && menu.current && !menu.current.contains(event.target))
         menu.current.open = false;
     };
+    let raf = 0;
+    const onResize = () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        fitMenu();
+      });
+    };
     document.addEventListener('pointerdown', outside);
-    window.addEventListener('resize', fitMenu);
+    window.addEventListener('resize', onResize, { passive: true });
     return () => {
       document.removeEventListener('pointerdown', outside);
-      window.removeEventListener('resize', fitMenu);
+      window.removeEventListener('resize', onResize);
+      if (raf) cancelAnimationFrame(raf);
     };
-  }, [open]);
+  }, [open, fitMenu]);
   return (
     <details ref={menu} className="group relative shrink-0" onToggle={(event) => {
-      setOpen(event.currentTarget.open);
-      if (event.currentTarget.open) fitMenu();
+      const isOpen = event.currentTarget.open;
+      setOpen(isOpen);
+      if (isOpen && !fittedFromClick.current) fitMenu();
+      fittedFromClick.current = false;
     }} onClickCapture={(event) => {
       // Summary clicks run before the menu opens, so the first painted frame is already on the right side.
-      if (!menu.current?.open && event.target instanceof Element && event.target.closest('summary')) fitMenu();
+      if (!menu.current?.open && event.target instanceof Element && event.target.closest('summary')) {
+        fittedFromClick.current = true;
+        fitMenu();
+      }
     }} onBlur={(event) => {
       // Close when keyboard focus leaves, as the axis menus do. A null target is a pointer press, which the outside listener handles.
       const next = event.relatedTarget;
@@ -387,49 +424,53 @@ function ChartOptions({
         // Focusable, so pressing a label or text inside keeps focus in the menu and the blur closer leaves it open.
         tabIndex={-1}
       >
-        {pricing && <PricingControls settings={settings} update={update} />}
-        {scatter ? (
+        {open && (
           <>
-            <span className={`${menuLabel} ${pricing ? 'pt-3' : 'pt-2'}`}>Scatter chart</span>
-            <button
-              className={menuItem}
-              aria-pressed={settings.labels}
-              onClick={() => update({ labels: !settings.labels })}
-            >
-              <Selection checked={settings.labels} />
-              Model labels
-            </button>
-          </>
-        ) : (
-          <>
-            <span className={`${menuLabel} ${pricing ? 'pt-3' : 'pt-2'}`}>{ranking ? 'Ranking' : 'Bar chart'}</span>
-            <button
-              className={menuItem}
-              aria-pressed={settings.grouped}
-              onClick={() => update({ grouped: !settings.grouped })}
-            >
-              <Selection checked={settings.grouped} />
-              Group by model
-            </button>
-            {!ranking && <button
-              className={`${menuItem} disabled:opacity-50 disabled:hover:bg-transparent`}
-              aria-pressed={settings.combined}
-              disabled={!settings.grouped}
-              title={settings.grouped ? 'Combine reasoning configurations into one bar per model.' : 'Group by model to combine reasoning bars.'}
-              onClick={() => update({ combined: !settings.combined })}
-            >
-              <Selection checked={settings.combined} />
-              Combine reasoning bars
-            </button>}
-            <div className={`${segments} mx-2 mt-2 mb-1 w-[calc(100%-16px)]`} role="group" aria-label={ranking ? 'Ranking order' : 'Bar order'}>
-              {/* Re-selecting the current order must not pin it, or lower-is-better charts lose their default. */}
-              <button className={segment} aria-pressed={descending} onClick={() => { if (!descending) update({ descending: true }); }}>
-                Highest first
-              </button>
-              <button className={segment} aria-pressed={!descending} onClick={() => { if (descending) update({ descending: false }); }}>
-                Lowest first
-              </button>
-            </div>
+            {pricing && <PricingControls settings={settings} update={update} />}
+            {scatter ? (
+              <>
+                <span className={`${menuLabel} ${pricing ? 'pt-3' : 'pt-2'}`}>Scatter chart</span>
+                <button
+                  className={menuItem}
+                  aria-pressed={settings.labels}
+                  onClick={() => update({ labels: !settings.labels })}
+                >
+                  <Selection checked={settings.labels} />
+                  Model labels
+                </button>
+              </>
+            ) : (
+              <>
+                <span className={`${menuLabel} ${pricing ? 'pt-3' : 'pt-2'}`}>{ranking ? 'Ranking' : 'Bar chart'}</span>
+                <button
+                  className={menuItem}
+                  aria-pressed={settings.grouped}
+                  onClick={() => update({ grouped: !settings.grouped })}
+                >
+                  <Selection checked={settings.grouped} />
+                  Group by model
+                </button>
+                {!ranking && <button
+                  className={`${menuItem} disabled:opacity-50 disabled:hover:bg-transparent`}
+                  aria-pressed={settings.combined}
+                  disabled={!settings.grouped}
+                  title={settings.grouped ? 'Combine reasoning configurations into one bar per model.' : 'Group by model to combine reasoning bars.'}
+                  onClick={() => update({ combined: !settings.combined })}
+                >
+                  <Selection checked={settings.combined} />
+                  Combine reasoning bars
+                </button>}
+                <div className={`${segments} mx-2 mt-2 mb-1 w-[calc(100%-16px)]`} role="group" aria-label={ranking ? 'Ranking order' : 'Bar order'}>
+                  {/* Re-selecting the current order must not pin it, or lower-is-better charts lose their default. */}
+                  <button className={segment} aria-pressed={descending} onClick={() => { if (!descending) update({ descending: true }); }}>
+                    Highest first
+                  </button>
+                  <button className={segment} aria-pressed={!descending} onClick={() => { if (descending) update({ descending: false }); }}>
+                    Lowest first
+                  </button>
+                </div>
+              </>
+            )}
           </>
         )}
       </div>

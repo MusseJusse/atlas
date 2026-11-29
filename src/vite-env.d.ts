@@ -6,8 +6,13 @@ declare module 'virtual:benchmarks' {
 }
 
 declare module 'virtual:changelog' {
-  const history: import('./data/schema').ChangeHistory;
+  const history: import('./data/changelog').SummaryChangeHistory;
   export default history;
+}
+
+declare module 'virtual:changelog-archive' {
+  const archive: import('./data/changelog').ChangelogArchive;
+  export default archive;
 }
 
 declare module 'virtual:subscriptions' {

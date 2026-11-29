@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
 
 export type ChoiceOption<Id extends string> = {
@@ -36,27 +36,37 @@ export function ChoiceMenu<Id extends string>({
   full?: boolean;
 }) {
   const menu = useRef<HTMLDetailsElement>(null);
+  const fittedFromClick = useRef(false);
   const [open, setOpen] = useState(false);
   // A wrapped trigger can sit at either edge, so flip the menu when the preferred side would leave the viewport.
   const [edge, setEdge] = useState(align);
-  function fit() {
+  const fit = useCallback(() => {
     const trigger = menu.current?.getBoundingClientRect();
     if (!trigger || full) return;
     const width = 220 + 8;
     setEdge(align === 'end' ? (trigger.right - width < 0 ? 'start' : 'end') : (trigger.left + width > innerWidth ? 'end' : 'start'));
-  }
+  }, [align, full]);
   useEffect(() => {
     if (!open) return;
     const outside = (event: PointerEvent) => {
       if (event.target instanceof Node && menu.current && !menu.current.contains(event.target)) menu.current.open = false;
     };
+    let raf = 0;
+    const onResize = () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        fit();
+      });
+    };
     document.addEventListener('pointerdown', outside);
-    window.addEventListener('resize', fit);
+    window.addEventListener('resize', onResize, { passive: true });
     return () => {
       document.removeEventListener('pointerdown', outside);
-      window.removeEventListener('resize', fit);
+      window.removeEventListener('resize', onResize);
+      if (raf) cancelAnimationFrame(raf);
     };
-  }, [open]);
+  }, [open, fit]);
   function close() {
     if (!menu.current) return;
     menu.current.open = false;
@@ -68,13 +78,18 @@ export function ChoiceMenu<Id extends string>({
       data-choice-menu
       className={`group relative ${full ? 'w-full' : 'shrink-0'}`}
       onToggle={(event) => {
-        setOpen(event.currentTarget.open);
-        // Find in page can open the menu without a summary click, and the viewport can change before toggle fires.
-        if (event.currentTarget.open) fit();
+        const isOpen = event.currentTarget.open;
+        setOpen(isOpen);
+        // Find in page can open the menu without a summary click; skip duplicate reflow when click just measured.
+        if (isOpen && !fittedFromClick.current) fit();
+        fittedFromClick.current = false;
       }}
       onClickCapture={(event) => {
         // Summary clicks run before the menu opens, so its first frame already sits on the fitting side.
-        if (!menu.current?.open && event.target instanceof Element && event.target.closest('summary')) fit();
+        if (!menu.current?.open && event.target instanceof Element && event.target.closest('summary')) {
+          fittedFromClick.current = true;
+          fit();
+        }
       }}
       onBlur={(event) => {
         // Close when keyboard focus moves elsewhere. A null target is a pointer press, which the outside listener handles,
@@ -103,7 +118,7 @@ export function ChoiceMenu<Id extends string>({
         // Focusable, so a press on padding or a divider keeps focus in the menu and the blur closer leaves it open.
         tabIndex={-1}
       >
-        {options.map((option) => (
+        {open && options.map((option) => (
           <Fragment key={option.id}>
             {option.divider && <span role="separator" className="mx-1 my-1 h-px bg-line" />}
             <button

@@ -1,10 +1,20 @@
-import { memo, startTransition, useEffect, useId, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, useTransition } from 'react';
 import { ChevronDown } from 'lucide-react';
 import bundledHistory from 'virtual:changelog';
-import { fieldLabels, type ChangeHistory, type ChangeKind, type FieldChange, type ModelChange } from './data/changelog';
+import {
+  fieldLabels,
+  type ChangeCounts,
+  type ChangeKind,
+  type ChangelogArchive,
+  type FieldChange,
+  type ModelChange,
+  type SummaryChangeBatch,
+  type SummaryChangeHistory,
+} from './data/changelog';
 import { formatUtcDate, formatUtcDateTime } from './formatDate';
 import { SiteHeader } from './SiteHeader';
 import { usePage } from './usePage';
+import { useHydrated } from './useHydrated';
 import { shortName } from './model-presentation';
 import { format } from './formatModel';
 import { segment, segments } from './segments';
@@ -16,8 +26,16 @@ const filters = [
   { id: 'removed', label: 'Removed' },
 ] as const;
 type Filter = (typeof filters)[number]['id'];
-const FIRST_ROWS = 300;
-const MORE_ROWS = 500;
+
+/**
+ * Added and Removed stay small enough to mount whole (preserving native Ctrl+F).
+ * Large lists (All changes / Updated, 11,000+ entries) window to the viewport plus overscan
+ * so DOM size, theme switches, and scroll frames stay constant at any history scale.
+ * Trade-off: native Ctrl+F only searches mounted rows inside windowed views.
+ */
+const VIRTUALIZE_THRESHOLD = 80;
+const OVERSCAN_PX = 1000;
+
 const kindLabels: Record<ChangeKind, string> = { added: 'Added', updated: 'Updated', removed: 'Removed' };
 const kindStyles: Record<ChangeKind, string> = {
   added: 'text-positive',
@@ -28,7 +46,23 @@ const kindStyles: Record<ChangeKind, string> = {
 const dollarFields = new Set<FieldChange['field']>(['cost', 'costTotal', 'codingCost', 'codingCostTotal', 'inputPrice', 'outputPrice']);
 const secondFields = new Set<FieldChange['field']>(['time', 'codingTime']);
 // Rows for one model read from no reasoning up to max, not in source ID order.
-const effortRank = ['non-reasoning', 'none', 'minimal', 'low', 'medium', 'default', 'high', 'xhigh', 'max'];
+const effortRank = new Map(
+  ['non-reasoning', 'none', 'minimal', 'low', 'medium', 'default', 'high', 'xhigh', 'max'].map((label, index) => [label, index]),
+);
+
+let archivePromise: Promise<ChangelogArchive> | null = null;
+let loadedArchive: ChangelogArchive | null = null;
+
+function loadChangelogArchive(): Promise<ChangelogArchive> {
+  if (loadedArchive) return Promise.resolve(loadedArchive);
+  if (!archivePromise) {
+    archivePromise = import('virtual:changelog-archive').then((mod) => {
+      loadedArchive = mod.default;
+      return mod.default;
+    });
+  }
+  return archivePromise;
+}
 
 /**
  * `extra` adds digits beyond the default rounding; omit it for the exact value.
@@ -72,41 +106,81 @@ function formatChange({ field, before, after }: FieldChange) {
 
 /** Group each model's rows together, in first-seen order, then sort them by reasoning effort. */
 function orderChanges<Change extends { name: string; effortLabel: string }>(changes: Change[]) {
+  if (changes.length <= 1) return changes;
   const firstSeen = new Map<string, number>();
-  changes.forEach((change, index) => { if (!firstSeen.has(change.name)) firstSeen.set(change.name, index); });
-  const rank = (change: Change) => effortRank.indexOf(change.effortLabel.toLowerCase());
+  for (let i = 0; i < changes.length; i++) {
+    const name = changes[i]!.name;
+    if (!firstSeen.has(name)) firstSeen.set(name, i);
+  }
+  const rank = (change: Change) => effortRank.get(change.effortLabel.toLowerCase()) ?? -1;
   return changes.toSorted((a, b) => firstSeen.get(a.name)! - firstSeen.get(b.name)! || rank(a) - rank(b));
 }
 
+function batchCounts(batch: SummaryChangeBatch): ChangeCounts {
+  if (batch.counts) return batch.counts;
+  let added = 0;
+  let updated = 0;
+  let removed = 0;
+  for (const change of batch.changes) {
+    if (change.kind === 'added') added++;
+    else if (change.kind === 'updated') updated++;
+    else removed++;
+  }
+  return { added, updated, removed };
+}
+
+function formatSummary(counts: ChangeCounts, filter: Filter): string {
+  const parts: string[] = [];
+  if ((filter === 'all' || filter === 'added') && counts.added) parts.push(`${counts.added} added`);
+  if ((filter === 'all' || filter === 'updated') && counts.updated) parts.push(`${counts.updated} updated`);
+  if ((filter === 'all' || filter === 'removed') && counts.removed) parts.push(`${counts.removed} removed`);
+  return parts.join(', ');
+}
+
+function filterCount(counts: ChangeCounts, filter: Filter): number {
+  if (filter === 'all') return counts.added + counts.updated + counts.removed;
+  return counts[filter];
+}
+
 /** Values show rounded. When that rounds anything, the field name opens a full-width row with the exact pair. */
-function FieldRow({ fieldChange }: { fieldChange: FieldChange }) {
-  const [open, setOpen] = useState(false);
+const FieldRow = memo(function FieldRow({
+  fieldKey,
+  fieldChange,
+  open,
+  onToggle,
+}: {
+  fieldKey: string;
+  fieldChange: FieldChange;
+  open: boolean;
+  onToggle: (key: string) => void;
+}) {
   const exactRow = useId();
-  const { rounded, exact } = formatChange(fieldChange);
+  const { rounded, exact } = useMemo(() => formatChange(fieldChange), [fieldChange]);
   const expandable = rounded[0] !== exact[0] || rounded[1] !== exact[1];
   const label = fieldLabels[fieldChange.field];
   // Numbers keep their unit on one line on phones; text values such as IDs wrap anywhere instead.
-  const wrap = [fieldChange.before, fieldChange.after].some((value) => typeof value === 'string')
+  const wrap = typeof fieldChange.before === 'string' || typeof fieldChange.after === 'string'
     ? '[overflow-wrap:anywhere]' : '[overflow-wrap:break-word] phone:whitespace-nowrap';
   // A dotted underline marks rounded values that open to their exact form.
   const value = (text: string) => expandable ? <span className="underline decoration-line-2 decoration-dotted underline-offset-4">{text}</span> : text;
+  const lastSpace = label.lastIndexOf(' ');
   return (
     <>
       {/* The whole row is a click target; the field button gives keyboard and screen reader access. */}
-      <tr className={`border-t border-line align-top${expandable ? ' cursor-pointer hover:bg-hover' : ''}`} onClick={expandable ? () => setOpen(!open) : undefined}>
+      <tr className={`border-t border-line align-top${expandable ? ' cursor-pointer hover:bg-hover' : ''}`} onClick={expandable ? () => onToggle(fieldKey) : undefined}>
         <th scope="row" className="px-3 py-1.5 font-normal text-fg-2 [overflow-wrap:anywhere] max-[360px]:px-2">
           {expandable ? (
             <button
               aria-expanded={open}
-              aria-controls={exactRow}
-              onClick={(event) => { event.stopPropagation(); setOpen(!open); }}
+              aria-controls={open ? exactRow : undefined}
+              onClick={(event) => { event.stopPropagation(); onToggle(fieldKey); }}
               className="text-left hover:text-fg"
             >
               {/* The chevron rides on the last word, so it never takes width from the value columns.
                   A one-word name may still break inside itself when the column is too narrow. */}
-              {label.slice(0, label.lastIndexOf(' ') + 1)}
-              <span className={label.includes(' ') ? 'whitespace-nowrap' : undefined}>
-                {label.slice(label.lastIndexOf(' ') + 1)}
+              {label.slice(0, lastSpace + 1)}
+              <span className={lastSpace >= 0 ? 'whitespace-nowrap' : undefined}>
+                {label.slice(lastSpace + 1)}
                 <ChevronDown size={12} aria-hidden="true" className={`ml-0.5 inline align-[-1px]${open ? ' rotate-180' : ''}`} />
               </span>
             </button>
@@ -117,8 +191,8 @@ function FieldRow({ fieldChange }: { fieldChange: FieldChange }) {
           {value(rounded[1])}
         </td>
       </tr>
-      {expandable && (
-        <tr id={exactRow} hidden={!open}>
+      {expandable && open && (
+        <tr id={exactRow}>
           <td colSpan={3} className="px-3 pb-2 max-[360px]:px-2">
             {/* Each exact value keeps its unit on its own line, with the same before and after labels as the header. */}
             <dl className="m-0 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 tabular-nums">
@@ -132,10 +206,23 @@ function FieldRow({ fieldChange }: { fieldChange: FieldChange }) {
       )}
     </>
   );
-}
+});
 
-/** One model's change. Memoized, so mounting more rows never re-renders the ones already shown. */
-const ChangeRow = memo(function ChangeRow({ change, filter }: { change: ModelChange; filter: Filter }) {
+/** One model's change. Memoized so scroll window updates never re-render unchanged visible rows. */
+const ChangeRow = memo(function ChangeRow({
+  change,
+  filter,
+  rowPrefix,
+  expanded,
+  onToggleField,
+}: {
+  change: ModelChange;
+  filter: Filter;
+  rowPrefix: string;
+  expanded: ReadonlySet<string>;
+  onToggleField: (key: string) => void;
+}) {
+  const displayName = shortName(change);
   return (
     <article
       className={`grid gap-5 border-t border-line phone:gap-0 ${filter === 'all' ? 'grid-cols-[80px_minmax(0,1fr)] py-3.5 phone:grid-cols-1 phone:py-2.5' : 'grid-cols-1 py-2'}`}
@@ -146,7 +233,7 @@ const ChangeRow = memo(function ChangeRow({ change, filter }: { change: ModelCha
       </span>
       <div className="min-w-0">
         <h3 className="text-[14px] font-[550] leading-6">
-          {shortName(change)}{' '}
+          {displayName}{' '}
           <span className="ml-1 text-[12px] font-normal text-fg-2">{change.effortLabel.toLowerCase()}</span>
         </h3>
         {change.kind === 'removed' && (
@@ -155,7 +242,7 @@ const ChangeRow = memo(function ChangeRow({ change, filter }: { change: ModelCha
         {change.fields.length > 0 && (
           <table className="mt-3 w-full table-fixed border-collapse overflow-hidden rounded-md bg-surface text-left text-[12px] leading-5 max-[360px]:text-[11px]">
             <caption className="sr-only">
-              Changed values for {shortName(change)}, {change.effortLabel}
+              Changed values for {displayName}, {change.effortLabel}
             </caption>
             <thead className="text-fg-2">
               <tr>
@@ -171,7 +258,18 @@ const ChangeRow = memo(function ChangeRow({ change, filter }: { change: ModelCha
               </tr>
             </thead>
             <tbody>
-              {change.fields.map((fieldChange) => <FieldRow key={fieldChange.field} fieldChange={fieldChange} />)}
+              {change.fields.map((fieldChange) => {
+                const key = `${rowPrefix}:${fieldChange.field}`;
+                return (
+                  <FieldRow
+                    key={fieldChange.field}
+                    fieldKey={key}
+                    fieldChange={fieldChange}
+                    open={expanded.has(key)}
+                    onToggle={onToggleField}
+                  />
+                );
+              })}
             </tbody>
           </table>
         )}
@@ -180,33 +278,334 @@ const ChangeRow = memo(function ChangeRow({ change, filter }: { change: ModelCha
   );
 });
 
-export function Changelog({ history = bundledHistory }: { history?: ChangeHistory }) {
+type PreparedBatch = {
+  checkedAt: string;
+  fetchedAt: string;
+  checkedShort: string;
+  checkedLong: string;
+  fetchedShort: string;
+  showSource: boolean;
+  counts: ChangeCounts;
+  summary: string;
+  changes: ModelChange[];
+};
+
+type VirtualItem =
+  | { type: 'header'; key: string; batch: PreparedBatch; isFirst: boolean; estimatedHeight: number }
+  | { type: 'change'; key: string; batchCheckedAt: string; change: ModelChange; filter: Filter; estimatedHeight: number }
+  | { type: 'source'; key: string; fetchedAt: string; fetchedShort: string; estimatedHeight: number };
+
+function estimateChangeHeight(change: ModelChange, filter: Filter) {
+  const base = filter === 'all' ? 54 : 42;
+  const removed = change.kind === 'removed' ? 22 : 0;
+  const table = change.fields.length > 0 ? 44 + change.fields.length * 33 : 0;
+  return base + removed + table;
+}
+
+function findOffsetIndex(offsets: Float64Array, target: number) {
+  let low = 0;
+  let high = offsets.length - 2;
+  while (low < high) {
+    const mid = (low + high) >>> 1;
+    if (offsets[mid + 1]! <= target) low = mid + 1;
+    else high = mid;
+  }
+  return low;
+}
+
+function VirtualChangelogList({
+  items,
+  expanded,
+  onToggleField,
+}: {
+  items: VirtualItem[];
+  expanded: ReadonlySet<string>;
+  onToggleField: (key: string) => void;
+}) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const heightsRef = useRef<Map<string, number>>(new Map());
+  const observerRef = useRef<ResizeObserver | null>(null);
+  const nodeKeysRef = useRef<WeakMap<Element, string>>(new WeakMap());
+  const [measureTick, setMeasureTick] = useState(0);
+  const measureRafRef = useRef(0);
+  const [range, setRange] = useState(() => ({ start: 0, end: Math.min(items.length, 40) }));
+
+  const offsets = useMemo(() => {
+    const arr = new Float64Array(items.length + 1);
+    const heights = heightsRef.current;
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i]!;
+      arr[i + 1] = arr[i]! + (heights.get(item.key) ?? item.estimatedHeight);
+    }
+    return arr;
+  }, [items, measureTick]);
+
+  const offsetsRef = useRef(offsets);
+  offsetsRef.current = offsets;
+  const itemsLenRef = useRef(items.length);
+  itemsLenRef.current = items.length;
+
+  const updateWindow = useCallback(() => {
+    const container = containerRef.current;
+    const count = itemsLenRef.current;
+    if (!container || count === 0) {
+      setRange((prev) => (prev.start === 0 && prev.end === 0 ? prev : { start: 0, end: 0 }));
+      return;
+    }
+    const listTop = container.getBoundingClientRect().top + window.scrollY;
+    const relTop = window.scrollY - listTop;
+    const viewStart = Math.max(0, relTop - OVERSCAN_PX);
+    const viewEnd = Math.max(0, relTop + window.innerHeight + OVERSCAN_PX);
+    const currentOffsets = offsetsRef.current;
+    const start = findOffsetIndex(currentOffsets, viewStart);
+    const end = Math.min(count, findOffsetIndex(currentOffsets, viewEnd) + 1);
+    setRange((prev) => (prev.start === start && prev.end === end ? prev : { start, end }));
+  }, []);
+
+  useEffect(() => {
+    updateWindow();
+    let raf = 0;
+    const schedule = () => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        updateWindow();
+      });
+    };
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, [updateWindow, items]);
+
+  useEffect(() => {
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver((entries) => {
+      let changed = false;
+      for (const entry of entries) {
+        const key = nodeKeysRef.current.get(entry.target);
+        if (!key) continue;
+        const height = Math.round(entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height);
+        if (height > 0 && Math.abs((heightsRef.current.get(key) ?? -1) - height) > 1) {
+          heightsRef.current.set(key, height);
+          changed = true;
+        }
+      }
+      if (changed && !measureRafRef.current) {
+        measureRafRef.current = requestAnimationFrame(() => {
+          measureRafRef.current = 0;
+          setMeasureTick((tick) => tick + 1);
+        });
+      }
+    });
+    observerRef.current = observer;
+    return () => {
+      observer.disconnect();
+      observerRef.current = null;
+      if (measureRafRef.current) {
+        cancelAnimationFrame(measureRafRef.current);
+        measureRafRef.current = 0;
+      }
+    };
+  }, []);
+
+  const attachItemRef = useCallback((key: string, node: HTMLDivElement | null) => {
+    const observer = observerRef.current;
+    if (!node) return;
+    nodeKeysRef.current.set(node, key);
+    observer?.observe(node);
+    return () => {
+      observer?.unobserve(node);
+    };
+  }, []);
+
+  const start = Math.min(range.start, items.length);
+  const end = Math.min(range.end, items.length);
+  const topHeight = offsets[start] ?? 0;
+  const totalHeight = offsets[items.length] ?? 0;
+  const bottomHeight = Math.max(0, totalHeight - (offsets[end] ?? totalHeight));
+  const slice = items.slice(start, end);
+
+  return (
+    <div ref={containerRef} role="feed" aria-label="Model changes">
+      {topHeight > 0 && <div aria-hidden="true" style={{ height: topHeight }} />}
+      {slice.map((item) => (
+        <ItemWrapper key={item.key} itemKey={item.key} attach={attachItemRef}>
+          {item.type === 'header' ? (
+            <h2 className={`${item.isFirst ? 'mt-9' : 'pt-9'} mb-3 flex flex-wrap items-baseline gap-x-3 text-[15px] font-[600] tracking-[-0.2px]`}>
+              <time dateTime={item.batch.checkedAt}>{item.batch.checkedShort}</time>{' '}
+              <span className="text-[13px] font-normal tracking-normal text-fg-2">{item.batch.summary}</span>
+            </h2>
+          ) : item.type === 'change' ? (
+            <ChangeRow
+              change={item.change}
+              filter={item.filter}
+              rowPrefix={`${item.batchCheckedAt}:${item.change.id}`}
+              expanded={expanded}
+              onToggleField={onToggleField}
+            />
+          ) : (
+            <p className="mt-2 mb-0 text-[12px] leading-5 text-fg-3">
+              Source snapshot {item.fetchedShort}
+            </p>
+          )}
+        </ItemWrapper>
+      ))}
+      {bottomHeight > 0 && <div aria-hidden="true" style={{ height: bottomHeight }} />}
+    </div>
+  );
+}
+
+const ItemWrapper = memo(function ItemWrapper({
+  itemKey,
+  attach,
+  children,
+}: {
+  itemKey: string;
+  attach: (key: string, node: HTMLDivElement | null) => (() => void) | void;
+  children: React.ReactNode;
+}) {
+  const ref = useCallback((node: HTMLDivElement | null) => attach(itemKey, node), [attach, itemKey]);
+  return <div ref={ref}>{children}</div>;
+});
+
+export function Changelog({ history = bundledHistory }: { history?: SummaryChangeHistory }) {
   // Each snapshot updates hundreds of speed readings, so new models would sink below them under All changes.
   const [filter, setFilter] = useState<Filter>('added');
-  // All changes and Updated hold thousands of tables. The first rows paint with the filter,
-  // and the rest mount in background steps so the click never waits on all of them.
-  const [shown, setShown] = useState(FIRST_ROWS);
+  const [displayFilter, setDisplayFilter] = useState<Filter>('added');
+  const [, startTransition] = useTransition();
+  const [archive, setArchive] = useState<ChangelogArchive | null>(() => (history.archiveSplit ? loadedArchive : null));
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
+  const hydrated = useHydrated();
   usePage('Atlas · Changelog');
-  const updates = useMemo(() => history.updates
-    .map((batch) => ({
-      ...batch,
-      changes: orderChanges(batch.changes.filter((change) => filter === 'all' || change.kind === filter)),
-    }))
-    .filter((batch) => batch.changes.length > 0), [history, filter]);
-  const latest = history.updates[0];
-  const changeCount = updates.reduce((total, batch) => total + batch.changes.length, 0);
+
+  const needsArchive = Boolean(history.archiveSplit && (displayFilter === 'all' || displayFilter === 'updated'));
+
   useEffect(() => {
-    if (shown >= changeCount) return;
-    const timer = setTimeout(() => startTransition(() => setShown((count) => count + MORE_ROWS)), 0);
-    return () => clearTimeout(timer);
-  }, [shown, changeCount]);
-  // Newest sections fill first; a section waits until earlier ones are fully shown.
-  let budget = shown;
-  const visibleUpdates = updates.flatMap((batch) => {
-    const visible = batch.changes.slice(0, Math.max(0, budget));
-    budget -= visible.length;
-    return visible.length ? [{ ...batch, visible }] : [];
-  });
+    if (!history.archiveSplit || archive) return;
+    if (filter !== 'all' && filter !== 'updated') return;
+    let active = true;
+    void loadChangelogArchive().then((data) => {
+      if (active) startTransition(() => setArchive(data));
+    });
+    return () => { active = false; };
+  }, [history.archiveSplit, archive, filter]);
+
+  // Cache formatted batch metadata once per history object.
+  const batchMeta = useMemo(
+    () =>
+      history.updates.map((batch) => {
+        const checkedLong = formatUtcDateTime(batch.checkedAt);
+        const fetchedLong = formatUtcDateTime(batch.fetchedAt);
+        return {
+          batch,
+          counts: batchCounts(batch),
+          checkedShort: formatUtcDateTime(batch.checkedAt, 'short'),
+          checkedLong,
+          fetchedShort: formatUtcDateTime(batch.fetchedAt, 'short'),
+          showSource: fetchedLong !== checkedLong,
+        };
+      }),
+    [history],
+  );
+
+  // Cache ordered batches per filter so switching filters back and forth is O(1).
+  const filterCache = useMemo(() => new Map<Filter, PreparedBatch[]>(), [batchMeta, archive]);
+
+  const updates = useMemo(() => {
+    const cached = filterCache.get(displayFilter);
+    if (cached) return cached;
+    const result: PreparedBatch[] = [];
+    for (const meta of batchMeta) {
+      const { batch, counts } = meta;
+      if (filterCount(counts, displayFilter) === 0) continue;
+      let raw: ModelChange[];
+      if (displayFilter === 'added' || displayFilter === 'removed') {
+        raw = batch.changes.filter((change) => change.kind === displayFilter);
+      } else if (displayFilter === 'updated') {
+        raw = history.archiveSplit
+          ? (archive?.[batch.checkedAt] ?? [])
+          : batch.changes.filter((change) => change.kind === 'updated');
+      } else {
+        raw = history.archiveSplit
+          ? (archive ? [...batch.changes, ...(archive[batch.checkedAt] ?? [])] : batch.changes)
+          : batch.changes;
+      }
+      if (raw.length === 0) continue;
+      result.push({
+        checkedAt: batch.checkedAt,
+        fetchedAt: batch.fetchedAt,
+        checkedShort: meta.checkedShort,
+        checkedLong: meta.checkedLong,
+        fetchedShort: meta.fetchedShort,
+        showSource: meta.showSource,
+        counts,
+        summary: formatSummary(counts, displayFilter),
+        changes: orderChanges(raw),
+      });
+    }
+    if (!needsArchive || archive) filterCache.set(displayFilter, result);
+    return result;
+  }, [batchMeta, archive, displayFilter, filterCache, history.archiveSplit, needsArchive]);
+
+  const changeCount = useMemo(
+    () => batchMeta.reduce((total, meta) => total + filterCount(meta.counts, filter), 0),
+    [batchMeta, filter],
+  );
+
+  const items = useMemo<VirtualItem[]>(() => {
+    const flat: VirtualItem[] = [];
+    for (let i = 0; i < updates.length; i++) {
+      const batch = updates[i]!;
+      flat.push({
+        type: 'header',
+        key: `h:${displayFilter}:${batch.checkedAt}`,
+        batch,
+        isFirst: i === 0,
+        estimatedHeight: i === 0 ? 64 : 72,
+      });
+      for (const change of batch.changes) {
+        flat.push({
+          type: 'change',
+          key: `c:${displayFilter}:${batch.checkedAt}:${change.id}`,
+          batchCheckedAt: batch.checkedAt,
+          change,
+          filter: displayFilter,
+          estimatedHeight: estimateChangeHeight(change, displayFilter),
+        });
+      }
+      if (batch.showSource) {
+        flat.push({
+          type: 'source',
+          key: `s:${displayFilter}:${batch.checkedAt}`,
+          fetchedAt: batch.fetchedAt,
+          fetchedShort: batch.fetchedShort,
+          estimatedHeight: 28,
+        });
+      }
+    }
+    return flat;
+  }, [updates, displayFilter]);
+
+  const toggleField = useCallback((key: string) => {
+    setExpanded((current) => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }, []);
+
+  const preloadArchive = useCallback(() => {
+    if (history.archiveSplit && !loadedArchive) void loadChangelogArchive().catch(() => {});
+  }, [history.archiveSplit]);
+
+  const latest = batchMeta[0];
+  const loadingArchive = needsArchive && !archive;
+  const virtualize = hydrated && items.length > VIRTUALIZE_THRESHOLD;
 
   return (
     <div className="min-h-dvh select-text">
@@ -226,7 +625,7 @@ export function Changelog({ history = bundledHistory }: { history?: ChangeHistor
           <h1 className="display m-0 text-[30px] leading-[1.1] phone:text-[24px]">Model changes</h1>
           <span className="text-[12px] text-fg-2">
             {latest
-              ? `Data checked ${formatUtcDateTime(latest.checkedAt, 'short')}`
+              ? `Data checked ${latest.checkedShort}`
               : `Baseline snapshot ${formatUtcDate(history.baselineFetchedAt)}`}
           </span>
         </div>
@@ -235,55 +634,70 @@ export function Changelog({ history = bundledHistory }: { history?: ChangeHistor
           aria-label="Filter model changes"
           className={`${segments} mt-5 w-fit phone:w-auto max-[360px]:grid! max-[360px]:grid-cols-2`}
         >
-          {filters.map(({ id, label }) => (
-            <button
-              key={id}
-              onClick={() => {
-                setFilter(id);
-                setShown(FIRST_ROWS);
-              }}
-              aria-pressed={filter === id}
-              className={segment}
-            >
-              {label}
-            </button>
-          ))}
+          {filters.map(({ id, label }) => {
+            const usesArchive = id === 'all' || id === 'updated';
+            return (
+              <button
+                key={id}
+                onPointerEnter={usesArchive ? preloadArchive : undefined}
+                onFocus={usesArchive ? preloadArchive : undefined}
+                onClick={() => {
+                  setFilter(id);
+                  if (usesArchive) preloadArchive();
+                  startTransition(() => setDisplayFilter(id));
+                }}
+                aria-pressed={filter === id}
+                className={segment}
+              >
+                {label}
+              </button>
+            );
+          })}
         </div>
         <div aria-live="polite" aria-atomic="true" className="sr-only">
           {changeCount} {changeCount === 1 ? 'change' : 'changes'} shown
         </div>
-        {!updates.length && (
+        {loadingArchive ? (
+          <p className="my-10 max-w-[65ch] text-[14px] leading-7 text-fg-2" role="status">
+            Loading full change history…
+          </p>
+        ) : !updates.length ? (
           <p className="my-10 max-w-[65ch] text-[14px] leading-7 text-fg-2">
             {history.updates.length
               ? 'No changes match this filter. Choose another filter or All changes.'
               : `No changes recorded yet. History starts with the ${formatUtcDate(history.baselineFetchedAt)} snapshot. Entries appear after the next data update.`}
           </p>
+        ) : virtualize ? (
+          <VirtualChangelogList items={items} expanded={expanded} onToggleField={toggleField} />
+        ) : (
+          updates.map((batch) => (
+            <section
+              key={batch.checkedAt}
+              className="mt-9"
+              aria-label={`Changes checked ${batch.checkedLong}`}
+            >
+              <h2 className="mb-3 flex flex-wrap items-baseline gap-x-3 text-[15px] font-[600] tracking-[-0.2px]">
+                <time dateTime={batch.checkedAt}>{batch.checkedShort}</time>{' '}
+                <span className="text-[13px] font-normal tracking-normal text-fg-2">{batch.summary}</span>
+              </h2>
+              {batch.changes.map((change) => (
+                <ChangeRow
+                  key={change.id}
+                  change={change}
+                  filter={displayFilter}
+                  rowPrefix={`${batch.checkedAt}:${change.id}`}
+                  expanded={expanded}
+                  onToggleField={toggleField}
+                />
+              ))}
+              {batch.showSource && (
+                <p className="mt-2 mb-0 text-[12px] leading-5 text-fg-3">
+                  Source snapshot {batch.fetchedShort}
+                </p>
+              )}
+            </section>
+          ))
         )}
-        {visibleUpdates.map((batch) => (
-          <section
-            key={batch.checkedAt}
-            className="mt-9"
-            aria-label={`Changes checked ${formatUtcDateTime(batch.checkedAt)}`}
-          >
-            <h2 className="mb-3 flex flex-wrap items-baseline gap-x-3 text-[15px] font-[600] tracking-[-0.2px]">
-              <time dateTime={batch.checkedAt}>{formatUtcDateTime(batch.checkedAt, 'short')}</time>{' '}
-              <span className="text-[13px] font-normal tracking-normal text-fg-2">
-                {(['added', 'updated', 'removed'] as const)
-                  .flatMap((kind) => {
-                    const count = batch.changes.filter((change) => change.kind === kind).length;
-                    return count ? [`${count} ${kind}`] : [];
-                  })
-                  .join(', ')}
-              </span>
-            </h2>
-            {batch.visible.map((change) => <ChangeRow key={change.id} change={change} filter={filter} />)}
-            {formatUtcDateTime(batch.fetchedAt) !== formatUtcDateTime(batch.checkedAt) && (
-              <p className="mt-2 mb-0 text-[12px] leading-5 text-fg-3">
-                Source snapshot {formatUtcDateTime(batch.fetchedAt, 'short')}
-              </p>
-            )}
-          </section>
-        ))}
       </main>
       <footer className="mx-4 max-w-[1000px] py-3 text-[12px] leading-5 text-fg-3 min-[1032px]:mx-auto phone:pt-5 phone:pb-[calc(20px+env(safe-area-inset-bottom))]">
         Data from{' '}

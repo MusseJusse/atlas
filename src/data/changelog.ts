@@ -1,6 +1,15 @@
-import type { FieldChange } from './schema';
+import type { ChangeBatch, ChangeHistory, FieldChange, ModelChange } from './schema';
 
 export type { ChangeKind, FieldChange, ModelChange, ChangeBatch, ChangeHistory } from './schema';
+
+export type ChangeCounts = { added: number; updated: number; removed: number };
+export type SummaryChangeBatch = ChangeBatch & { counts?: ChangeCounts };
+export type SummaryChangeHistory = Omit<ChangeHistory, 'updates'> & {
+  updates: SummaryChangeBatch[];
+  /** True when `updated` entries live in the lazily loaded `virtual:changelog-archive` chunk. */
+  archiveSplit?: boolean;
+};
+export type ChangelogArchive = Record<string, ModelChange[]>;
 
 export const fieldLabels = {
   id: 'Model ID',

@@ -22,14 +22,26 @@ const otherFamilies = families
       (b.model.released ?? '').localeCompare(a.model.released ?? ''),
   );
 
-export function selectedOtherFamilies(selected: string[]) {
-  return otherFamilies.filter((family) => selected.includes(family.family));
+/** Precomputed lowercase search haystack per family so typing never reallocates strings. */
+export const searchableFamilies = families.map((family) => ({
+  family,
+  searchText: `${family.model.name} ${family.model.labName}`.toLowerCase(),
+}));
+
+function toSet(selected: string[] | ReadonlySet<string>): ReadonlySet<string> {
+  return selected instanceof Set ? selected : new Set(selected);
 }
 
-export function browseFamilies(selected: string[], showOpen: boolean, showOlder: boolean) {
+export function selectedOtherFamilies(selected: string[] | ReadonlySet<string>) {
+  const selectedSet = toSet(selected);
+  return otherFamilies.filter((family) => selectedSet.has(family.family));
+}
+
+export function browseFamilies(selected: string[] | ReadonlySet<string>, showOpen: boolean, showOlder: boolean) {
+  const selectedSet = toSet(selected);
   return otherFamilies.filter(
     (family) =>
-      selected.includes(family.family) ||
+      selectedSet.has(family.family) ||
       ((showOpen || !family.model.open) && (showOlder || !family.model.deprecated)),
   );
 }

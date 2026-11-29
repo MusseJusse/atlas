@@ -1,5 +1,6 @@
 import { Brand } from './Brand';
 import { ThemeToggle } from './ThemeToggle';
+import { preloadSection } from './routes';
 
 type Section = 'benchmarks' | 'efficiency' | 'vibes' | 'changelog';
 
@@ -38,6 +39,9 @@ export function SiteHeader({
               href={section.href}
               className={item}
               aria-current={section.id === current ? 'page' : undefined}
+              onPointerEnter={section.id !== current ? () => preloadSection(section.href) : undefined}
+              onFocus={section.id !== current ? () => preloadSection(section.href) : undefined}
+              onTouchStart={section.id !== current ? () => preloadSection(section.href) : undefined}
             >
               {section.label}
             </a>
