@@ -528,38 +528,33 @@ test('changelog keeps Added whole, windows All changes with focus preserved, and
   expect(tabbedHeading).toBe(nextExpandableHeading);
 
   // Resizing while scrolled deep (700,000px) between desktop, 390px, and 320px keeps virtualized archive rows,
-  // including a floating focused row, free of overlap on every frame. A per-frame sampler catches the first
-  // frame after resize, which a read after setViewportSize can miss.
-  const startOverlapSampler = () =>
-    page.evaluate(() => {
-      const win = window as unknown as { __worstOverlap: number; __sampling: boolean };
+  // including a floating focused row, free of overlap in the frame that gets painted. The sampler is a
+  // ResizeObserver created after the list's own, so it reads layout after the list's resize handling runs and
+  // before paint. Each width gets its own wait so Playwright cannot coalesce the resizes.
+  const resizeSequence = async () => {
+    await page.evaluate(() => {
+      const win = window as unknown as { __worstOverlap: number; __sampler?: ResizeObserver };
       win.__worstOverlap = 0;
-      win.__sampling = true;
-      const sample = () => {
-        if (!win.__sampling) return;
+      win.__sampler = new ResizeObserver(() => {
         const rects = [...document.querySelectorAll<HTMLElement>('[data-vkey]')]
           .map((el) => el.getBoundingClientRect())
           .sort((a, b) => a.top - b.top);
         for (let i = 1; i < rects.length; i++) {
           win.__worstOverlap = Math.max(win.__worstOverlap, rects[i - 1]!.bottom - rects[i]!.top);
         }
-        requestAnimationFrame(sample);
-      };
-      requestAnimationFrame(sample);
+      });
+      win.__sampler.observe(document.querySelector('[role="feed"]')!);
     });
-  const stopOverlapSampler = () =>
-    page.evaluate(async () => {
-      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-      const win = window as unknown as { __worstOverlap: number; __sampling: boolean };
-      win.__sampling = false;
+    for (const size of [{ width: 390, height: 844 }, { width: 320, height: 740 }, { width: 1280, height: 900 }]) {
+      await page.setViewportSize(size);
+      await settle();
+    }
+    const worst = await page.evaluate(() => {
+      const win = window as unknown as { __worstOverlap: number; __sampler?: ResizeObserver };
+      win.__sampler?.disconnect();
       return Math.round(win.__worstOverlap);
     });
-  const resizeSequence = async () => {
-    await startOverlapSampler();
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.setViewportSize({ width: 320, height: 740 });
-    await page.setViewportSize({ width: 1280, height: 900 });
-    expect(await stopOverlapSampler()).toBeLessThanOrEqual(1);
+    expect(worst).toBeLessThanOrEqual(1);
   };
   const settle = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 
@@ -597,6 +592,25 @@ test('changelog keeps Added whole, windows All changes with focus preserved, and
   }
   expect(await page.locator('[data-vfloating="true"]').count()).toBe(1);
   await resizeSequence();
+
+  // A jump that lands partly past the mounted window paints rows over the whole viewport in the same frame.
+  await page.evaluate(() => window.scrollTo(0, 40000));
+  await settle();
+  const uncovered = await page.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        const rows = [...document.querySelectorAll<HTMLElement>('[data-vkey]:not([data-vfloating="true"])')];
+        const lastBottom = rows.at(-1)!.getBoundingClientRect().bottom;
+        window.scrollBy(0, lastBottom - 20);
+        requestAnimationFrame(() => {
+          const bottoms = [...document.querySelectorAll<HTMLElement>('[data-vkey]:not([data-vfloating="true"])')].map(
+            (el) => el.getBoundingClientRect().bottom,
+          );
+          resolve(Math.max(0, window.innerHeight - Math.max(...bottoms)));
+        });
+      }),
+  );
+  expect(uncovered).toBe(0);
 
   // Switching from All changes back to Added must never spike DOM nodes by un-virtualizing the archive.
   await page.evaluate(() => {

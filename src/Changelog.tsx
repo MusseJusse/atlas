@@ -407,6 +407,11 @@ function VirtualChangelogList({
     if (Math.abs(drift) > 0.5) window.scrollBy(0, drift);
   }, [range.start, offsets]);
 
+  // Keep the pre-resize anchor fresh after any commit that moves rows without a scroll (filter switch, window change).
+  useLayoutEffect(() => {
+    scrollAnchorRef.current = readAnchor();
+  }, [items, range, readAnchor]);
+
   // Lazily construct the item ResizeObserver so initially mounted ref callbacks observe immediately (never 0/N).
   const getObserver = useCallback(() => {
     if (observerRef.current || typeof ResizeObserver === 'undefined') return observerRef.current;
@@ -502,8 +507,10 @@ function VirtualChangelogList({
         const currentOffsets = offsetsRef.current;
         const winTop = currentOffsets[start] ?? 0;
         const winBottom = currentOffsets[end] ?? 0;
-        // Large programmatic or scrollbar-thumb jumps outside current overscan commit synchronously before paint so no blank frame flashes.
-        if (relTop + window.innerHeight < winTop || relTop > winBottom) {
+        // Jumps that expose any unmounted space (programmatic, scrollbar thumb, PageDown past overscan) commit
+        // synchronously before paint so no blank frame flashes.
+        const count = itemsRef.current.length;
+        if ((start > 0 && relTop < winTop) || (end < count && relTop + window.innerHeight > winBottom)) {
           if (raf) {
             cancelAnimationFrame(raf);
             raf = 0;
