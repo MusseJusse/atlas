@@ -78,6 +78,13 @@ test('saved dark views and back/forward restore chart and filter state', async (
   await expect(vertical('Cost per task')).toBeVisible();
 });
 
+test('switching a log chart to linear plots models that only fit a linear axis', async ({ page }) => {
+  await page.goto('/?selected=command-a-plus');
+  await expect(page.getByText('No models to display').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Linear', exact: true }).first().click();
+  await expect(page.getByText('No models to display')).toHaveCount(0);
+});
+
 test('axis menus switch between scatter plots and rankings', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
@@ -611,6 +618,30 @@ test('changelog keeps Added whole, windows All changes with focus preserved, and
       }),
   );
   expect(uncovered).toBe(0);
+
+  // Growing the viewport height a lot paints rows into the new space in the same frame.
+  await page.setViewportSize({ width: 1280, height: 400 });
+  await page.evaluate(() => window.scrollTo(0, 40000));
+  await settle();
+  await page.evaluate(() => {
+    const win = window as unknown as { __uncovered: number };
+    win.__uncovered = 0;
+    window.addEventListener(
+      'resize',
+      () =>
+        requestAnimationFrame(() => {
+          const bottoms = [...document.querySelectorAll<HTMLElement>('[data-vkey]:not([data-vfloating="true"])')].map(
+            (el) => el.getBoundingClientRect().bottom,
+          );
+          win.__uncovered = Math.max(0, window.innerHeight - Math.max(...bottoms));
+        }),
+      { once: true },
+    );
+  });
+  await page.setViewportSize({ width: 1280, height: 1650 });
+  await settle();
+  expect(await page.evaluate(() => (window as unknown as { __uncovered: number }).__uncovered)).toBe(0);
+  await page.setViewportSize({ width: 1280, height: 900 });
 
   // Switching from All changes back to Added must never spike DOM nodes by un-virtualizing the archive.
   await page.evaluate(() => {

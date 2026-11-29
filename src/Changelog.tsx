@@ -527,7 +527,15 @@ function VirtualChangelogList({
         scrollAnchorRef.current = readAnchor();
       });
     };
+    // Height-only resizes can expose unmounted rows, so they take the same-frame path in onScroll. Width changes
+    // stay async here: the width ResizeObserver re-measures and anchors them before paint.
+    let lastInnerWidth = window.innerWidth;
     const onResize = () => {
+      if (window.innerWidth === lastInnerWidth) {
+        onScroll();
+        return;
+      }
+      lastInnerWidth = window.innerWidth;
       if (raf) return;
       raf = requestAnimationFrame(() => {
         raf = 0;

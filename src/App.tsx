@@ -141,7 +141,7 @@ function Benchmarks() {
     [rows, deferredSettings.pricingMode, deferredSettings.subscriptionPlans, deferredSettings.countResets]);
   const chartRows = useMemo(
     () => visibleChartRows(chartSubscription ? pricedRows : rows, chartView, deferredSettings),
-    [chartSubscription, pricedRows, rows, chartView, deferredSettings.excluded, deferredSettings.pricingMode, deferredSettings.subscriptionPlans, deferredSettings.countResets],
+    [chartSubscription, pricedRows, rows, chartView, deferredSettings],
   );
   // With the frontier on, subscription pricing compares subscription estimates only.
   const plotted = useMemo(
