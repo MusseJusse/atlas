@@ -32,6 +32,8 @@ if (secondaryPreload) {
   void secondaryPreload
     .catch(() => {})
     .finally(() => {
+      // Remove prerendered Benchmarks markup before revealing #root so slow frames never flash the wrong shell.
+      root.replaceChildren();
       delete document.documentElement.dataset.routePending;
       createRoot(root).render(app);
     });

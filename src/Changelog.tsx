@@ -416,7 +416,8 @@ function VirtualChangelogList({
     };
   }, []);
 
-  // Invalidate cached offscreen heights whenever the list container width changes (e.g. desktop <-> phone resize).
+  // Invalidate cached offscreen heights whenever the list container width changes (e.g. desktop <-> phone resize),
+  // and immediately re-seed mounted wrappers so firing order against the item ResizeObserver can never cause overlaps.
   useEffect(() => {
     const container = containerRef.current;
     if (!container || typeof ResizeObserver === 'undefined') return;
@@ -428,6 +429,11 @@ function VirtualChangelogList({
       if (nextWidth > 0 && Math.abs(nextWidth - lastWidth) > 1) {
         lastWidth = nextWidth;
         heightsRef.current.clear();
+        for (const el of container.querySelectorAll<HTMLElement>('[data-vkey]')) {
+          const key = el.dataset.vkey;
+          const height = Math.round(el.getBoundingClientRect().height);
+          if (key && height > 0) heightsRef.current.set(key, height);
+        }
         pendingScrollAdjustRef.current = 0;
         setMeasureTick((tick) => tick + 1);
       }
@@ -538,6 +544,62 @@ function VirtualChangelogList({
     }
   }, []);
 
+  // When a user scrolls far away from a focused row and presses Tab/Shift+Tab at that row's boundary,
+  // mount its chronological neighbors and advance focus to the true next/previous control instead of skipping ahead.
+  const handleKeyDown = useCallback(
+    (event: React.KeyboardEvent<HTMLDivElement>) => {
+      if (event.key !== 'Tab' || event.altKey || event.ctrlKey || event.metaKey) return;
+      const target = event.target;
+      const container = containerRef.current;
+      if (!(target instanceof HTMLElement) || !container) return;
+      const wrapper = target.closest<HTMLElement>('[data-vkey]');
+      const key = wrapper?.dataset.vkey;
+      if (!wrapper || !key) return;
+      const idx = indexByKey.get(key);
+      if (idx === undefined) return;
+      const { start: winStart, end: winEnd } = rangeRef.current;
+      // Only intervene when the focused row is currently outside the mounted viewport window.
+      if (idx >= winStart && idx < winEnd) return;
+
+      const focusables = [...wrapper.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])')];
+      const pos = focusables.indexOf(target);
+      const leavingForward = !event.shiftKey && pos === focusables.length - 1;
+      const leavingBackward = event.shiftKey && pos === 0;
+      if (!leavingForward && !leavingBackward) return;
+
+      const step = leavingForward ? 1 : -1;
+      const list = itemsRef.current;
+      // Find the next/previous chronological item that can contain focusable controls (a change with fields).
+      let neighborIdx = idx + step;
+      while (neighborIdx >= 0 && neighborIdx < list.length) {
+        const candidate = list[neighborIdx]!;
+        if (candidate.type === 'change' && candidate.change.fields.length > 0) break;
+        neighborIdx += step;
+      }
+      if (neighborIdx < 0 || neighborIdx >= list.length) return;
+
+      event.preventDefault();
+      const nextStart = Math.max(0, Math.min(idx, neighborIdx) - 10);
+      const nextEnd = Math.min(list.length, Math.max(idx, neighborIdx) + 20);
+      flushSync(() => setRange({ start: nextStart, end: nextEnd }));
+
+      // Locate the first/last focusable element in the chronological neighbor, scanning forward/backward if fields weren't expandable.
+      for (let cursor = neighborIdx; cursor >= nextStart && cursor < nextEnd; cursor += step) {
+        const candidateKey = list[cursor]!.key;
+        const candidateEl = container.querySelector<HTMLElement>(`[data-vkey="${CSS.escape(candidateKey)}"]`);
+        if (!candidateEl) continue;
+        const controls = [...candidateEl.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])')];
+        if (controls.length > 0) {
+          const nextControl = leavingForward ? controls[0]! : controls.at(-1)!;
+          nextControl.scrollIntoView({ block: 'center', behavior: 'instant' });
+          nextControl.focus({ preventScroll: true });
+          return;
+        }
+      }
+    },
+    [indexByKey],
+  );
+
   const start = Math.min(range.start, items.length);
   const end = Math.min(range.end, items.length);
   const totalHeight = offsets[items.length] ?? 0;
@@ -558,13 +620,14 @@ function VirtualChangelogList({
       aria-label="Model changes"
       onFocusCapture={handleFocusCapture}
       onBlurCapture={handleBlurCapture}
+      onKeyDown={handleKeyDown}
     >
       {renderedIndices.map((idx) => {
         const item = items[idx]!;
         return (
           <ItemWrapper key={item.key} itemKey={item.key} index={idx} attach={attachItemRef} top={offsets[idx]!}>
             {item.type === 'header' ? (
-              <h2 className={`${item.isFirst ? 'pt-9' : 'pt-9'} pb-3 flex flex-wrap items-baseline gap-x-3 text-[15px] font-[600] tracking-[-0.2px]`}>
+              <h2 className="pt-9 pb-3 flex flex-wrap items-baseline gap-x-3 text-[15px] font-[600] tracking-[-0.2px]">
                 <time dateTime={item.batch.checkedAt}>{item.batch.checkedShort}</time>{' '}
                 <span className="text-[13px] font-normal tracking-normal text-fg-2">{item.batch.summary}</span>
               </h2>
@@ -704,10 +767,15 @@ export function Changelog({ history = bundledHistory }: { history?: SummaryChang
     () => batchMeta.reduce((total, meta) => total + filterCount(meta.counts, filter), 0),
     [batchMeta, filter],
   );
+  // Derive virtualization strictly from displayFilter (matching `updates`) so urgent filter clicks never un-virtualize 11k rows.
+  const displayChangeCount = useMemo(
+    () => batchMeta.reduce((total, meta) => total + filterCount(meta.counts, displayFilter), 0),
+    [batchMeta, displayFilter],
+  );
 
   // Window only the large archive filters; Added and Removed always mount whole for native Ctrl+F.
   const isArchiveFilter = displayFilter === 'all' || displayFilter === 'updated';
-  const virtualize = hydrated && isArchiveFilter && changeCount > VIRTUALIZE_THRESHOLD;
+  const virtualize = hydrated && isArchiveFilter && displayChangeCount > VIRTUALIZE_THRESHOLD;
 
   const items = useMemo<VirtualItem[]>(() => {
     if (!virtualize) return [];

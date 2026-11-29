@@ -511,14 +511,62 @@ test('changelog keeps Added whole, windows All changes with focus preserved, and
   const mountedNodes = await page.evaluate(() => document.querySelectorAll('*').length);
   expect(mountedNodes).toBeLessThan(2500);
 
-  // Focus an exact-value button, open it, scroll far away, and verify focus does not drop to BODY.
-  const exactBtn = feed.locator('th button[aria-expanded]').first();
+  // Focus the last exact-value button of the first expandable article, open it, scroll to 40,000px,
+  // verify focus stays on that button, and verify Tab moves to the next chronological expandable article (not one near 40,000px).
+  const expandableArticles = feed.locator('article', { has: page.locator('th button[aria-expanded]') });
+  const firstExpandable = expandableArticles.first();
+  const nextExpandableHeading = await expandableArticles.nth(1).locator('h3').textContent();
+  const exactBtn = firstExpandable.locator('th button[aria-expanded]').last();
   await exactBtn.focus();
   await exactBtn.click();
   await expect(exactBtn).toHaveAttribute('aria-expanded', 'true');
   await page.evaluate(() => window.scrollTo(0, 40000));
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   expect(await page.evaluate(() => document.activeElement?.tagName)).toBe('BUTTON');
+  await page.keyboard.press('Tab');
+  const tabbedHeading = await page.evaluate(() => document.activeElement?.closest('article')?.querySelector('h3')?.textContent ?? '');
+  expect(tabbedHeading).toBe(nextExpandableHeading);
+
+  // Resizing between desktop, 390px, and 320px keeps virtualized archive rows free of overlap.
+  const maxOverlap = async () => {
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+    return page.evaluate(() => {
+      const wrappers = [...document.querySelectorAll<HTMLElement>('[data-vkey]')]
+        .map((el) => el.getBoundingClientRect())
+        .sort((a, b) => a.top - b.top);
+      let worst = 0;
+      for (let i = 1; i < wrappers.length; i++) {
+        const overlap = wrappers[i - 1]!.bottom - wrappers[i]!.top;
+        if (overlap > worst) worst = overlap;
+      }
+      return Math.round(worst);
+    });
+  };
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await maxOverlap()).toBeLessThanOrEqual(1);
+  await page.setViewportSize({ width: 320, height: 740 });
+  expect(await maxOverlap()).toBeLessThanOrEqual(1);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  expect(await maxOverlap()).toBeLessThanOrEqual(1);
+
+  // Switching from All changes back to Added must never spike DOM nodes by un-virtualizing the archive.
+  await page.evaluate(() => {
+    const win = window as unknown as { __peakNodes: number; __mo?: MutationObserver };
+    win.__peakNodes = document.querySelectorAll('*').length;
+    win.__mo = new MutationObserver(() => {
+      const n = document.querySelectorAll('*').length;
+      if (n > win.__peakNodes) win.__peakNodes = n;
+    });
+    win.__mo.observe(document.body, { childList: true, subtree: true });
+  });
+  await page.getByRole('button', { name: 'Added', exact: true }).click();
+  await expect(page.locator('#changelog-workspace [role="feed"]')).toHaveCount(0);
+  const peakNodes = await page.evaluate(() => {
+    const win = window as unknown as { __peakNodes: number; __mo?: MutationObserver };
+    win.__mo?.disconnect();
+    return win.__peakNodes;
+  });
+  expect(peakNodes).toBeLessThan(2500);
 
   // Clear only the expected browser network log from our simulated route.abort(); any runtime/unhandled error still fails.
   const errors = browserErrors.get(page) ?? [];

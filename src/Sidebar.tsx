@@ -205,13 +205,19 @@ export const Sidebar = memo(function Sidebar({
     if (!open || !hasMoreRows || typeof IntersectionObserver === 'undefined') return;
     const target = sentinelRef.current;
     if (!target) return;
+    // Desktop scrolls inside .model-catalog; phones make .model-catalog overflow-visible and scroll the dialog panel.
+    const catalogEl = catalog.current;
+    const scrollRoot =
+      catalogEl && getComputedStyle(catalogEl).overflowY === 'auto'
+        ? catalogEl
+        : panel.current;
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) {
           setCatalogLimit((current) => current + CATALOG_STEP);
         }
       },
-      { root: null, rootMargin: '400px' },
+      { root: scrollRoot, rootMargin: '400px' },
     );
     observer.observe(target);
     return () => observer.disconnect();

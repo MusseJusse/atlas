@@ -1,4 +1,4 @@
-import { lazy, startTransition, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, startTransition, Suspense, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Search, Settings2 } from 'lucide-react';
 import { PricingControls } from './PricingControls';
 import { pricingDisclosure, subscriptionRows, usesSubscriptionPricing } from './data/subscriptions';
@@ -30,6 +30,14 @@ function currentPage() {
 
 export function App() {
   const [page, setPage] = useState(currentPage);
+  const pendingScrollTopRef = useRef(false);
+
+  // Reset scroll in the same commit frame as the new page so the previous page never flashes at y=0.
+  useLayoutEffect(() => {
+    if (!pendingScrollTopRef.current) return;
+    pendingScrollTopRef.current = false;
+    window.scrollTo(0, 0);
+  }, [page]);
 
   useEffect(() => {
     const pop = () => startTransition(() => setPage(currentPage()));
@@ -45,9 +53,13 @@ export function App() {
       history.pushState(null, '', target.href);
       markNavigation();
       const nextPage = currentPage();
-      if (previousPage === nextPage) window.dispatchEvent(new PopStateEvent('popstate'));
-      else startTransition(() => setPage(nextPage));
-      window.scrollTo(0, 0);
+      if (previousPage === nextPage) {
+        window.dispatchEvent(new PopStateEvent('popstate'));
+        window.scrollTo(0, 0);
+      } else {
+        pendingScrollTopRef.current = true;
+        startTransition(() => setPage(nextPage));
+      }
     };
     window.addEventListener('popstate', pop);
     document.addEventListener('click', click);
