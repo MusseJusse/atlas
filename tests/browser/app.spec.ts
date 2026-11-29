@@ -527,34 +527,76 @@ test('changelog keeps Added whole, windows All changes with focus preserved, and
   const tabbedHeading = await page.evaluate(() => document.activeElement?.closest('article')?.querySelector('h3')?.textContent ?? '');
   expect(tabbedHeading).toBe(nextExpandableHeading);
 
-  // Resizing while scrolled deep (700,000px) between desktop, 390px, and 320px keeps virtualized archive rows
-  // free of overlap even on the very first frame after resize.
-  const maxOverlapImmediateAndSettled = async () => {
-    const check = () =>
-      page.evaluate(() => {
-        const wrappers = [...document.querySelectorAll<HTMLElement>('[data-vkey]')]
+  // Resizing while scrolled deep (700,000px) between desktop, 390px, and 320px keeps virtualized archive rows,
+  // including a floating focused row, free of overlap on every frame. A per-frame sampler catches the first
+  // frame after resize, which a read after setViewportSize can miss.
+  const startOverlapSampler = () =>
+    page.evaluate(() => {
+      const win = window as unknown as { __worstOverlap: number; __sampling: boolean };
+      win.__worstOverlap = 0;
+      win.__sampling = true;
+      const sample = () => {
+        if (!win.__sampling) return;
+        const rects = [...document.querySelectorAll<HTMLElement>('[data-vkey]')]
           .map((el) => el.getBoundingClientRect())
           .sort((a, b) => a.top - b.top);
-        let worst = 0;
-        for (let i = 1; i < wrappers.length; i++) {
-          const overlap = wrappers[i - 1]!.bottom - wrappers[i]!.top;
-          if (overlap > worst) worst = overlap;
+        for (let i = 1; i < rects.length; i++) {
+          win.__worstOverlap = Math.max(win.__worstOverlap, rects[i - 1]!.bottom - rects[i]!.top);
         }
-        return Math.round(worst);
-      });
-    const immediate = await check();
-    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-    const settled = await check();
-    return Math.max(immediate, settled);
+        requestAnimationFrame(sample);
+      };
+      requestAnimationFrame(sample);
+    });
+  const stopOverlapSampler = () =>
+    page.evaluate(async () => {
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const win = window as unknown as { __worstOverlap: number; __sampling: boolean };
+      win.__sampling = false;
+      return Math.round(win.__worstOverlap);
+    });
+  const resizeSequence = async () => {
+    await startOverlapSampler();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.setViewportSize({ width: 320, height: 740 });
+    await page.setViewportSize({ width: 1280, height: 900 });
+    expect(await stopOverlapSampler()).toBeLessThanOrEqual(1);
   };
+  const settle = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+
+  // Focus far above the window. Each width change also keeps the first visible row where the reader left it.
   await page.evaluate(() => window.scrollTo(0, 700000));
-  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-  await page.setViewportSize({ width: 390, height: 844 });
-  expect(await maxOverlapImmediateAndSettled()).toBeLessThanOrEqual(1);
-  await page.setViewportSize({ width: 320, height: 740 });
-  expect(await maxOverlapImmediateAndSettled()).toBeLessThanOrEqual(1);
-  await page.setViewportSize({ width: 1280, height: 900 });
-  expect(await maxOverlapImmediateAndSettled()).toBeLessThanOrEqual(1);
+  await settle();
+  await resizeSequence();
+  const visibleRowTop = (key?: string) =>
+    page.evaluate((wanted) => {
+      const rows = [...document.querySelectorAll<HTMLElement>('[data-vkey]:not([data-vfloating="true"])')];
+      const row = wanted
+        ? rows.find((el) => el.dataset.vkey === wanted)
+        : rows.find((el) => el.getBoundingClientRect().bottom > 0);
+      return row ? { key: row.dataset.vkey!, top: row.getBoundingClientRect().top } : null;
+    }, key);
+  for (const size of [{ width: 390, height: 900 }, { width: 320, height: 900 }, { width: 1280, height: 900 }]) {
+    await page.evaluate(() => window.scrollBy(0, 50));
+    await settle();
+    const before = await visibleRowTop();
+    expect(before).not.toBeNull();
+    await page.setViewportSize(size);
+    await settle();
+    const after = await visibleRowTop(before!.key);
+    expect(Math.abs(after!.top - before!.top)).toBeLessThanOrEqual(2);
+  }
+
+  // Focus just below the mounted window: focus the last expandable row, then scroll up until it floats.
+  await page.evaluate(() => {
+    const buttons = [...document.querySelectorAll<HTMLButtonElement>('[role="feed"] [data-vkey] button[aria-expanded]')];
+    buttons.at(-1)?.focus({ preventScroll: true });
+  });
+  for (let i = 0; i < 60 && (await page.locator('[data-vfloating="true"]').count()) === 0; i++) {
+    await page.evaluate(() => window.scrollBy(0, -100));
+    await settle();
+  }
+  expect(await page.locator('[data-vfloating="true"]').count()).toBe(1);
+  await resizeSequence();
 
   // Switching from All changes back to Added must never spike DOM nodes by un-virtualizing the archive.
   await page.evaluate(() => {

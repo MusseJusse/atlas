@@ -371,25 +371,28 @@ function VirtualChangelogList({
   const offsetsRef = useRef(offsets);
   offsetsRef.current = offsets;
 
-  // Capture the first visible in-flow row so scroll position stays anchored with 0px drift when overscan mounts/unmounts above.
-  const captureAnchor = useCallback(() => {
+  // Last anchor read during scrolling, at the pre-resize layout. Width ResizeObserver callbacks fire after the new
+  // width is laid out, so reading the anchor there would record already-shifted positions.
+  const scrollAnchorRef = useRef<{ key: string; top: number } | null>(null);
+
+  // Returns the first visible in-flow row and its viewport top, or null at the top of the page.
+  const readAnchor = useCallback((): { key: string; top: number } | null => {
     const container = containerRef.current;
-    if (!container || window.scrollY <= 0) {
-      anchorRef.current = null;
-      return;
-    }
+    if (!container || window.scrollY <= 0) return null;
     for (const el of container.querySelectorAll<HTMLElement>('[data-vkey]:not([data-vfloating="true"])')) {
       const rect = el.getBoundingClientRect();
       if (rect.bottom > 0 && rect.top < window.innerHeight) {
         const key = el.dataset.vkey;
-        if (key) {
-          anchorRef.current = { key, top: rect.top };
-          return;
-        }
+        if (key) return { key, top: rect.top };
       }
     }
-    anchorRef.current = null;
+    return null;
   }, []);
+
+  // Capture the first visible in-flow row so scroll position stays anchored with 0px drift when overscan mounts/unmounts above.
+  const captureAnchor = useCallback(() => {
+    anchorRef.current = readAnchor();
+  }, [readAnchor]);
 
   // Compensate scroll position synchronously before paint whenever paddingTop or above-viewport in-flow heights shift the anchor.
   useLayoutEffect(() => {
@@ -438,7 +441,8 @@ function VirtualChangelogList({
   }, []);
 
   // Invalidate cached offscreen heights whenever the list container width changes (e.g. desktop <-> phone resize),
-  // and immediately re-seed mounted wrappers while keeping the visible row anchored.
+  // re-seed mounted wrappers, and commit before paint so a floating focused row never overlaps reflowed neighbors.
+  // The visible row stays anchored using the anchor recorded at the last scroll, before the width changed.
   useEffect(() => {
     const container = containerRef.current;
     if (!container || typeof ResizeObserver === 'undefined') return;
@@ -449,19 +453,24 @@ function VirtualChangelogList({
       const nextWidth = Math.round(entry.contentRect.width);
       if (nextWidth > 0 && Math.abs(nextWidth - lastWidth) > 1) {
         lastWidth = nextWidth;
-        captureAnchor();
+        const anchor = scrollAnchorRef.current;
+        anchorRef.current =
+          anchor && container.querySelector(`[data-vkey="${CSS.escape(anchor.key)}"]:not([data-vfloating="true"])`)
+            ? anchor
+            : readAnchor();
         heightsRef.current.clear();
         for (const el of container.querySelectorAll<HTMLElement>('[data-vkey]')) {
           const key = el.dataset.vkey;
           const height = Math.round(el.getBoundingClientRect().height);
           if (key && height > 0) heightsRef.current.set(key, height);
         }
-        setMeasureTick((tick) => tick + 1);
+        flushSync(() => setMeasureTick((tick) => tick + 1));
+        scrollAnchorRef.current = readAnchor();
       }
     });
     widthObserver.observe(container);
     return () => widthObserver.disconnect();
-  }, [captureAnchor]);
+  }, [readAnchor]);
 
   const updateWindow = useCallback(() => {
     const container = containerRef.current;
@@ -500,6 +509,7 @@ function VirtualChangelogList({
             raf = 0;
           }
           flushSync(() => updateWindow());
+          scrollAnchorRef.current = readAnchor();
           return;
         }
       }
@@ -507,6 +517,7 @@ function VirtualChangelogList({
       raf = requestAnimationFrame(() => {
         raf = 0;
         updateWindow();
+        scrollAnchorRef.current = readAnchor();
       });
     };
     const onResize = () => {
@@ -523,7 +534,7 @@ function VirtualChangelogList({
       window.removeEventListener('resize', onResize);
       if (raf) cancelAnimationFrame(raf);
     };
-  }, [updateWindow, items]);
+  }, [updateWindow, readAnchor, items]);
 
   const attachItemRef = useCallback(
     (key: string, index: number, node: HTMLDivElement | null) => {
