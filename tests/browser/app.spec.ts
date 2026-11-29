@@ -527,27 +527,34 @@ test('changelog keeps Added whole, windows All changes with focus preserved, and
   const tabbedHeading = await page.evaluate(() => document.activeElement?.closest('article')?.querySelector('h3')?.textContent ?? '');
   expect(tabbedHeading).toBe(nextExpandableHeading);
 
-  // Resizing between desktop, 390px, and 320px keeps virtualized archive rows free of overlap.
-  const maxOverlap = async () => {
+  // Resizing while scrolled deep (700,000px) between desktop, 390px, and 320px keeps virtualized archive rows
+  // free of overlap even on the very first frame after resize.
+  const maxOverlapImmediateAndSettled = async () => {
+    const check = () =>
+      page.evaluate(() => {
+        const wrappers = [...document.querySelectorAll<HTMLElement>('[data-vkey]')]
+          .map((el) => el.getBoundingClientRect())
+          .sort((a, b) => a.top - b.top);
+        let worst = 0;
+        for (let i = 1; i < wrappers.length; i++) {
+          const overlap = wrappers[i - 1]!.bottom - wrappers[i]!.top;
+          if (overlap > worst) worst = overlap;
+        }
+        return Math.round(worst);
+      });
+    const immediate = await check();
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-    return page.evaluate(() => {
-      const wrappers = [...document.querySelectorAll<HTMLElement>('[data-vkey]')]
-        .map((el) => el.getBoundingClientRect())
-        .sort((a, b) => a.top - b.top);
-      let worst = 0;
-      for (let i = 1; i < wrappers.length; i++) {
-        const overlap = wrappers[i - 1]!.bottom - wrappers[i]!.top;
-        if (overlap > worst) worst = overlap;
-      }
-      return Math.round(worst);
-    });
+    const settled = await check();
+    return Math.max(immediate, settled);
   };
+  await page.evaluate(() => window.scrollTo(0, 700000));
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   await page.setViewportSize({ width: 390, height: 844 });
-  expect(await maxOverlap()).toBeLessThanOrEqual(1);
+  expect(await maxOverlapImmediateAndSettled()).toBeLessThanOrEqual(1);
   await page.setViewportSize({ width: 320, height: 740 });
-  expect(await maxOverlap()).toBeLessThanOrEqual(1);
+  expect(await maxOverlapImmediateAndSettled()).toBeLessThanOrEqual(1);
   await page.setViewportSize({ width: 1280, height: 900 });
-  expect(await maxOverlap()).toBeLessThanOrEqual(1);
+  expect(await maxOverlapImmediateAndSettled()).toBeLessThanOrEqual(1);
 
   // Switching from All changes back to Added must never spike DOM nodes by un-virtualizing the archive.
   await page.evaluate(() => {

@@ -342,7 +342,7 @@ function VirtualChangelogList({
   const heightsRef = useRef<Map<string, number>>(new Map());
   const observerRef = useRef<ResizeObserver | null>(null);
   const nodeMetaRef = useRef<WeakMap<Element, { key: string; index: number }>>(new WeakMap());
-  const pendingScrollAdjustRef = useRef(0);
+  const anchorRef = useRef<{ key: string; top: number } | null>(null);
   const [measureTick, setMeasureTick] = useState(0);
   const [range, setRange] = useState(() => ({ start: 0, end: Math.min(items.length, 40) }));
   const [focusedKey, setFocusedKey] = useState<string | null>(null);
@@ -371,14 +371,38 @@ function VirtualChangelogList({
   const offsetsRef = useRef(offsets);
   offsetsRef.current = offsets;
 
-  // Compensate scroll position in the same layout frame when items above the viewport finish measuring.
-  useLayoutEffect(() => {
-    const delta = pendingScrollAdjustRef.current;
-    if (delta !== 0) {
-      pendingScrollAdjustRef.current = 0;
-      if (window.scrollY > 0) window.scrollBy(0, delta);
+  // Capture the first visible in-flow row so scroll position stays anchored with 0px drift when overscan mounts/unmounts above.
+  const captureAnchor = useCallback(() => {
+    const container = containerRef.current;
+    if (!container || window.scrollY <= 0) {
+      anchorRef.current = null;
+      return;
     }
-  }, [offsets]);
+    for (const el of container.querySelectorAll<HTMLElement>('[data-vkey]:not([data-vfloating="true"])')) {
+      const rect = el.getBoundingClientRect();
+      if (rect.bottom > 0 && rect.top < window.innerHeight) {
+        const key = el.dataset.vkey;
+        if (key) {
+          anchorRef.current = { key, top: rect.top };
+          return;
+        }
+      }
+    }
+    anchorRef.current = null;
+  }, []);
+
+  // Compensate scroll position synchronously before paint whenever paddingTop or above-viewport in-flow heights shift the anchor.
+  useLayoutEffect(() => {
+    const anchor = anchorRef.current;
+    if (!anchor) return;
+    anchorRef.current = null;
+    const container = containerRef.current;
+    if (!container || window.scrollY <= 0) return;
+    const el = container.querySelector<HTMLElement>(`[data-vkey="${CSS.escape(anchor.key)}"]:not([data-vfloating="true"])`);
+    if (!el) return;
+    const drift = el.getBoundingClientRect().top - anchor.top;
+    if (Math.abs(drift) > 0.5) window.scrollBy(0, drift);
+  }, [range.start, offsets]);
 
   // Lazily construct the item ResizeObserver so initially mounted ref callbacks observe immediately (never 0/N).
   const getObserver = useCallback(() => {
@@ -386,7 +410,6 @@ function VirtualChangelogList({
     const observer = new ResizeObserver((entries) => {
       let changed = false;
       const currentItems = itemsRef.current;
-      const currentStart = rangeRef.current.start;
       for (const entry of entries) {
         const meta = nodeMetaRef.current.get(entry.target);
         if (!meta) continue;
@@ -396,18 +419,16 @@ function VirtualChangelogList({
         if (Math.abs(previous - height) > 1) {
           heightsRef.current.set(meta.key, height);
           changed = true;
-          // If an item above the visible viewport changed height while scrolled, keep the viewport anchored.
-          const rect = entry.target.getBoundingClientRect();
-          if (window.scrollY > 0 && (meta.index < currentStart || rect.bottom < 0)) {
-            pendingScrollAdjustRef.current += height - previous;
-          }
         }
       }
-      if (changed) setMeasureTick((tick) => tick + 1);
+      if (changed) {
+        captureAnchor();
+        setMeasureTick((tick) => tick + 1);
+      }
     });
     observerRef.current = observer;
     return observer;
-  }, []);
+  }, [captureAnchor]);
 
   useEffect(() => {
     return () => {
@@ -417,7 +438,7 @@ function VirtualChangelogList({
   }, []);
 
   // Invalidate cached offscreen heights whenever the list container width changes (e.g. desktop <-> phone resize),
-  // and immediately re-seed mounted wrappers so firing order against the item ResizeObserver can never cause overlaps.
+  // and immediately re-seed mounted wrappers while keeping the visible row anchored.
   useEffect(() => {
     const container = containerRef.current;
     if (!container || typeof ResizeObserver === 'undefined') return;
@@ -428,19 +449,19 @@ function VirtualChangelogList({
       const nextWidth = Math.round(entry.contentRect.width);
       if (nextWidth > 0 && Math.abs(nextWidth - lastWidth) > 1) {
         lastWidth = nextWidth;
+        captureAnchor();
         heightsRef.current.clear();
         for (const el of container.querySelectorAll<HTMLElement>('[data-vkey]')) {
           const key = el.dataset.vkey;
           const height = Math.round(el.getBoundingClientRect().height);
           if (key && height > 0) heightsRef.current.set(key, height);
         }
-        pendingScrollAdjustRef.current = 0;
         setMeasureTick((tick) => tick + 1);
       }
     });
     widthObserver.observe(container);
     return () => widthObserver.disconnect();
-  }, []);
+  }, [captureAnchor]);
 
   const updateWindow = useCallback(() => {
     const container = containerRef.current;
@@ -456,8 +477,9 @@ function VirtualChangelogList({
     const currentOffsets = offsetsRef.current;
     const start = findOffsetIndex(currentOffsets, viewStart);
     const end = Math.min(count, findOffsetIndex(currentOffsets, viewEnd) + 1);
+    if (start !== rangeRef.current.start) captureAnchor();
     setRange((prev) => (prev.start === start && prev.end === end ? prev : { start, end }));
-  }, []);
+  }, [captureAnchor]);
 
   useEffect(() => {
     updateWindow();
@@ -602,10 +624,14 @@ function VirtualChangelogList({
 
   const start = Math.min(range.start, items.length);
   const end = Math.min(range.end, items.length);
+  const topHeight = offsets[start] ?? 0;
   const totalHeight = offsets[items.length] ?? 0;
+  const bottomHeight = Math.max(0, totalHeight - (offsets[end] ?? totalHeight));
 
   const focusedIdx = focusedKey !== null ? indexByKey.get(focusedKey) : undefined;
   // Single flat array in strict ascending order so React never unmounts a focused item when scrolling past it.
+  // In-window items render in normal CSS flow (making row overlap mathematically impossible at any width or scroll depth);
+  // only an out-of-window focused item floats absolutely at its offset so focus survives arbitrary scrolling.
   const renderedIndices: number[] = [];
   if (focusedIdx !== undefined && focusedIdx < start) renderedIndices.push(focusedIdx);
   for (let i = start; i < end; i++) renderedIndices.push(i);
@@ -615,7 +641,7 @@ function VirtualChangelogList({
     <div
       ref={containerRef}
       className="relative"
-      style={{ height: totalHeight }}
+      style={{ paddingTop: topHeight, paddingBottom: bottomHeight }}
       role="feed"
       aria-label="Model changes"
       onFocusCapture={handleFocusCapture}
@@ -624,8 +650,15 @@ function VirtualChangelogList({
     >
       {renderedIndices.map((idx) => {
         const item = items[idx]!;
+        const floating = idx < start || idx >= end;
         return (
-          <ItemWrapper key={item.key} itemKey={item.key} index={idx} attach={attachItemRef} top={offsets[idx]!}>
+          <ItemWrapper
+            key={item.key}
+            itemKey={item.key}
+            index={idx}
+            attach={attachItemRef}
+            floatingTop={floating ? offsets[idx]! : undefined}
+          >
             {item.type === 'header' ? (
               <h2 className="pt-9 pb-3 flex flex-wrap items-baseline gap-x-3 text-[15px] font-[600] tracking-[-0.2px]">
                 <time dateTime={item.batch.checkedAt}>{item.batch.checkedShort}</time>{' '}
@@ -655,13 +688,13 @@ const ItemWrapper = memo(function ItemWrapper({
   itemKey,
   index,
   attach,
-  top,
+  floatingTop,
   children,
 }: {
   itemKey: string;
   index: number;
   attach: (key: string, index: number, node: HTMLDivElement | null) => (() => void) | void;
-  top: number;
+  floatingTop?: number;
   children: React.ReactNode;
 }) {
   const ref = useCallback((node: HTMLDivElement | null) => attach(itemKey, index, node), [attach, itemKey, index]);
@@ -669,7 +702,8 @@ const ItemWrapper = memo(function ItemWrapper({
     <div
       ref={ref}
       data-vkey={itemKey}
-      style={{ position: 'absolute', top: 0, left: 0, right: 0, transform: `translateY(${top}px)` }}
+      data-vfloating={floatingTop !== undefined ? 'true' : undefined}
+      style={floatingTop !== undefined ? { position: 'absolute', top: 0, left: 0, right: 0, transform: `translateY(${floatingTop}px)` } : undefined}
     >
       {children}
     </div>

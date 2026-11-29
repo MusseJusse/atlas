@@ -5,6 +5,7 @@ import { efforts, families, type Family } from './models';
 import { modelColor, shortName } from './model-presentation';
 import { Logo } from './Logo';
 import { browseFamilies, curatedSections, searchableFamilies, selectedOtherFamilies } from './sidebar-catalogue';
+import { useMediaQuery } from './useMediaQuery';
 
 const allFamilyIds = families.map((family) => family.family);
 const INITIAL_CATALOG_LIMIT = 40;
@@ -72,6 +73,7 @@ export const Sidebar = memo(function Sidebar({
   const [showOpen, setShowOpen] = useState(false);
   const [showOlder, setShowOlder] = useState(false);
   const [catalogLimit, setCatalogLimit] = useState(INITIAL_CATALOG_LIMIT);
+  const phone = useMediaQuery('(max-width: 600px)');
   const input = useRef<HTMLInputElement>(null);
   const catalog = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLElement>(null);
@@ -206,11 +208,7 @@ export const Sidebar = memo(function Sidebar({
     const target = sentinelRef.current;
     if (!target) return;
     // Desktop scrolls inside .model-catalog; phones make .model-catalog overflow-visible and scroll the dialog panel.
-    const catalogEl = catalog.current;
-    const scrollRoot =
-      catalogEl && getComputedStyle(catalogEl).overflowY === 'auto'
-        ? catalogEl
-        : panel.current;
+    const scrollRoot = phone ? panel.current : catalog.current;
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) {
@@ -221,7 +219,7 @@ export const Sidebar = memo(function Sidebar({
     );
     observer.observe(target);
     return () => observer.disconnect();
-  }, [open, hasMoreRows, catalogLimit]);
+  }, [open, hasMoreRows, catalogLimit, phone]);
 
   const isDefaultSelected =
     settings.selected.length === defaults.selected.length &&
