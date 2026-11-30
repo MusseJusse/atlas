@@ -1,4 +1,4 @@
-import { lazy, startTransition, Suspense, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Search, Settings2 } from 'lucide-react';
 import { PricingControls } from './PricingControls';
 import { pricingDisclosure, subscriptionRows, usesSubscriptionPricing } from './data/subscriptions';
@@ -15,7 +15,7 @@ import { formatUtcDate } from './formatDate';
 import { SiteHeader } from './SiteHeader';
 import { markNavigation, usePage } from './usePage';
 import { segment, segments } from './segments';
-import { getLoadedPage, loadChangelog, loadEfficiency, loadVibes } from './routes';
+import { getLoadedPage, loadChangelog, loadEfficiency, loadVibes, preloadPage } from './routes';
 
 const menuItem = 'inline-flex min-h-10 w-full items-center gap-2.5 rounded-md px-2 text-[13px] text-fg hover:bg-hover';
 const menuLabel = 'px-2 pb-1 text-[13px] font-[600] text-fg';
@@ -30,6 +30,9 @@ function currentPage() {
 
 export function App() {
   const [page, setPage] = useState(currentPage);
+  // The page on screen. During a pending Back/Forward the URL already names the next page.
+  const pageRef = useRef(page);
+  pageRef.current = page;
   const pendingScrollTopRef = useRef(false);
 
   // Reset scroll in the same commit frame as the new page so the previous page never flashes at y=0.
@@ -40,7 +43,21 @@ export function App() {
   }, [page]);
 
   useEffect(() => {
-    const pop = () => startTransition(() => setPage(currentPage()));
+    // Preact has no transitions, so a navigation waits for a cold page chunk before committing.
+    // Otherwise Suspense swaps the current page for its fallback while the chunk loads. Only the
+    // latest navigation commits, so an abandoned click leaves no URL, scroll or focus change behind.
+    let navigation = 0;
+    const whenLoaded = (next: string | null, commit: () => void) => {
+      const id = ++navigation;
+      const run = () => {
+        if (id === navigation) commit();
+      };
+      const loading = getLoadedPage(next) ? null : preloadPage(next);
+      if (loading) void loading.catch(() => {}).finally(run);
+      else run();
+    };
+    // Read the URL again on commit, since the current page may replace its query while waiting.
+    const pop = () => whenLoaded(currentPage(), () => setPage(currentPage()));
     const click = (event: MouseEvent) => {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const target = event.target instanceof Element ? event.target.closest('a') : null;
@@ -48,18 +65,28 @@ export function App() {
       const href = target.getAttribute('href');
       if (href !== '/' && href !== '?page=efficiency' && href !== '?page=vibes' && href !== '?page=changelog') return;
       event.preventDefault();
-      if (target.href === location.href) return;
-      const previousPage = currentPage();
-      history.pushState(null, '', target.href);
-      markNavigation();
-      const nextPage = currentPage();
-      if (previousPage === nextPage) {
-        window.dispatchEvent(new PopStateEvent('popstate'));
-        window.scrollTo(0, 0);
-      } else {
-        pendingScrollTopRef.current = true;
-        startTransition(() => setPage(nextPage));
-      }
+      const url = target.href;
+      const nextPage = new URL(url).searchParams.get('page');
+      whenLoaded(nextPage, () => {
+        const samePage = pageRef.current === nextPage;
+        // Only a click that swaps pages marks navigation, since the new page's mount consumes the mark.
+        if (url === location.href) {
+          // A pending Back/Forward already moved the URL here, so only the page has to follow.
+          if (samePage) return;
+          markNavigation();
+          setPage(nextPage);
+          return;
+        }
+        history.pushState(null, '', url);
+        if (samePage) {
+          window.dispatchEvent(new PopStateEvent('popstate'));
+          window.scrollTo(0, 0);
+        } else {
+          markNavigation();
+          pendingScrollTopRef.current = true;
+          setPage(nextPage);
+        }
+      });
     };
     window.addEventListener('popstate', pop);
     document.addEventListener('click', click);

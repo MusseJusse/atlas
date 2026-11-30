@@ -1,10 +1,14 @@
 import { configDefaults, defineConfig } from 'vitest/config';
-import react from '@vitejs/plugin-react';
+import prefresh from '@prefresh/vite';
 import tailwindcss from '@tailwindcss/vite';
 import { benchmarkData } from './scripts/benchmark-data.ts';
-import { firstPaint } from './scripts/first-paint.ts';
+import { firstPaint, jsx } from './scripts/first-paint.ts';
 
 export default defineConfig({
-  plugins: [benchmarkData(), react(), tailwindcss(), firstPaint()],
+  // `react` and `react-dom` are npm aliases of @preact/compat, so the React source runs on Preact.
+  plugins: [benchmarkData(), await prefresh(), tailwindcss(), firstPaint()],
+  oxc: { jsx },
+  // Pre-bundle Preact so the app and the Prefresh runtime share one instance in dev.
+  optimizeDeps: { include: ['preact'] },
   test: { exclude: [...configDefaults.exclude, 'tests/browser/**'] },
 });

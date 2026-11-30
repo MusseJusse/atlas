@@ -57,6 +57,42 @@ test('controls work while the UI font response is stalled', async ({ page }) => 
   } finally { release(); }
 });
 
+test('a cold section keeps the current page on screen until its chunk loads', async ({ page }) => {
+  let release = () => {};
+  const chunk = new Promise<void>((resolve) => { release = resolve; });
+  await page.route('**/assets/Efficiency-*.js', async (route) => { await chunk; await route.continue(); });
+  try {
+    await page.goto('/');
+    await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
+    await page.getByRole('link', { name: 'Efficiency', exact: true }).click();
+    await page.waitForTimeout(300);
+    await expect(page.getByRole('status').filter({ hasText: 'Loading efficiency' })).toHaveCount(0);
+    await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
+    // The URL moves with the page, so Benchmarks controls used while waiting can't overwrite it.
+    expect(new URL(page.url()).searchParams.get('page')).toBeNull();
+    release();
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('cheapest model');
+    await expect(page).toHaveURL(/page=efficiency/);
+  } finally { release(); }
+});
+
+test('clicking the page a pending Back is loading still opens it', async ({ page }) => {
+  let release = () => {};
+  const chunk = new Promise<void>((resolve) => { release = resolve; });
+  await page.route('**/assets/Efficiency-*.js', async (route) => { await chunk; await route.continue(); });
+  try {
+    await page.goto('/?page=vibes');
+    await expect(page.getByRole('heading', { name: 'Vibes', level: 1 })).toBeVisible();
+    // Stand in for a cold Efficiency entry left in history, e.g. by a reload.
+    await page.evaluate(() => { history.pushState(null, '', '?page=efficiency'); history.pushState(null, '', '?page=vibes'); });
+    await page.goBack();
+    await page.getByRole('link', { name: 'Efficiency', exact: true }).click();
+    release();
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('cheapest model');
+    await expect(page).toHaveURL(/page=efficiency/);
+  } finally { release(); }
+});
+
 test('saved dark views and back/forward restore chart and filter state', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('benchmark-theme', 'dark'));
   await page.goto('/?selected=gpt-6-1-sol&chart=intelligence');
@@ -489,15 +525,12 @@ test('phone ranking resets expansion on view change and keeps axis menu above ti
 
 test('changelog keeps Added whole, windows All changes with focus preserved, and recovers from archive errors', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
-  // Simulate a transient archive fetch failure on the first attempt, then allow retry to succeed.
+  // Fail archive fetches until the Retry UI shows, then let the retry succeed. A failed hover
+  // prefetch can settle before the click's effect subscribes, so the first fetch alone is not enough.
   let failArchive = true;
   await page.route('**/*changelog-archive*.json', async (route) => {
-    if (failArchive) {
-      failArchive = false;
-      await route.abort();
-      return;
-    }
-    await route.continue();
+    if (failArchive) await route.abort();
+    else await route.continue();
   });
 
   await page.goto('/?page=changelog');
@@ -510,6 +543,7 @@ test('changelog keeps Added whole, windows All changes with focus preserved, and
   await page.getByRole('button', { name: 'All changes', exact: true }).click();
   const retry = page.getByRole('button', { name: 'Retry', exact: true });
   await expect(retry).toBeVisible();
+  failArchive = false;
   await retry.click();
 
   // Archive loads into bounded virtual feed.

@@ -129,7 +129,7 @@ const ScatterSeriesGroup = memo(function ScatterSeriesGroup({
           <g
             key={model.id}
             role="button"
-            tabIndex={0}
+            tabindex={0}
             aria-label={`${model.codingAgent?.configuration ?? `${model.name}, ${model.effortLabel}`}, ${metric === 'cost' ? taskCostLabel(model) : metrics[metric].label} ${format(model[metric] ?? null, metric)}, ${scoreLabels[scoreMetric]} ${format(model.score, 'intelligence')}`}
             aria-pressed={pinnedPointId === model.id}
             className="cursor-pointer focus-visible:[&>circle:last-child]:stroke-accent focus-visible:[&>circle:last-child]:stroke-[3] mobile:focus-visible:[outline:none]"
@@ -213,7 +213,7 @@ const ScatterLabelItem = memo(function ScatterLabelItem({
       className="cursor-pointer focus-visible:opacity-100 focus-visible:[&>rect:nth-child(2)]:stroke-accent focus-visible:[&>rect:nth-child(2)]:stroke-[3]"
       opacity={frontierDim ? 0.2 : 1}
       role="button"
-      tabIndex={0}
+      tabindex={0}
       aria-label={`Select ${series.end.codingAgent?.configuration ?? series.end.name}`}
       onMouseEnter={() => onHighlight(series.family)}
       onMouseLeave={() => onHighlight(null)}

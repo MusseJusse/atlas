@@ -28,7 +28,7 @@ const secondaryPreload = preloadPage(initialPage);
 
 if (secondaryPreload) {
   // Load the requested secondary route chunk (8-34 KB) before mounting so it renders directly
-  // without flashing the prerendered Benchmarks page or hitting React's 300ms Suspense fallback hold.
+  // without flashing the prerendered Benchmarks page or the Suspense fallback.
   void secondaryPreload
     .catch(() => {})
     .finally(() => {

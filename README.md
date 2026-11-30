@@ -1,6 +1,6 @@
 # Atlas
 
-AI model benchmarks at [atlas.mussejusse.com](https://atlas.mussejusse.com). Built with React, TypeScript, Tailwind CSS, and Vite.
+AI model benchmarks at [atlas.mussejusse.com](https://atlas.mussejusse.com). Built with React on Preact (through `@preact/compat`), TypeScript, Tailwind CSS, and Vite.
 
 ## Development
 
