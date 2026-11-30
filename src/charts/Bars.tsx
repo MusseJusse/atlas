@@ -125,7 +125,7 @@ const BarGroup = memo(function BarGroup({
             key={row.id}
             opacity={activeRowId !== null && activeRowId !== row.id ? 0.65 : 1}
             role="button"
-            tabIndex={0}
+            tabindex={0}
             className="cursor-pointer focus-visible:opacity-100 focus-visible:[&>rect[data-focus-target]]:stroke-accent focus-visible:[&>rect[data-focus-target]]:stroke-[3] mobile:focus-visible:[outline:none]"
             aria-label={`${visibleLabel}${row.name}, ${row.effortLabel} reasoning, ${metric === 'cost' ? taskCostLabel(row) : metrics[metric].label} ${metric === 'time' && row.timeEstimate ? 'estimated ' : ''}${formatModelValue(row, metric)}`}
             aria-pressed={pinnedRowId === row.id}

@@ -1,4 +1,4 @@
-import { lazy, startTransition, Suspense, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Search, Settings2 } from 'lucide-react';
 import { PricingControls } from './PricingControls';
 import { pricingDisclosure, subscriptionRows, usesSubscriptionPricing } from './data/subscriptions';
@@ -15,7 +15,7 @@ import { formatUtcDate } from './formatDate';
 import { SiteHeader } from './SiteHeader';
 import { markNavigation, usePage } from './usePage';
 import { segment, segments } from './segments';
-import { getLoadedPage, loadChangelog, loadEfficiency, loadVibes } from './routes';
+import { getLoadedPage, loadChangelog, loadEfficiency, loadVibes, preloadPage } from './routes';
 
 const menuItem = 'inline-flex min-h-10 w-full items-center gap-2.5 rounded-md px-2 text-[13px] text-fg hover:bg-hover';
 const menuLabel = 'px-2 pb-1 text-[13px] font-[600] text-fg';
@@ -40,7 +40,21 @@ export function App() {
   }, [page]);
 
   useEffect(() => {
-    const pop = () => startTransition(() => setPage(currentPage()));
+    // Preact has no transitions, so wait for a cold page chunk before switching. Otherwise Suspense
+    // swaps the current page for its fallback while the chunk loads. The latest navigation wins.
+    let navigation = 0;
+    const show = (next: string | null, scrollTop: boolean) => {
+      const id = ++navigation;
+      const apply = () => {
+        if (id !== navigation) return;
+        if (scrollTop) pendingScrollTopRef.current = true;
+        setPage(next);
+      };
+      const loading = getLoadedPage(next) ? null : preloadPage(next);
+      if (loading) void loading.catch(() => {}).finally(apply);
+      else apply();
+    };
+    const pop = () => show(currentPage(), false);
     const click = (event: MouseEvent) => {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const target = event.target instanceof Element ? event.target.closest('a') : null;
@@ -57,8 +71,7 @@ export function App() {
         window.dispatchEvent(new PopStateEvent('popstate'));
         window.scrollTo(0, 0);
       } else {
-        pendingScrollTopRef.current = true;
-        startTransition(() => setPage(nextPage));
+        show(nextPage, true);
       }
     };
     window.addEventListener('popstate', pop);
