@@ -30,6 +30,9 @@ function currentPage() {
 
 export function App() {
   const [page, setPage] = useState(currentPage);
+  // The page on screen. During a pending Back/Forward the URL already names the next page.
+  const pageRef = useRef(page);
+  pageRef.current = page;
   const pendingScrollTopRef = useRef(false);
 
   // Reset scroll in the same commit frame as the new page so the previous page never flashes at y=0.
@@ -65,11 +68,15 @@ export function App() {
       const url = target.href;
       const nextPage = new URL(url).searchParams.get('page');
       whenLoaded(nextPage, () => {
-        if (url === location.href) return;
-        const previousPage = currentPage();
+        const samePage = pageRef.current === nextPage;
+        if (url === location.href) {
+          // A pending Back/Forward already moved the URL here, so only the page has to follow.
+          if (!samePage) setPage(nextPage);
+          return;
+        }
         history.pushState(null, '', url);
         markNavigation();
-        if (previousPage === nextPage) {
+        if (samePage) {
           window.dispatchEvent(new PopStateEvent('popstate'));
           window.scrollTo(0, 0);
         } else {

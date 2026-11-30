@@ -76,6 +76,23 @@ test('a cold section keeps the current page on screen until its chunk loads', as
   } finally { release(); }
 });
 
+test('clicking the page a pending Back is loading still opens it', async ({ page }) => {
+  let release = () => {};
+  const chunk = new Promise<void>((resolve) => { release = resolve; });
+  await page.route('**/assets/Efficiency-*.js', async (route) => { await chunk; await route.continue(); });
+  try {
+    await page.goto('/?page=vibes');
+    await expect(page.getByRole('heading', { name: 'Vibes', level: 1 })).toBeVisible();
+    // Stand in for a cold Efficiency entry left in history, e.g. by a reload.
+    await page.evaluate(() => { history.pushState(null, '', '?page=efficiency'); history.pushState(null, '', '?page=vibes'); });
+    await page.goBack();
+    await page.getByRole('link', { name: 'Efficiency', exact: true }).click();
+    release();
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('cheapest model');
+    await expect(page).toHaveURL(/page=efficiency/);
+  } finally { release(); }
+});
+
 test('saved dark views and back/forward restore chart and filter state', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('benchmark-theme', 'dark'));
   await page.goto('/?selected=gpt-6-1-sol&chart=intelligence');
