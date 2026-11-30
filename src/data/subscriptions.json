@@ -1,9 +1,9 @@
 {
-  "capturedAt": "2026-11-27T09:03:54Z",
-  "sourceGeneratedAt": "2026-11-27T08:53:51.684Z",
+  "capturedAt": "2026-11-30T10:34:39Z",
+  "sourceGeneratedAt": "2026-11-30T10:18:38.821Z",
   "source": "https://mypriors.com/api/snapshot?view=core",
-  "sourceHash": "7e6e843c194aff4cb709178867e805bf8fdb3393e68c55116175cbf41bf9e906",
-  "benchmarkSourceHash": "ae50bc29f902bbe2073b35c1bb0ad84b2698e59a4acefedc5efb345ef60f9f31",
+  "sourceHash": "c9fbfd6cc6f19f2c257f13d89ccab3063075453adbbae6a6f6ec6b3378b4bc1d",
+  "benchmarkSourceHash": "9e738e0c65cacaba755f768dd2079278ba313ad5b41cce2421b6c96f8b3f684b",
   "methodology": "https://github.com/Fei2411/real-api-pricing/blob/main/CONVENTIONS.md",
   "models": [
     {
@@ -1056,9 +1056,8 @@
       "sourceModel": "gpt-6.2-astra",
       "provider": "openai",
       "providerName": "OpenAI",
-      "defaultPlan": "ChatGPT Pro 20x",
-      "dataDate": "2026-11-26",
-      "sameAs": "GPT-6 Astra",
+      "defaultPlan": "ChatGPT Pro 10x",
+      "dataDate": "2026-11-27",
       "mix": {
         "cache": 0.97,
         "input": 0.025,
@@ -1075,29 +1074,29 @@
         {
           "id": "ChatGPT Pro 20x",
           "feeUsd": 200,
-          "usdPerMtok": 0.052465897,
-          "confidence": "assumed",
+          "usdPerMtok": 0.051462904911180773,
+          "confidence": "medium",
           "periodDays": 28
         },
         {
           "id": "ChatGPT Pro 500",
           "feeUsd": 500,
-          "usdPerMtok": 0.06289308,
-          "confidence": "assumed",
+          "usdPerMtok": 0.051462904911180773,
+          "confidence": "medium",
           "periodDays": 28
         },
         {
           "id": "ChatGPT Pro 10x",
           "feeUsd": 100,
-          "usdPerMtok": 0.06289308,
-          "confidence": "assumed",
+          "usdPerMtok": 0.051462904911180773,
+          "confidence": "high",
           "periodDays": 28
         },
         {
           "id": "ChatGPT Plus",
           "feeUsd": 20,
-          "usdPerMtok": 0.12578616,
-          "confidence": "assumed",
+          "usdPerMtok": 0.10292580982236155,
+          "confidence": "medium",
           "periodDays": 28
         }
       ]
@@ -1108,8 +1107,7 @@
       "provider": "openai",
       "providerName": "OpenAI",
       "defaultPlan": "ChatGPT Pro 10x",
-      "dataDate": "2026-11-26",
-      "sameAs": "GPT-6.1 Sol",
+      "dataDate": "2026-11-27",
       "mix": {
         "cache": 0.97,
         "input": 0.025,
@@ -1126,29 +1124,29 @@
         {
           "id": "ChatGPT Pro 20x",
           "feeUsd": 200,
-          "usdPerMtok": 0.006596305999999999,
-          "confidence": "assumed",
+          "usdPerMtok": 0.010142092257001648,
+          "confidence": "medium",
           "periodDays": 28
         },
         {
           "id": "ChatGPT Pro 10x",
           "feeUsd": 100,
-          "usdPerMtok": 0.006596305999999999,
-          "confidence": "assumed",
+          "usdPerMtok": 0.010142092257001648,
+          "confidence": "high",
           "periodDays": 28
         },
         {
           "id": "ChatGPT Pro 500",
           "feeUsd": 500,
-          "usdPerMtok": 0.006596306,
-          "confidence": "assumed",
+          "usdPerMtok": 0.010142092257001648,
+          "confidence": "medium",
           "periodDays": 28
         },
         {
           "id": "ChatGPT Plus",
           "feeUsd": 20,
-          "usdPerMtok": 0.013192612,
-          "confidence": "assumed",
+          "usdPerMtok": 0.020284184514003295,
+          "confidence": "medium",
           "periodDays": 28
         }
       ]
