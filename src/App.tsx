@@ -40,21 +40,21 @@ export function App() {
   }, [page]);
 
   useEffect(() => {
-    // Preact has no transitions, so wait for a cold page chunk before switching. Otherwise Suspense
-    // swaps the current page for its fallback while the chunk loads. The latest navigation wins.
+    // Preact has no transitions, so a navigation waits for a cold page chunk before committing.
+    // Otherwise Suspense swaps the current page for its fallback while the chunk loads. Only the
+    // latest navigation commits, so an abandoned click leaves no URL, scroll or focus change behind.
     let navigation = 0;
-    const show = (next: string | null, scrollTop: boolean) => {
+    const whenLoaded = (next: string | null, commit: () => void) => {
       const id = ++navigation;
-      const apply = () => {
-        if (id !== navigation) return;
-        if (scrollTop) pendingScrollTopRef.current = true;
-        setPage(next);
+      const run = () => {
+        if (id === navigation) commit();
       };
       const loading = getLoadedPage(next) ? null : preloadPage(next);
-      if (loading) void loading.catch(() => {}).finally(apply);
-      else apply();
+      if (loading) void loading.catch(() => {}).finally(run);
+      else run();
     };
-    const pop = () => show(currentPage(), false);
+    // Read the URL again on commit, since the current page may replace its query while waiting.
+    const pop = () => whenLoaded(currentPage(), () => setPage(currentPage()));
     const click = (event: MouseEvent) => {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const target = event.target instanceof Element ? event.target.closest('a') : null;
@@ -62,17 +62,21 @@ export function App() {
       const href = target.getAttribute('href');
       if (href !== '/' && href !== '?page=efficiency' && href !== '?page=vibes' && href !== '?page=changelog') return;
       event.preventDefault();
-      if (target.href === location.href) return;
-      const previousPage = currentPage();
-      history.pushState(null, '', target.href);
-      markNavigation();
-      const nextPage = currentPage();
-      if (previousPage === nextPage) {
-        window.dispatchEvent(new PopStateEvent('popstate'));
-        window.scrollTo(0, 0);
-      } else {
-        show(nextPage, true);
-      }
+      const url = target.href;
+      const nextPage = new URL(url).searchParams.get('page');
+      whenLoaded(nextPage, () => {
+        if (url === location.href) return;
+        const previousPage = currentPage();
+        history.pushState(null, '', url);
+        markNavigation();
+        if (previousPage === nextPage) {
+          window.dispatchEvent(new PopStateEvent('popstate'));
+          window.scrollTo(0, 0);
+        } else {
+          pendingScrollTopRef.current = true;
+          setPage(nextPage);
+        }
+      });
     };
     window.addEventListener('popstate', pop);
     document.addEventListener('click', click);

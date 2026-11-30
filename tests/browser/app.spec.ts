@@ -65,12 +65,14 @@ test('a cold section keeps the current page on screen until its chunk loads', as
     await page.goto('/');
     await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
     await page.getByRole('link', { name: 'Efficiency', exact: true }).click();
-    await expect(page).toHaveURL(/page=efficiency/);
     await page.waitForTimeout(300);
     await expect(page.getByRole('status').filter({ hasText: 'Loading efficiency' })).toHaveCount(0);
     await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
+    // The URL moves with the page, so Benchmarks controls used while waiting can't overwrite it.
+    expect(new URL(page.url()).searchParams.get('page')).toBeNull();
     release();
     await expect(page.getByRole('heading', { level: 1 })).toContainText('cheapest model');
+    await expect(page).toHaveURL(/page=efficiency/);
   } finally { release(); }
 });
 
