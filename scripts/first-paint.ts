@@ -1,8 +1,10 @@
 import { createServer, type Plugin } from 'vite';
-import react from '@vitejs/plugin-react';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { benchmarkData } from './benchmark-data.ts';
+
+/** Compile JSX straight to Preact's runtime. */
+export const jsx = { runtime: 'automatic', importSource: 'preact' } as const;
 
 /** Render the default page at build time, with chart frames ready for client measurements. */
 export function firstPaint(): Plugin {
@@ -14,7 +16,8 @@ export function firstPaint(): Plugin {
       async handler(html, { bundle }) {
         const server = await createServer({
           configFile: false,
-          plugins: [benchmarkData(), react()],
+          plugins: [benchmarkData()],
+          oxc: { jsx },
           server: { middlewareMode: true, hmr: false, watch: null },
           optimizeDeps: { noDiscovery: true, include: [] },
           appType: 'custom',

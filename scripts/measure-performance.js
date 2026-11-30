@@ -1,5 +1,5 @@
 // Paste into the browser console on a production preview. Restores the starting URL and filters.
-// Measures discrete updates through React's microtask flush and synchronous layout, excluding paint.
+// Measures discrete updates through Preact's microtask flush and synchronous layout, excluding paint.
 (async () => {
   const initialUrl = location.href;
   const buttons = [...document.querySelectorAll('[data-choice-menu] button')];

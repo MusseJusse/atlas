@@ -36,7 +36,7 @@ it('defaults to added changes and preserves exact field values', () => {
   expect(markup).not.toContain('Updated model');
   expect(markup).not.toContain('Removed model');
   expect(markup).toContain('1 change shown');
-  expect(markup).toContain('Example &lt;model&gt;');
+  expect(markup).toContain('Example &lt;model>');
   expect(markup).toContain('Not available');
   expect(markup).toContain('0 tok/s');
   expect(markup).toContain('No</td>');

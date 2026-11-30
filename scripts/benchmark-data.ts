@@ -2,7 +2,93 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import type { Plugin } from 'vite';
 import { subscriptionSchema } from '../src/data/subscription-schema.ts';
-import { historySchema, modelFields, snapshotSchema, type ChangeHistory } from '../src/data/schema.ts';
+import {
+  historySchema,
+  modelFields,
+  snapshotSchema,
+  type BenchmarkSnapshot,
+  type ChangeHistory,
+  type SnapshotModel,
+} from '../src/data/schema.ts';
+
+const labFields = ['lab', 'labName'] as const;
+const familyFields = ['family', 'name', 'released'] as const;
+// Stored as 0 or 1.
+const flagFields = ['open', 'deprecated'] as const;
+const effortFields = ['effort', 'effortLabel', 'effortOrder'] as const;
+type GroupedField = 'id' | (typeof labFields | typeof familyFields | typeof flagFields | typeof effortFields)[number];
+const measureFields = modelFields.filter(
+  (field): field is Exclude<(typeof modelFields)[number], GroupedField> =>
+    !(['id', ...labFields, ...familyFields, ...flagFields, ...effortFields] as readonly string[]).includes(field),
+);
+
+/** Store each distinct tuple of `fields` once as columns, and give every row the index of its tuple. */
+function dictionary<Row, Field extends keyof Row>(rows: readonly Row[], fields: readonly Field[]) {
+  const seen = new Map<string, number>();
+  const columns = fields.map((): Row[Field][] => []);
+  const index = rows.map((row) => {
+    const values = fields.map((field) => row[field]);
+    const key = JSON.stringify(values);
+    let id = seen.get(key);
+    if (id === undefined) {
+      id = seen.size;
+      seen.set(key, id);
+      values.forEach((value, column) => columns[column]!.push(value));
+    }
+    return id;
+  });
+  return { columns, index };
+}
+
+/**
+ * Lossless, compact form of the snapshot for the bundle. Family, lab and effort fields repeat across
+ * a family's effort rows, so each distinct tuple is stored once. Most ids are `family` or
+ * `family-effort`, so those are stored as 0 or 1 instead of the string.
+ */
+function encodeSnapshot(models: readonly SnapshotModel[]) {
+  const labs = dictionary(models, labFields);
+  const families = dictionary(
+    models.map((model, row) => ({
+      ...model,
+      open: Number(model.open),
+      deprecated: Number(model.deprecated),
+      labIndex: labs.index[row]!,
+    })),
+    [...familyFields, ...flagFields, 'labIndex'],
+  );
+  const efforts = dictionary(models, effortFields);
+  const ids = models.map((model) =>
+    model.id === model.family ? 0 : model.id === `${model.family}-${model.effort}` ? 1 : model.id,
+  );
+  const rows = [families.index, efforts.index, ids, ...measureFields.map((field) => models.map((model) => model[field]))];
+  return [labs.columns, families.columns, efforts.columns, rows] as const;
+}
+
+/** Module source that rebuilds `Snapshot['models']` from `encodeSnapshot` output in one pass. */
+function snapshotModule(snapshot: BenchmarkSnapshot) {
+  const fieldAt = (fields: readonly string[], table: string, row: string) =>
+    fields.map((field, column) => `${field}:${table}[${column}][${row}]`);
+  const props = [
+    'id:c===0?f[0][a]:c===1?f[0][a]+"-"+e[0][b]:c',
+    ...fieldAt(familyFields, 'f', 'a'),
+    ...flagFields.map((field, column) => `${field}:f[${familyFields.length + column}][a]===1`),
+    ...fieldAt(labFields, 'l', 'k'),
+    ...fieldAt(effortFields, 'e', 'b'),
+    ...measureFields.map((field, column) => `${field}:r[${column + 3}][i]`),
+  ];
+  return `const [l, f, e, r] = JSON.parse(${JSON.stringify(JSON.stringify(encodeSnapshot(snapshot.models)))});
+const n = r[0].length;
+const models = new Array(n);
+for (let i = 0; i < n; i++) {
+  const a = r[0][i], b = r[1][i], c = r[2][i], k = f[${familyFields.length + flagFields.length}][a];
+  models[i] = {${props.join(',')}};
+}
+export default {
+  fetchedAt: ${JSON.stringify(snapshot.fetchedAt)},
+  sourceHash: ${JSON.stringify(snapshot.sourceHash)},
+  models,
+};`;
+}
 
 function encodeUpdatedArchive(history: ChangeHistory) {
   const strings: string[] = [];
@@ -39,7 +125,7 @@ function encodeUpdatedArchive(history: ChangeHistory) {
   return { s: strings, b: batches };
 }
 
-/** Store field names once and adjacent values together so snapshots parse fast and compress better. */
+/** Bundle validated data as compact JSON literals that parse fast, and split the changelog archive into its own asset. */
 export function benchmarkData(): Plugin {
   const moduleId = '\0virtual:benchmarks';
   const source = new URL('../src/data/benchmarks.json', import.meta.url);
@@ -131,18 +217,7 @@ export function benchmarkData(): Plugin {
       }
       if (id !== moduleId) return;
       this.addWatchFile(fileURLToPath(source));
-      const snapshot = snapshotSchema.parse(JSON.parse(await readFile(source, 'utf8')));
-      const columns = modelFields.map((field) => snapshot.models.map((model) => model[field]));
-      const props = modelFields.map((field, index) => `${field}:c[${index}][i]`).join(',');
-      return `const c = JSON.parse(${JSON.stringify(JSON.stringify(columns))});
-const n = c[0].length;
-const models = new Array(n);
-for (let i = 0; i < n; i++) models[i] = {${props}};
-export default {
-  fetchedAt: ${JSON.stringify(snapshot.fetchedAt)},
-  sourceHash: ${JSON.stringify(snapshot.sourceHash)},
-  models,
-};`;
+      return snapshotModule(snapshotSchema.parse(JSON.parse(await readFile(source, 'utf8'))));
     },
   };
 }

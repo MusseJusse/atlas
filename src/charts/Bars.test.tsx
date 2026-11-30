@@ -16,9 +16,9 @@ it('renders tied and tiny endpoints as keyboard controls in effort order', () =>
   const controls = [...markup.matchAll(/<g\b[^>]*role="button"[^>]*>([\s\S]*?)<\/g>/g)];
   expect(controls).toHaveLength(rows.length);
   controls.forEach(([control, content], index) => {
-    expect(control).toContain('tabindex="0"');
+    expect(control).toMatch(/tabindex="0"/i);
     expect(control).toContain(`Configuration ${index}, Effort ${index} reasoning`);
-    expect(control).toContain('focus-visible:[&amp;&gt;rect[data-focus-target]]:stroke-accent');
+    expect(control).toContain('focus-visible:[&amp;>rect[data-focus-target]]:stroke-accent');
     const rects = [...content!.matchAll(/<rect\b[^>]*>/g)].map(([rect]) => rect);
     const segment = rects[0]!;
     expect(segment).toContain('data-focus-target');
