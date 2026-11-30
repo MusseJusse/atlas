@@ -1,5 +1,6 @@
 import {
   memo,
+  useCallback,
   useEffect,
   useLayoutEffect,
   type CSSProperties,
@@ -8,7 +9,6 @@ import {
   useState,
   type MouseEvent,
 } from 'react';
-import { flushSync } from 'react-dom';
 import { resolveChartInteraction } from './chart-interactions';
 import { useHydrated } from './useHydrated';
 import type { Model } from './models';
@@ -22,8 +22,28 @@ import { Scatter } from './charts/Scatter';
 import { Bars, FixedBarAxis } from './charts/Bars';
 import { Ranking } from './charts/Ranking';
 import { useScrollEdges } from './useScrollEdges';
-import { barLayout, scatterLabelGutter, combinedBarWidth, measureRows, measureScatterRows, separateBarWidth } from './charts/geometry';
+import {
+  barGeometry,
+  barLayout,
+  combinedBarWidth,
+  measureRows,
+  measureScatterRows,
+  scatterGeometry,
+  scatterLabelGutter,
+  separateBarWidth,
+} from './charts/geometry';
 import type { Interactions } from './charts/interactions';
+
+function shallowStyleEqual(a: CSSProperties, b: CSSProperties) {
+  const keysA = Object.keys(a) as (keyof CSSProperties)[];
+  const keysB = Object.keys(b) as (keyof CSSProperties)[];
+  if (keysA.length !== keysB.length) return false;
+  for (let i = 0; i < keysA.length; i++) {
+    const key = keysA[i]!;
+    if (a[key] !== b[key]) return false;
+  }
+  return true;
+}
 
 function useSize(enabled: boolean) {
   const ref = useRef<HTMLDivElement>(null);
@@ -63,7 +83,6 @@ export const Chart = memo(function Chart({
   settings,
   highlighted,
   pricingContext,
-  onHighlight,
 }: {
   phone: boolean;
   view: View;
@@ -71,13 +90,23 @@ export const Chart = memo(function Chart({
   settings: Settings;
   highlighted: string | null;
   pricingContext?: string[];
-  onHighlight: (id: string | null) => void;
+  onHighlight?: (id: string | null) => void;
 }) {
   const ready = useHydrated();
   const { scatter, linear, score } = resolveView(view, settings);
   const { ref, width, height } = useSize(ready && (scatter || !phone));
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [pinnedId, setPinnedId] = useState<string | null>(null);
+  // Chart-local hover highlight (scatter end labels & ranking rows) stays isolated from App/Sidebar.
+  const [localHighlighted, setLocalHighlighted] = useState<string | null>(null);
+  const [prevViewId, setPrevViewId] = useState(view.id);
+  if (prevViewId !== view.id) {
+    setPrevViewId(view.id);
+    setHoveredId(null);
+    setPinnedId(null);
+    setLocalHighlighted(null);
+  }
+
   const prepared = useMemo(
     () =>
       scatter
@@ -86,26 +115,86 @@ export const Chart = memo(function Chart({
     [rows, view.metric, scatter, linear, score],
   );
   const validRows = prepared.rows;
-  const plotWidth = scatter || phone ? width
-    : settings.grouped && settings.combined ? combinedBarWidth(validRows, width) : separateBarWidth(validRows, width, settings.grouped);
+  const plotWidth = useMemo(
+    () =>
+      scatter || phone
+        ? width
+        : settings.grouped && settings.combined
+          ? combinedBarWidth(validRows, width)
+          : separateBarWidth(validRows, width, settings.grouped),
+    [scatter, phone, width, settings.grouped, settings.combined, validRows],
+  );
+
+  // Compute plot geometry once per data/dimension change; shared by Scatter/Bars, FixedBarAxis, and card placement.
+  const scatterGeo = useMemo(
+    () => (prepared.scatter && validRows.length > 0 ? scatterGeometry(prepared.rows, view.metric, plotWidth, height, settings.labels, linear, settings.frontier) : null),
+    [prepared, validRows.length, view.metric, plotWidth, height, settings.labels, linear, settings.frontier],
+  );
+  const barGeo = useMemo(
+    () => (!prepared.scatter && !phone && validRows.length > 0 ? barGeometry(prepared.rows, view.metric, plotWidth, height, settings.grouped, settings.descending ?? false, settings.combined) : null),
+    [prepared, phone, validRows.length, view.metric, plotWidth, height, settings.grouped, settings.descending, settings.combined],
+  );
+
+  const validFamilies = useMemo(() => new Set(validRows.map((row) => row.family)), [validRows]);
   const { pinned, activeModel } = resolveChartInteraction(validRows, pinnedId, hoveredId);
-  const interactions: Interactions = {
-    pinned,
-    activeModel,
-    highlighted: validRows.some((row) => row.family === highlighted) ? highlighted : null,
-    hover: (model) => flushSync(() => setHoveredId(model?.id ?? null)),
-    togglePin: (model) => setPinnedId((previous) => previous === model.id ? null : model.id),
-    highlight: (id) => flushSync(() => onHighlight(id)),
-  };
+  const effectiveHighlight = localHighlighted ?? highlighted;
+  const resolvedHighlight = effectiveHighlight && validFamilies.has(effectiveHighlight) ? effectiveHighlight : null;
+
+  // Gate hover suppression on the *resolved* pin so filtering out a pinned model never locks hover.
+  const resolvedPinnedRef = useRef(pinned);
+  resolvedPinnedRef.current = pinned;
+
+  const handleHover = useCallback((model: Model | null) => {
+    // Always allow clearing stale hover state on mouseleave even while pinned, so later background clicks dismiss cleanly.
+    if (model === null) {
+      setHoveredId((previous) => (previous === null ? previous : null));
+      return;
+    }
+    if (resolvedPinnedRef.current !== null) return;
+    const next = model.id;
+    setHoveredId((previous) => (previous === next ? previous : next));
+  }, []);
+
+  const handleTogglePin = useCallback((model: Model) => {
+    setHoveredId(null);
+    setPinnedId((previous) => (previous === model.id ? null : model.id));
+  }, []);
+
+  const handleHighlight = useCallback((id: string | null) => {
+    setLocalHighlighted((previous) => (previous === id ? previous : id));
+  }, []);
+
+  const interactions = useMemo<Interactions>(
+    () => ({
+      pinned,
+      activeModel,
+      highlighted: resolvedHighlight,
+      hover: handleHover,
+      togglePin: handleTogglePin,
+      highlight: handleHighlight,
+    }),
+    [pinned, activeModel, resolvedHighlight, handleHover, handleTogglePin, handleHighlight],
+  );
+
   const [overflow, updateOverflow, overflowRef] = useScrollEdges();
   const scroller = useRef<HTMLDivElement | null>(null);
+  // Stable merged ref so React 19 does not tear down and recreate ResizeObserver on every render.
+  const scrollerRef = useCallback(
+    (element: HTMLDivElement | null) => {
+      scroller.current = element;
+      return overflowRef(element);
+    },
+    [overflowRef],
+  );
+
   const scrollable = plotWidth > width;
   // A scrolling plot opens at its best end: the highest scores sort last on desktop, the lowest costs first.
   const bestAtEnd = metrics[view.metric].higherIsBetter !== chartDescending(view.metric, false, settings.descending);
   useLayoutEffect(() => {
     const element = scroller.current;
     if (scrollable && element) element.scrollLeft = bestAtEnd ? element.scrollWidth : 0;
-  }, [scrollable, bestAtEnd, plotWidth]);
+  }, [scrollable, bestAtEnd, plotWidth, view.id]);
+
   const container = useRef<HTMLDivElement>(null);
   // Phone pages grow with their content, so a pinned card can sit below the narrow scatter plot.
   // Wider layouts have a fixed height and keep the overlay, which would otherwise squeeze the plot.
@@ -116,14 +205,18 @@ export const Chart = memo(function Chart({
   const pinOrigin = useRef<HTMLElement | SVGElement | null>(null);
   const gutter = scatterLabelGutter(width, settings.labels) || 24;
   // Each corner caps the card to the height it actually has, and narrow plots use the compact card.
-  const compactCard = width < 760 ? { width: 200, padding: 12 } : {};
-  const corners = {
-    'bottom-right': { right: gutter, bottom: 74, maxHeight: 'calc(100% - 82px)', ...compactCard },
-    'top-left': { left: 64, top: 34, maxHeight: 'calc(100% - 42px)', ...compactCard },
-    'top-right': { right: gutter, top: 34, maxHeight: 'calc(100% - 42px)', ...compactCard },
-    'bottom-left': { left: 64, bottom: 74, maxHeight: 'calc(100% - 82px)', ...compactCard },
-  } satisfies Record<string, CSSProperties>;
+  const compactCard = useMemo<CSSProperties>(() => (width < 760 ? { width: 200, padding: 12 } : {}), [width]);
+  const corners = useMemo(
+    () => ({
+      'bottom-right': { right: gutter, bottom: 74, maxHeight: 'calc(100% - 82px)', ...compactCard },
+      'top-left': { left: 64, top: 34, maxHeight: 'calc(100% - 42px)', ...compactCard },
+      'top-right': { right: gutter, top: 34, maxHeight: 'calc(100% - 42px)', ...compactCard },
+      'bottom-left': { left: 64, bottom: 74, maxHeight: 'calc(100% - 82px)', ...compactCard },
+    }) satisfies Record<string, CSSProperties>,
+    [gutter, compactCard],
+  );
   const [placement, setPlacement] = useState<CSSProperties>(corners['bottom-right']);
+
   useEffect(() => {
     // Focus follows a pin into its card, which sits after every point in tab order, and on phones below the fold.
     // Escape or the close button returns focus to the control that pinned it.
@@ -138,31 +231,51 @@ export const Chart = memo(function Chart({
     pinOrigin.current = from;
     card.focus({ preventScroll: true });
   }, [detailsBelow, pinned?.id]);
+
   useLayoutEffect(() => {
     const card = overlay.current;
-    const plot = ref.current;
-    if (!scatter || !card || !plot) return;
-    const bounds = plot.getBoundingClientRect();
-    const points = [...plot.querySelectorAll<SVGGElement>('[data-point]')].map((point) => {
-      const box = point.querySelector('circle:last-child')!.getBoundingClientRect();
-      return { x: box.x + box.width / 2 - bounds.x, y: box.y + box.height / 2 - bounds.y, selected: point.dataset.point === activeModel?.id };
+    if (!scatter || !scatterGeo || !card || !activeModel) return;
+    // Use precomputed plot coordinates directly instead of querying every SVG point's DOM rect.
+    const points = scatterGeo.points.map((point) => ({
+      x: point.x,
+      y: point.y,
+      selected: point.row.id === activeModel.id,
+    }));
+    const next = placeCard({
+      corners: Object.values(corners),
+      points,
+      plot: { width, height },
+      card: { width: card.offsetWidth, height: card.offsetHeight },
+      compact: compactCard,
     });
-    const next = placeCard({ corners: Object.values(corners), points, plot: bounds, card: { width: card.offsetWidth, height: card.offsetHeight }, compact: compactCard });
-    setPlacement((current) => JSON.stringify(current) === JSON.stringify(next) ? current : next);
-  }, [scatter, activeModel?.id, width, height, settings.labels]);
-  // One entry per series, highest score first like the desktop end labels, and each keeps its best row,
-  // so tapping a name pins the same configuration its end label would.
-  const legendKey = (row: (typeof validRows)[number]) => row.codingAgent ? row.id : row.family;
-  const legend = [...(prepared.scatter ? prepared.rows.toSorted((a, b) => b.score - a.score) : validRows)
-    .reduce((entries, row) => entries.has(legendKey(row)) ? entries : entries.set(legendKey(row), row), new Map<string, (typeof validRows)[number]>())
-    .values()];
+    setPlacement((current) => (shallowStyleEqual(current, next) ? current : next));
+  }, [scatter, scatterGeo, activeModel?.id, width, height, corners, compactCard]);
+
+  // Narrow plots drop direct labels, so the legend follows the measured plot width.
+  // Before measuring, the viewport breakpoint reserves its height in the initial HTML.
+  const showLegend = scatter && settings.labels && (!ready || scatterLabelGutter(width, true) === 0);
+  const legend = useMemo(() => {
+    if (!showLegend) return [];
+    const legendKey = (row: (typeof validRows)[number]) => (row.codingAgent ? row.id : row.family);
+    const source = prepared.scatter ? prepared.rows.toSorted((a, b) => b.score - a.score) : validRows;
+    const entries = new Map<string, (typeof validRows)[number]>();
+    for (const row of source) {
+      const key = legendKey(row);
+      if (!entries.has(key)) entries.set(key, row);
+    }
+    return [...entries.values()];
+  }, [showLegend, prepared, validRows]);
+
+  const seriesCount = scatterGeo ? scatterGeo.series.length : barGeo ? barGeo.positioned.length : validRows.length;
 
   function closeOnBackground(event: MouseEvent<SVGSVGElement>) {
     if (
       event.target instanceof SVGRectElement &&
       event.target.classList.contains('chart-background')
-    )
+    ) {
       setPinnedId(null);
+      setHoveredId(null);
+    }
   }
 
   function clearSelection() {
@@ -200,65 +313,66 @@ export const Chart = memo(function Chart({
             </div>
           ) : (scatter || !phone) && (
             <>
-            <div
-              className={`absolute inset-0 ${scrollable ? 'overflow-x-auto overflow-y-hidden [scrollbar-width:thin]' : 'overflow-hidden'} focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent`}
-              onScroll={(event) => updateOverflow(event.currentTarget)}
-              ref={(element) => {
-                scroller.current = element;
-                return overflowRef(element);
-              }}
-              // Wide plots scroll; the region is a tab stop so arrow keys can pan it.
-              style={{ scrollPaddingInline: `${barLayout.left + 8}px 8px` }}
-              {...(scrollable ? { tabIndex: 0, role: 'region', 'aria-label': `${view.label}, scrolls sideways to show all ${legend.length} models` } : {})}
-            >
-            <svg
-              className="absolute inset-0 block size-full font-sans [&_g[role=button]:focus]:[outline:none]"
-              style={{ width: plotWidth }}
-              viewBox={`0 0 ${plotWidth} ${height}`}
-              role="group"
-              aria-label={
-                scatter
-                  ? `${metrics[view.metric].label} versus ${scoreLabels[score]}`
-                  : `${view.label} by model`
-              }
-              onClick={closeOnBackground}
-            >
-              <title>{view.label}{pricingContext ? ', estimated subscription pricing' : ', Artificial Analysis benchmarks'}</title>
-              <desc>{pricingContext?.join(' ') ?? 'Artificial Analysis benchmark data.'}</desc>
-              {pricingContext && <metadata>{JSON.stringify({ pricing: pricingContext })}</metadata>}
-              <rect
-                className="chart-background"
-                width={plotWidth}
-                height={height}
-                fill="var(--panel)"
-              />
-              {prepared.scatter ? (
-                <Scatter
-                  rows={prepared.rows}
-                  metric={view.metric}
-                  scoreMetric={score}
-                  linear={linear}
-                  settings={settings}
-                  width={plotWidth}
-                  height={height}
-                  interactions={interactions}
-                />
-              ) : (
-                <Bars
-                  rows={prepared.rows}
-                  metric={view.metric}
-                  settings={settings}
-                  width={plotWidth}
-                  height={height}
-                  interactions={interactions}
-                />
+              <div
+                className={`absolute inset-0 ${scrollable ? 'overflow-x-auto overflow-y-hidden [scrollbar-width:thin]' : 'overflow-hidden'} focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent`}
+                onScroll={(event) => updateOverflow(event.currentTarget)}
+                ref={scrollerRef}
+                // Wide plots scroll; the region is a tab stop so arrow keys can pan it.
+                style={{ scrollPaddingInline: `${barLayout.left + 8}px 8px` }}
+                {...(scrollable ? { tabIndex: 0, role: 'region', 'aria-label': `${view.label}, scrolls sideways to show all ${seriesCount} models` } : {})}
+              >
+                <svg
+                  className="absolute inset-0 block size-full font-sans [&_g[role=button]:focus]:[outline:none]"
+                  style={{ width: plotWidth }}
+                  viewBox={`0 0 ${plotWidth} ${height}`}
+                  role="group"
+                  aria-label={
+                    scatter
+                      ? `${metrics[view.metric].label} versus ${scoreLabels[score]}`
+                      : `${view.label} by model`
+                  }
+                  onClick={closeOnBackground}
+                >
+                  <title>{view.label}{pricingContext ? ', estimated subscription pricing' : ', Artificial Analysis benchmarks'}</title>
+                  <desc>{pricingContext?.join(' ') ?? 'Artificial Analysis benchmark data.'}</desc>
+                  {pricingContext && <metadata>{JSON.stringify({ pricing: pricingContext })}</metadata>}
+                  <rect
+                    className="chart-background"
+                    width={plotWidth}
+                    height={height}
+                    fill="var(--panel)"
+                  />
+                  {prepared.scatter && scatterGeo ? (
+                    <Scatter
+                      rows={prepared.rows}
+                      metric={view.metric}
+                      scoreMetric={score}
+                      linear={linear}
+                      settings={settings}
+                      width={plotWidth}
+                      height={height}
+                      interactions={interactions}
+                      geometry={scatterGeo}
+                    />
+                  ) : !prepared.scatter && barGeo ? (
+                    <Bars
+                      rows={prepared.rows}
+                      metric={view.metric}
+                      settings={settings}
+                      width={plotWidth}
+                      height={height}
+                      interactions={interactions}
+                      geometry={barGeo}
+                    />
+                  ) : null}
+                </svg>
+              </div>
+              {/* Edge shadows mark more columns beyond the visible plot, past the fixed axis on the left. */}
+              {plotWidth > width && overflow.start && <div aria-hidden="true" className="pointer-events-none absolute top-[25px] bottom-0 z-[1] w-3 bg-linear-to-r from-[var(--scroll-shadow)] to-transparent" style={{ left: barLayout.left }} />}
+              {plotWidth > width && overflow.end && <div aria-hidden="true" className="pointer-events-none absolute top-[25px] right-0 bottom-0 z-[1] w-3 bg-linear-to-l from-[var(--scroll-shadow)] to-transparent" />}
+              {!prepared.scatter && barGeo && plotWidth > width && (
+                <FixedBarAxis left={barGeo.left} y={barGeo.y} ticks={barGeo.ticks} metric={view.metric} width={width} height={height} />
               )}
-            </svg>
-            </div>
-            {/* Edge shadows mark more columns beyond the visible plot, past the fixed axis on the left. */}
-            {plotWidth > width && overflow.start && <div aria-hidden="true" className="pointer-events-none absolute top-[25px] bottom-0 z-[1] w-3 bg-linear-to-r from-[var(--scroll-shadow)] to-transparent" style={{ left: barLayout.left }} />}
-            {plotWidth > width && overflow.end && <div aria-hidden="true" className="pointer-events-none absolute top-[25px] right-0 bottom-0 z-[1] w-3 bg-linear-to-l from-[var(--scroll-shadow)] to-transparent" />}
-            {!prepared.scatter && plotWidth > width && <FixedBarAxis rows={prepared.rows} metric={view.metric} settings={settings} plotWidth={plotWidth} width={width} height={height} />}
             </>
           ))}
         {(scatter || !phone) && activeModel && !(detailsBelow && pinned) && (
@@ -292,10 +406,8 @@ export const Chart = memo(function Chart({
             logarithmic={false} />}
         </div>
       )}
-      {/* Narrow plots drop direct labels, so the legend follows the measured plot width.
-          Before measuring, the viewport breakpoint reserves its height in the initial HTML. */}
-      {scatter && settings.labels && (
-        <div className={`${ready ? (scatterLabelGutter(width, true) ? 'hidden' : 'grid') : 'hidden plot-mobile:grid'} grid-cols-2 gap-x-3 gap-y-0.5 pt-2.5`}>
+      {showLegend && (
+        <div className={`${ready ? 'grid' : 'hidden plot-mobile:grid'} grid-cols-2 gap-x-3 gap-y-0.5 pt-2.5`}>
           {legend.map((model) => (
             <button
               className="-mx-1.5 flex min-h-8 min-w-0 items-center gap-[7px] rounded-md px-1.5 text-left text-[13px] leading-tight font-[550] text-fg aria-pressed:bg-accent-soft aria-pressed:text-accent"

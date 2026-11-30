@@ -1,10 +1,24 @@
-import { memo, startTransition, useEffect, useId, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useTransition } from 'react';
+import { flushSync } from 'react-dom';
 import { ChevronDown } from 'lucide-react';
 import bundledHistory from 'virtual:changelog';
-import { fieldLabels, type ChangeHistory, type ChangeKind, type FieldChange, type ModelChange } from './data/changelog';
+import archiveUrl from 'virtual:changelog-archive-url';
+import {
+  decodeChangelogArchive,
+  fieldLabels,
+  type ChangeCounts,
+  type ChangeKind,
+  type ChangelogArchive,
+  type EncodedChangelogArchive,
+  type FieldChange,
+  type ModelChange,
+  type SummaryChangeBatch,
+  type SummaryChangeHistory,
+} from './data/changelog';
 import { formatUtcDate, formatUtcDateTime } from './formatDate';
 import { SiteHeader } from './SiteHeader';
 import { usePage } from './usePage';
+import { useHydrated } from './useHydrated';
 import { shortName } from './model-presentation';
 import { format } from './formatModel';
 import { segment, segments } from './segments';
@@ -16,8 +30,16 @@ const filters = [
   { id: 'removed', label: 'Removed' },
 ] as const;
 type Filter = (typeof filters)[number]['id'];
-const FIRST_ROWS = 300;
-const MORE_ROWS = 500;
+
+/**
+ * Added and Removed stay small enough to mount whole (preserving native Ctrl+F across every row).
+ * Large archive filters (All changes / Updated, 11,000+ entries) window to the viewport plus overscan
+ * so DOM size, theme switches, and scroll frames stay constant at any history scale.
+ * Trade-off: native Ctrl+F only searches mounted rows inside windowed views.
+ */
+const VIRTUALIZE_THRESHOLD = 80;
+const OVERSCAN_PX = 1000;
+
 const kindLabels: Record<ChangeKind, string> = { added: 'Added', updated: 'Updated', removed: 'Removed' };
 const kindStyles: Record<ChangeKind, string> = {
   added: 'text-positive',
@@ -28,7 +50,35 @@ const kindStyles: Record<ChangeKind, string> = {
 const dollarFields = new Set<FieldChange['field']>(['cost', 'costTotal', 'codingCost', 'codingCostTotal', 'inputPrice', 'outputPrice']);
 const secondFields = new Set<FieldChange['field']>(['time', 'codingTime']);
 // Rows for one model read from no reasoning up to max, not in source ID order.
-const effortRank = ['non-reasoning', 'none', 'minimal', 'low', 'medium', 'default', 'high', 'xhigh', 'max'];
+const effortRank = new Map(
+  ['non-reasoning', 'none', 'minimal', 'low', 'medium', 'default', 'high', 'xhigh', 'max'].map((label, index) => [label, index]),
+);
+
+let archivePromise: Promise<ChangelogArchive> | null = null;
+let loadedArchive: ChangelogArchive | null = null;
+
+function loadChangelogArchive(): Promise<ChangelogArchive> {
+  if (loadedArchive) return Promise.resolve(loadedArchive);
+  if (!archivePromise) {
+    // Use fetch() against the emitted JSON asset so transient network failures can genuinely retry
+    // without being poisoned by the browser's ES module error cache.
+    archivePromise = fetch(archiveUrl)
+      .then((response) => {
+        if (!response.ok) throw new Error(`Failed to load change history (${response.status})`);
+        return response.json() as Promise<EncodedChangelogArchive>;
+      })
+      .then((raw) => {
+        const decoded = decodeChangelogArchive(raw);
+        loadedArchive = decoded;
+        return decoded;
+      })
+      .catch((error) => {
+        archivePromise = null;
+        throw error;
+      });
+  }
+  return archivePromise;
+}
 
 /**
  * `extra` adds digits beyond the default rounding; omit it for the exact value.
@@ -72,41 +122,81 @@ function formatChange({ field, before, after }: FieldChange) {
 
 /** Group each model's rows together, in first-seen order, then sort them by reasoning effort. */
 function orderChanges<Change extends { name: string; effortLabel: string }>(changes: Change[]) {
+  if (changes.length <= 1) return changes;
   const firstSeen = new Map<string, number>();
-  changes.forEach((change, index) => { if (!firstSeen.has(change.name)) firstSeen.set(change.name, index); });
-  const rank = (change: Change) => effortRank.indexOf(change.effortLabel.toLowerCase());
+  for (let i = 0; i < changes.length; i++) {
+    const name = changes[i]!.name;
+    if (!firstSeen.has(name)) firstSeen.set(name, i);
+  }
+  const rank = (change: Change) => effortRank.get(change.effortLabel.toLowerCase()) ?? -1;
   return changes.toSorted((a, b) => firstSeen.get(a.name)! - firstSeen.get(b.name)! || rank(a) - rank(b));
 }
 
+function batchCounts(batch: SummaryChangeBatch): ChangeCounts {
+  if (batch.counts) return batch.counts;
+  let added = 0;
+  let updated = 0;
+  let removed = 0;
+  for (const change of batch.changes) {
+    if (change.kind === 'added') added++;
+    else if (change.kind === 'updated') updated++;
+    else removed++;
+  }
+  return { added, updated, removed };
+}
+
+function formatSummary(counts: ChangeCounts, filter: Filter): string {
+  const parts: string[] = [];
+  if ((filter === 'all' || filter === 'added') && counts.added) parts.push(`${counts.added} added`);
+  if ((filter === 'all' || filter === 'updated') && counts.updated) parts.push(`${counts.updated} updated`);
+  if ((filter === 'all' || filter === 'removed') && counts.removed) parts.push(`${counts.removed} removed`);
+  return parts.join(', ');
+}
+
+function filterCount(counts: ChangeCounts, filter: Filter): number {
+  if (filter === 'all') return counts.added + counts.updated + counts.removed;
+  return counts[filter];
+}
+
 /** Values show rounded. When that rounds anything, the field name opens a full-width row with the exact pair. */
-function FieldRow({ fieldChange }: { fieldChange: FieldChange }) {
-  const [open, setOpen] = useState(false);
+const FieldRow = memo(function FieldRow({
+  fieldKey,
+  fieldChange,
+  open,
+  onToggle,
+}: {
+  fieldKey: string;
+  fieldChange: FieldChange;
+  open: boolean;
+  onToggle: (key: string) => void;
+}) {
   const exactRow = useId();
-  const { rounded, exact } = formatChange(fieldChange);
+  const { rounded, exact } = useMemo(() => formatChange(fieldChange), [fieldChange]);
   const expandable = rounded[0] !== exact[0] || rounded[1] !== exact[1];
   const label = fieldLabels[fieldChange.field];
   // Numbers keep their unit on one line on phones; text values such as IDs wrap anywhere instead.
-  const wrap = [fieldChange.before, fieldChange.after].some((value) => typeof value === 'string')
+  const wrap = typeof fieldChange.before === 'string' || typeof fieldChange.after === 'string'
     ? '[overflow-wrap:anywhere]' : '[overflow-wrap:break-word] phone:whitespace-nowrap';
   // A dotted underline marks rounded values that open to their exact form.
   const value = (text: string) => expandable ? <span className="underline decoration-line-2 decoration-dotted underline-offset-4">{text}</span> : text;
+  const lastSpace = label.lastIndexOf(' ');
   return (
     <>
       {/* The whole row is a click target; the field button gives keyboard and screen reader access. */}
-      <tr className={`border-t border-line align-top${expandable ? ' cursor-pointer hover:bg-hover' : ''}`} onClick={expandable ? () => setOpen(!open) : undefined}>
+      <tr className={`border-t border-line align-top${expandable ? ' cursor-pointer hover:bg-hover' : ''}`} onClick={expandable ? () => onToggle(fieldKey) : undefined}>
         <th scope="row" className="px-3 py-1.5 font-normal text-fg-2 [overflow-wrap:anywhere] max-[360px]:px-2">
           {expandable ? (
             <button
               aria-expanded={open}
-              aria-controls={exactRow}
-              onClick={(event) => { event.stopPropagation(); setOpen(!open); }}
+              aria-controls={open ? exactRow : undefined}
+              onClick={(event) => { event.stopPropagation(); onToggle(fieldKey); }}
               className="text-left hover:text-fg"
             >
               {/* The chevron rides on the last word, so it never takes width from the value columns.
                   A one-word name may still break inside itself when the column is too narrow. */}
-              {label.slice(0, label.lastIndexOf(' ') + 1)}
-              <span className={label.includes(' ') ? 'whitespace-nowrap' : undefined}>
-                {label.slice(label.lastIndexOf(' ') + 1)}
+              {label.slice(0, lastSpace + 1)}
+              <span className={lastSpace >= 0 ? 'whitespace-nowrap' : undefined}>
+                {label.slice(lastSpace + 1)}
                 <ChevronDown size={12} aria-hidden="true" className={`ml-0.5 inline align-[-1px]${open ? ' rotate-180' : ''}`} />
               </span>
             </button>
@@ -117,8 +207,8 @@ function FieldRow({ fieldChange }: { fieldChange: FieldChange }) {
           {value(rounded[1])}
         </td>
       </tr>
-      {expandable && (
-        <tr id={exactRow} hidden={!open}>
+      {expandable && open && (
+        <tr id={exactRow}>
           <td colSpan={3} className="px-3 pb-2 max-[360px]:px-2">
             {/* Each exact value keeps its unit on its own line, with the same before and after labels as the header. */}
             <dl className="m-0 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 tabular-nums">
@@ -132,10 +222,23 @@ function FieldRow({ fieldChange }: { fieldChange: FieldChange }) {
       )}
     </>
   );
-}
+});
 
-/** One model's change. Memoized, so mounting more rows never re-renders the ones already shown. */
-const ChangeRow = memo(function ChangeRow({ change, filter }: { change: ModelChange; filter: Filter }) {
+/** One model's change. Memoized so scroll window updates never re-render unchanged visible rows. */
+const ChangeRow = memo(function ChangeRow({
+  change,
+  filter,
+  rowPrefix,
+  expanded,
+  onToggleField,
+}: {
+  change: ModelChange;
+  filter: Filter;
+  rowPrefix: string;
+  expanded: ReadonlySet<string>;
+  onToggleField: (key: string) => void;
+}) {
+  const displayName = shortName(change);
   return (
     <article
       className={`grid gap-5 border-t border-line phone:gap-0 ${filter === 'all' ? 'grid-cols-[80px_minmax(0,1fr)] py-3.5 phone:grid-cols-1 phone:py-2.5' : 'grid-cols-1 py-2'}`}
@@ -146,7 +249,7 @@ const ChangeRow = memo(function ChangeRow({ change, filter }: { change: ModelCha
       </span>
       <div className="min-w-0">
         <h3 className="text-[14px] font-[550] leading-6">
-          {shortName(change)}{' '}
+          {displayName}{' '}
           <span className="ml-1 text-[12px] font-normal text-fg-2">{change.effortLabel.toLowerCase()}</span>
         </h3>
         {change.kind === 'removed' && (
@@ -155,7 +258,7 @@ const ChangeRow = memo(function ChangeRow({ change, filter }: { change: ModelCha
         {change.fields.length > 0 && (
           <table className="mt-3 w-full table-fixed border-collapse overflow-hidden rounded-md bg-surface text-left text-[12px] leading-5 max-[360px]:text-[11px]">
             <caption className="sr-only">
-              Changed values for {shortName(change)}, {change.effortLabel}
+              Changed values for {displayName}, {change.effortLabel}
             </caption>
             <thead className="text-fg-2">
               <tr>
@@ -171,7 +274,18 @@ const ChangeRow = memo(function ChangeRow({ change, filter }: { change: ModelCha
               </tr>
             </thead>
             <tbody>
-              {change.fields.map((fieldChange) => <FieldRow key={fieldChange.field} fieldChange={fieldChange} />)}
+              {change.fields.map((fieldChange) => {
+                const key = `${rowPrefix}:${fieldChange.field}`;
+                return (
+                  <FieldRow
+                    key={fieldChange.field}
+                    fieldKey={key}
+                    fieldChange={fieldChange}
+                    open={expanded.has(key)}
+                    onToggle={onToggleField}
+                  />
+                );
+              })}
             </tbody>
           </table>
         )}
@@ -180,33 +294,599 @@ const ChangeRow = memo(function ChangeRow({ change, filter }: { change: ModelCha
   );
 });
 
-export function Changelog({ history = bundledHistory }: { history?: ChangeHistory }) {
+type PreparedBatch = {
+  checkedAt: string;
+  fetchedAt: string;
+  checkedShort: string;
+  checkedLong: string;
+  fetchedShort: string;
+  showSource: boolean;
+  counts: ChangeCounts;
+  summary: string;
+  changes: ModelChange[];
+};
+
+type VirtualItem =
+  | { type: 'header'; key: string; batch: PreparedBatch; isFirst: boolean; estimatedHeight: number }
+  | { type: 'change'; key: string; batchCheckedAt: string; change: ModelChange; filter: Filter; estimatedHeight: number }
+  | { type: 'source'; key: string; fetchedAt: string; fetchedShort: string; estimatedHeight: number };
+
+function estimateChangeHeight(change: ModelChange, filter: Filter) {
+  const base = filter === 'all' ? 54 : 42;
+  const removed = change.kind === 'removed' ? 22 : 0;
+  const table = change.fields.length > 0 ? 44 + change.fields.length * 33 : 0;
+  return base + removed + table;
+}
+
+function findOffsetIndex(offsets: Float64Array, target: number) {
+  let low = 0;
+  let high = offsets.length - 2;
+  while (low < high) {
+    const mid = (low + high) >>> 1;
+    if (offsets[mid + 1]! <= target) low = mid + 1;
+    else high = mid;
+  }
+  return low;
+}
+
+function VirtualChangelogList({
+  items,
+  expanded,
+  onToggleField,
+}: {
+  items: VirtualItem[];
+  expanded: ReadonlySet<string>;
+  onToggleField: (key: string) => void;
+}) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const heightsRef = useRef<Map<string, number>>(new Map());
+  const observerRef = useRef<ResizeObserver | null>(null);
+  const nodeMetaRef = useRef<WeakMap<Element, { key: string; index: number }>>(new WeakMap());
+  const anchorRef = useRef<{ key: string; top: number } | null>(null);
+  const [measureTick, setMeasureTick] = useState(0);
+  const [range, setRange] = useState(() => ({ start: 0, end: Math.min(items.length, 40) }));
+  const [focusedKey, setFocusedKey] = useState<string | null>(null);
+
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
+  const rangeRef = useRef(range);
+  rangeRef.current = range;
+
+  const indexByKey = useMemo(() => {
+    const map = new Map<string, number>();
+    for (let i = 0; i < items.length; i++) map.set(items[i]!.key, i);
+    return map;
+  }, [items]);
+
+  const offsets = useMemo(() => {
+    const arr = new Float64Array(items.length + 1);
+    const heights = heightsRef.current;
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i]!;
+      arr[i + 1] = arr[i]! + (heights.get(item.key) ?? item.estimatedHeight);
+    }
+    return arr;
+  }, [items, measureTick]);
+
+  const offsetsRef = useRef(offsets);
+  offsetsRef.current = offsets;
+
+  // Last anchor read during scrolling, at the pre-resize layout. Width ResizeObserver callbacks fire after the new
+  // width is laid out, so reading the anchor there would record already-shifted positions.
+  const scrollAnchorRef = useRef<{ key: string; top: number } | null>(null);
+
+  // Returns the first visible in-flow row and its viewport top, or null at the top of the page.
+  const readAnchor = useCallback((): { key: string; top: number } | null => {
+    const container = containerRef.current;
+    if (!container || window.scrollY <= 0) return null;
+    for (const el of container.querySelectorAll<HTMLElement>('[data-vkey]:not([data-vfloating="true"])')) {
+      const rect = el.getBoundingClientRect();
+      if (rect.bottom > 0 && rect.top < window.innerHeight) {
+        const key = el.dataset.vkey;
+        if (key) return { key, top: rect.top };
+      }
+    }
+    return null;
+  }, []);
+
+  // Capture the first visible in-flow row so scroll position stays anchored with 0px drift when overscan mounts/unmounts above.
+  const captureAnchor = useCallback(() => {
+    anchorRef.current = readAnchor();
+  }, [readAnchor]);
+
+  // Compensate scroll position synchronously before paint whenever paddingTop or above-viewport in-flow heights shift the anchor.
+  useLayoutEffect(() => {
+    const anchor = anchorRef.current;
+    if (!anchor) return;
+    anchorRef.current = null;
+    const container = containerRef.current;
+    if (!container || window.scrollY <= 0) return;
+    const el = container.querySelector<HTMLElement>(`[data-vkey="${CSS.escape(anchor.key)}"]:not([data-vfloating="true"])`);
+    if (!el) return;
+    const drift = el.getBoundingClientRect().top - anchor.top;
+    if (Math.abs(drift) > 0.5) window.scrollBy(0, drift);
+  }, [range.start, offsets]);
+
+  // Keep the pre-resize anchor fresh after any commit that moves rows without a scroll (filter switch, window change).
+  useLayoutEffect(() => {
+    scrollAnchorRef.current = readAnchor();
+  }, [items, range, readAnchor]);
+
+  // Lazily construct the item ResizeObserver so initially mounted ref callbacks observe immediately (never 0/N).
+  const getObserver = useCallback(() => {
+    if (observerRef.current || typeof ResizeObserver === 'undefined') return observerRef.current;
+    const observer = new ResizeObserver((entries) => {
+      let changed = false;
+      const currentItems = itemsRef.current;
+      for (const entry of entries) {
+        const meta = nodeMetaRef.current.get(entry.target);
+        if (!meta) continue;
+        const height = Math.round(entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height);
+        if (height <= 0) continue;
+        const previous = heightsRef.current.get(meta.key) ?? currentItems[meta.index]?.estimatedHeight ?? height;
+        if (Math.abs(previous - height) > 1) {
+          heightsRef.current.set(meta.key, height);
+          changed = true;
+        }
+      }
+      if (changed) {
+        captureAnchor();
+        setMeasureTick((tick) => tick + 1);
+      }
+    });
+    observerRef.current = observer;
+    return observer;
+  }, [captureAnchor]);
+
+  useEffect(() => {
+    return () => {
+      observerRef.current?.disconnect();
+      observerRef.current = null;
+    };
+  }, []);
+
+  // Invalidate cached offscreen heights whenever the list container width changes (e.g. desktop <-> phone resize),
+  // re-seed mounted wrappers, and commit before paint so a floating focused row never overlaps reflowed neighbors.
+  // The visible row stays anchored using the anchor recorded at the last scroll, before the width changed.
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container || typeof ResizeObserver === 'undefined') return;
+    let lastWidth = Math.round(container.clientWidth);
+    const widthObserver = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      if (!entry) return;
+      const nextWidth = Math.round(entry.contentRect.width);
+      if (nextWidth > 0 && Math.abs(nextWidth - lastWidth) > 1) {
+        lastWidth = nextWidth;
+        const anchor = scrollAnchorRef.current;
+        anchorRef.current =
+          anchor && container.querySelector(`[data-vkey="${CSS.escape(anchor.key)}"]:not([data-vfloating="true"])`)
+            ? anchor
+            : readAnchor();
+        heightsRef.current.clear();
+        for (const el of container.querySelectorAll<HTMLElement>('[data-vkey]')) {
+          const key = el.dataset.vkey;
+          const height = Math.round(el.getBoundingClientRect().height);
+          if (key && height > 0) heightsRef.current.set(key, height);
+        }
+        flushSync(() => setMeasureTick((tick) => tick + 1));
+        scrollAnchorRef.current = readAnchor();
+      }
+    });
+    widthObserver.observe(container);
+    return () => widthObserver.disconnect();
+  }, [readAnchor]);
+
+  const updateWindow = useCallback(() => {
+    const container = containerRef.current;
+    const count = itemsRef.current.length;
+    if (!container || count === 0) {
+      setRange((prev) => (prev.start === 0 && prev.end === 0 ? prev : { start: 0, end: 0 }));
+      return;
+    }
+    const listTop = container.getBoundingClientRect().top + window.scrollY;
+    const relTop = window.scrollY - listTop;
+    const viewStart = Math.max(0, relTop - OVERSCAN_PX);
+    const viewEnd = Math.max(0, relTop + window.innerHeight + OVERSCAN_PX);
+    const currentOffsets = offsetsRef.current;
+    const start = findOffsetIndex(currentOffsets, viewStart);
+    const end = Math.min(count, findOffsetIndex(currentOffsets, viewEnd) + 1);
+    if (start !== rangeRef.current.start) captureAnchor();
+    setRange((prev) => (prev.start === start && prev.end === end ? prev : { start, end }));
+  }, [captureAnchor]);
+
+  useEffect(() => {
+    updateWindow();
+    let raf = 0;
+    const onScroll = () => {
+      const container = containerRef.current;
+      if (container) {
+        const listTop = container.getBoundingClientRect().top + window.scrollY;
+        const relTop = window.scrollY - listTop;
+        const { start, end } = rangeRef.current;
+        const currentOffsets = offsetsRef.current;
+        const winTop = currentOffsets[start] ?? 0;
+        const winBottom = currentOffsets[end] ?? 0;
+        // Jumps that expose any unmounted space (programmatic, scrollbar thumb, PageDown past overscan) commit
+        // synchronously before paint so no blank frame flashes.
+        const count = itemsRef.current.length;
+        if ((start > 0 && relTop < winTop) || (end < count && relTop + window.innerHeight > winBottom)) {
+          if (raf) {
+            cancelAnimationFrame(raf);
+            raf = 0;
+          }
+          flushSync(() => updateWindow());
+          scrollAnchorRef.current = readAnchor();
+          return;
+        }
+      }
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        updateWindow();
+        scrollAnchorRef.current = readAnchor();
+      });
+    };
+    // Height-only resizes can expose unmounted rows, so they take the same-frame path in onScroll. Width changes
+    // stay async here: the width ResizeObserver re-measures and anchors them before paint.
+    let lastInnerWidth = window.innerWidth;
+    const onResize = () => {
+      if (window.innerWidth === lastInnerWidth) {
+        onScroll();
+        return;
+      }
+      lastInnerWidth = window.innerWidth;
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        updateWindow();
+      });
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onResize, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onResize);
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, [updateWindow, readAnchor, items]);
+
+  const attachItemRef = useCallback(
+    (key: string, index: number, node: HTMLDivElement | null) => {
+      if (!node) return;
+      const observer = getObserver();
+      nodeMetaRef.current.set(node, { key, index });
+      observer?.observe(node);
+      return () => {
+        observer?.unobserve(node);
+      };
+    },
+    [getObserver],
+  );
+
+  // Preserve keyboard focus across scroll and expand the window ahead of Tab / Shift+Tab so focus never jumps to the footer.
+  const handleFocusCapture = useCallback(
+    (event: React.FocusEvent<HTMLDivElement>) => {
+      const wrapper = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-vkey]') : null;
+      const key = wrapper?.dataset.vkey ?? null;
+      setFocusedKey(key);
+      if (!key) return;
+      const idx = indexByKey.get(key);
+      if (idx === undefined) return;
+      const count = itemsRef.current.length;
+      setRange((prev) => {
+        let nextStart = prev.start;
+        let nextEnd = prev.end;
+        if (idx >= prev.end - 4 && prev.end < count) nextEnd = Math.min(count, idx + 20);
+        if (idx <= prev.start + 3 && prev.start > 0) nextStart = Math.max(0, idx - 20);
+        return nextStart === prev.start && nextEnd === prev.end ? prev : { start: nextStart, end: nextEnd };
+      });
+    },
+    [indexByKey],
+  );
+
+  const handleBlurCapture = useCallback((event: React.FocusEvent<HTMLDivElement>) => {
+    const next = event.relatedTarget;
+    if (!(next instanceof Node) || !containerRef.current?.contains(next)) {
+      setFocusedKey(null);
+    }
+  }, []);
+
+  // When a user scrolls far away from a focused row and presses Tab/Shift+Tab at that row's boundary,
+  // mount its chronological neighbors and advance focus to the true next/previous control instead of skipping ahead.
+  const handleKeyDown = useCallback(
+    (event: React.KeyboardEvent<HTMLDivElement>) => {
+      if (event.key !== 'Tab' || event.altKey || event.ctrlKey || event.metaKey) return;
+      const target = event.target;
+      const container = containerRef.current;
+      if (!(target instanceof HTMLElement) || !container) return;
+      const wrapper = target.closest<HTMLElement>('[data-vkey]');
+      const key = wrapper?.dataset.vkey;
+      if (!wrapper || !key) return;
+      const idx = indexByKey.get(key);
+      if (idx === undefined) return;
+      const { start: winStart, end: winEnd } = rangeRef.current;
+      // Only intervene when the focused row is currently outside the mounted viewport window.
+      if (idx >= winStart && idx < winEnd) return;
+
+      const focusables = [...wrapper.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])')];
+      const pos = focusables.indexOf(target);
+      const leavingForward = !event.shiftKey && pos === focusables.length - 1;
+      const leavingBackward = event.shiftKey && pos === 0;
+      if (!leavingForward && !leavingBackward) return;
+
+      const step = leavingForward ? 1 : -1;
+      const list = itemsRef.current;
+      // Find the next/previous chronological item that can contain focusable controls (a change with fields).
+      let neighborIdx = idx + step;
+      while (neighborIdx >= 0 && neighborIdx < list.length) {
+        const candidate = list[neighborIdx]!;
+        if (candidate.type === 'change' && candidate.change.fields.length > 0) break;
+        neighborIdx += step;
+      }
+      if (neighborIdx < 0 || neighborIdx >= list.length) return;
+
+      event.preventDefault();
+      const nextStart = Math.max(0, Math.min(idx, neighborIdx) - 10);
+      const nextEnd = Math.min(list.length, Math.max(idx, neighborIdx) + 20);
+      flushSync(() => setRange({ start: nextStart, end: nextEnd }));
+
+      // Locate the first/last focusable element in the chronological neighbor, scanning forward/backward if fields weren't expandable.
+      for (let cursor = neighborIdx; cursor >= nextStart && cursor < nextEnd; cursor += step) {
+        const candidateKey = list[cursor]!.key;
+        const candidateEl = container.querySelector<HTMLElement>(`[data-vkey="${CSS.escape(candidateKey)}"]`);
+        if (!candidateEl) continue;
+        const controls = [...candidateEl.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])')];
+        if (controls.length > 0) {
+          const nextControl = leavingForward ? controls[0]! : controls.at(-1)!;
+          nextControl.scrollIntoView({ block: 'center', behavior: 'instant' });
+          nextControl.focus({ preventScroll: true });
+          return;
+        }
+      }
+    },
+    [indexByKey],
+  );
+
+  const start = Math.min(range.start, items.length);
+  const end = Math.min(range.end, items.length);
+  const topHeight = offsets[start] ?? 0;
+  const totalHeight = offsets[items.length] ?? 0;
+  const bottomHeight = Math.max(0, totalHeight - (offsets[end] ?? totalHeight));
+
+  const focusedIdx = focusedKey !== null ? indexByKey.get(focusedKey) : undefined;
+  // Single flat array in strict ascending order so React never unmounts a focused item when scrolling past it.
+  // In-window items render in normal CSS flow (making row overlap mathematically impossible at any width or scroll depth);
+  // only an out-of-window focused item floats absolutely at its offset so focus survives arbitrary scrolling.
+  const renderedIndices: number[] = [];
+  if (focusedIdx !== undefined && focusedIdx < start) renderedIndices.push(focusedIdx);
+  for (let i = start; i < end; i++) renderedIndices.push(i);
+  if (focusedIdx !== undefined && focusedIdx >= end && focusedIdx < items.length) renderedIndices.push(focusedIdx);
+
+  return (
+    <div
+      ref={containerRef}
+      className="relative"
+      style={{ paddingTop: topHeight, paddingBottom: bottomHeight }}
+      role="feed"
+      aria-label="Model changes"
+      onFocusCapture={handleFocusCapture}
+      onBlurCapture={handleBlurCapture}
+      onKeyDown={handleKeyDown}
+    >
+      {renderedIndices.map((idx) => {
+        const item = items[idx]!;
+        const floating = idx < start || idx >= end;
+        return (
+          <ItemWrapper
+            key={item.key}
+            itemKey={item.key}
+            index={idx}
+            attach={attachItemRef}
+            floatingTop={floating ? offsets[idx]! : undefined}
+          >
+            {item.type === 'header' ? (
+              <h2 className="pt-9 pb-3 flex flex-wrap items-baseline gap-x-3 text-[15px] font-[600] tracking-[-0.2px]">
+                <time dateTime={item.batch.checkedAt}>{item.batch.checkedShort}</time>{' '}
+                <span className="text-[13px] font-normal tracking-normal text-fg-2">{item.batch.summary}</span>
+              </h2>
+            ) : item.type === 'change' ? (
+              <ChangeRow
+                change={item.change}
+                filter={item.filter}
+                rowPrefix={`${item.batchCheckedAt}:${item.change.id}`}
+                expanded={expanded}
+                onToggleField={onToggleField}
+              />
+            ) : (
+              <p className="pt-2 pb-0 m-0 text-[12px] leading-5 text-fg-3">
+                Source snapshot {item.fetchedShort}
+              </p>
+            )}
+          </ItemWrapper>
+        );
+      })}
+    </div>
+  );
+}
+
+const ItemWrapper = memo(function ItemWrapper({
+  itemKey,
+  index,
+  attach,
+  floatingTop,
+  children,
+}: {
+  itemKey: string;
+  index: number;
+  attach: (key: string, index: number, node: HTMLDivElement | null) => (() => void) | void;
+  floatingTop?: number;
+  children: React.ReactNode;
+}) {
+  const ref = useCallback((node: HTMLDivElement | null) => attach(itemKey, index, node), [attach, itemKey, index]);
+  return (
+    <div
+      ref={ref}
+      data-vkey={itemKey}
+      data-vfloating={floatingTop !== undefined ? 'true' : undefined}
+      style={floatingTop !== undefined ? { position: 'absolute', top: 0, left: 0, right: 0, transform: `translateY(${floatingTop}px)` } : undefined}
+    >
+      {children}
+    </div>
+  );
+});
+
+export function Changelog({ history = bundledHistory }: { history?: SummaryChangeHistory }) {
   // Each snapshot updates hundreds of speed readings, so new models would sink below them under All changes.
   const [filter, setFilter] = useState<Filter>('added');
-  // All changes and Updated hold thousands of tables. The first rows paint with the filter,
-  // and the rest mount in background steps so the click never waits on all of them.
-  const [shown, setShown] = useState(FIRST_ROWS);
+  const [displayFilter, setDisplayFilter] = useState<Filter>('added');
+  const [, startTransition] = useTransition();
+  const [archive, setArchive] = useState<ChangelogArchive | null>(() => (history.archiveSplit ? loadedArchive : null));
+  const [archiveError, setArchiveError] = useState(false);
+  const [retryToken, setRetryToken] = useState(0);
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
+  const hydrated = useHydrated();
   usePage('Atlas · Changelog');
-  const updates = useMemo(() => history.updates
-    .map((batch) => ({
-      ...batch,
-      changes: orderChanges(batch.changes.filter((change) => filter === 'all' || change.kind === filter)),
-    }))
-    .filter((batch) => batch.changes.length > 0), [history, filter]);
-  const latest = history.updates[0];
-  const changeCount = updates.reduce((total, batch) => total + batch.changes.length, 0);
+
+  const needsArchive = Boolean(history.archiveSplit && (displayFilter === 'all' || displayFilter === 'updated'));
+
   useEffect(() => {
-    if (shown >= changeCount) return;
-    const timer = setTimeout(() => startTransition(() => setShown((count) => count + MORE_ROWS)), 0);
-    return () => clearTimeout(timer);
-  }, [shown, changeCount]);
-  // Newest sections fill first; a section waits until earlier ones are fully shown.
-  let budget = shown;
-  const visibleUpdates = updates.flatMap((batch) => {
-    const visible = batch.changes.slice(0, Math.max(0, budget));
-    budget -= visible.length;
-    return visible.length ? [{ ...batch, visible }] : [];
-  });
+    if (!history.archiveSplit || archive) return;
+    if (filter !== 'all' && filter !== 'updated') return;
+    let active = true;
+    setArchiveError(false);
+    void loadChangelogArchive().then(
+      (data) => {
+        if (active) startTransition(() => setArchive(data));
+      },
+      () => {
+        if (active) setArchiveError(true);
+      },
+    );
+    return () => { active = false; };
+  }, [history.archiveSplit, archive, filter, retryToken]);
+
+  // Cache formatted batch metadata once per history object.
+  const batchMeta = useMemo(
+    () =>
+      history.updates.map((batch) => {
+        const checkedLong = formatUtcDateTime(batch.checkedAt);
+        const fetchedLong = formatUtcDateTime(batch.fetchedAt);
+        return {
+          batch,
+          counts: batchCounts(batch),
+          checkedShort: formatUtcDateTime(batch.checkedAt, 'short'),
+          checkedLong,
+          fetchedShort: formatUtcDateTime(batch.fetchedAt, 'short'),
+          showSource: fetchedLong !== checkedLong,
+        };
+      }),
+    [history],
+  );
+
+  // Cache ordered batches per filter so switching filters back and forth is O(1).
+  const filterCache = useMemo(() => new Map<Filter, PreparedBatch[]>(), [batchMeta, archive]);
+
+  const updates = useMemo(() => {
+    const cached = filterCache.get(displayFilter);
+    if (cached) return cached;
+    const result: PreparedBatch[] = [];
+    for (const meta of batchMeta) {
+      const { batch, counts } = meta;
+      if (filterCount(counts, displayFilter) === 0) continue;
+      let raw: ModelChange[];
+      if (displayFilter === 'added' || displayFilter === 'removed') {
+        raw = batch.changes.filter((change) => change.kind === displayFilter);
+      } else if (displayFilter === 'updated') {
+        raw = history.archiveSplit
+          ? (archive?.[batch.checkedAt] ?? [])
+          : batch.changes.filter((change) => change.kind === 'updated');
+      } else {
+        raw = history.archiveSplit
+          ? (archive ? [...batch.changes, ...(archive[batch.checkedAt] ?? [])] : batch.changes)
+          : batch.changes;
+      }
+      if (raw.length === 0) continue;
+      result.push({
+        checkedAt: batch.checkedAt,
+        fetchedAt: batch.fetchedAt,
+        checkedShort: meta.checkedShort,
+        checkedLong: meta.checkedLong,
+        fetchedShort: meta.fetchedShort,
+        showSource: meta.showSource,
+        counts,
+        summary: formatSummary(counts, displayFilter),
+        changes: orderChanges(raw),
+      });
+    }
+    if (!needsArchive || archive) filterCache.set(displayFilter, result);
+    return result;
+  }, [batchMeta, archive, displayFilter, filterCache, history.archiveSplit, needsArchive]);
+
+  const changeCount = useMemo(
+    () => batchMeta.reduce((total, meta) => total + filterCount(meta.counts, filter), 0),
+    [batchMeta, filter],
+  );
+  // Derive virtualization strictly from displayFilter (matching `updates`) so urgent filter clicks never un-virtualize 11k rows.
+  const displayChangeCount = useMemo(
+    () => batchMeta.reduce((total, meta) => total + filterCount(meta.counts, displayFilter), 0),
+    [batchMeta, displayFilter],
+  );
+
+  // Window only the large archive filters; Added and Removed always mount whole for native Ctrl+F.
+  const isArchiveFilter = displayFilter === 'all' || displayFilter === 'updated';
+  const virtualize = hydrated && isArchiveFilter && displayChangeCount > VIRTUALIZE_THRESHOLD;
+
+  const items = useMemo<VirtualItem[]>(() => {
+    if (!virtualize) return [];
+    const flat: VirtualItem[] = [];
+    for (let i = 0; i < updates.length; i++) {
+      const batch = updates[i]!;
+      flat.push({
+        type: 'header',
+        key: `h:${displayFilter}:${batch.checkedAt}`,
+        batch,
+        isFirst: i === 0,
+        estimatedHeight: i === 0 ? 64 : 72,
+      });
+      for (const change of batch.changes) {
+        flat.push({
+          type: 'change',
+          key: `c:${displayFilter}:${batch.checkedAt}:${change.id}`,
+          batchCheckedAt: batch.checkedAt,
+          change,
+          filter: displayFilter,
+          estimatedHeight: estimateChangeHeight(change, displayFilter),
+        });
+      }
+      if (batch.showSource) {
+        flat.push({
+          type: 'source',
+          key: `s:${displayFilter}:${batch.checkedAt}`,
+          fetchedAt: batch.fetchedAt,
+          fetchedShort: batch.fetchedShort,
+          estimatedHeight: 28,
+        });
+      }
+    }
+    return flat;
+  }, [virtualize, updates, displayFilter]);
+
+  const toggleField = useCallback((key: string) => {
+    setExpanded((current) => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }, []);
+
+  const preloadArchive = useCallback(() => {
+    if (history.archiveSplit && !loadedArchive) void loadChangelogArchive().catch(() => {});
+  }, [history.archiveSplit]);
+
+  const latest = batchMeta[0];
+  const loadingArchive = needsArchive && !archive && !archiveError;
 
   return (
     <div className="min-h-dvh select-text">
@@ -226,7 +906,7 @@ export function Changelog({ history = bundledHistory }: { history?: ChangeHistor
           <h1 className="display m-0 text-[30px] leading-[1.1] phone:text-[24px]">Model changes</h1>
           <span className="text-[12px] text-fg-2">
             {latest
-              ? `Data checked ${formatUtcDateTime(latest.checkedAt, 'short')}`
+              ? `Data checked ${latest.checkedShort}`
               : `Baseline snapshot ${formatUtcDate(history.baselineFetchedAt)}`}
           </span>
         </div>
@@ -235,55 +915,87 @@ export function Changelog({ history = bundledHistory }: { history?: ChangeHistor
           aria-label="Filter model changes"
           className={`${segments} mt-5 w-fit phone:w-auto max-[360px]:grid! max-[360px]:grid-cols-2`}
         >
-          {filters.map(({ id, label }) => (
-            <button
-              key={id}
-              onClick={() => {
-                setFilter(id);
-                setShown(FIRST_ROWS);
-              }}
-              aria-pressed={filter === id}
-              className={segment}
-            >
-              {label}
-            </button>
-          ))}
+          {filters.map(({ id, label }) => {
+            const usesArchive = id === 'all' || id === 'updated';
+            return (
+              <button
+                key={id}
+                onPointerEnter={usesArchive ? preloadArchive : undefined}
+                onFocus={usesArchive ? preloadArchive : undefined}
+                onClick={() => {
+                  setFilter(id);
+                  if (usesArchive) {
+                    setArchiveError(false);
+                    preloadArchive();
+                  }
+                  startTransition(() => setDisplayFilter(id));
+                }}
+                aria-pressed={filter === id}
+                className={segment}
+              >
+                {label}
+              </button>
+            );
+          })}
         </div>
         <div aria-live="polite" aria-atomic="true" className="sr-only">
           {changeCount} {changeCount === 1 ? 'change' : 'changes'} shown
         </div>
-        {!updates.length && (
+        {needsArchive && archiveError ? (
+          <div className="my-10 flex flex-wrap items-center gap-3 text-[14px] text-fg-2" role="alert">
+            <span>Could not load the full change history.</span>
+            <button
+              type="button"
+              className="rounded-md border border-line-2 px-3 py-1.5 text-[13px] font-[550] text-fg hover:border-accent hover:text-accent"
+              onClick={() => {
+                setArchiveError(false);
+                setRetryToken((token) => token + 1);
+              }}
+            >
+              Retry
+            </button>
+          </div>
+        ) : loadingArchive ? (
+          <p className="my-10 max-w-[65ch] text-[14px] leading-7 text-fg-2" role="status">
+            Loading full change history…
+          </p>
+        ) : !updates.length ? (
           <p className="my-10 max-w-[65ch] text-[14px] leading-7 text-fg-2">
             {history.updates.length
               ? 'No changes match this filter. Choose another filter or All changes.'
               : `No changes recorded yet. History starts with the ${formatUtcDate(history.baselineFetchedAt)} snapshot. Entries appear after the next data update.`}
           </p>
+        ) : virtualize ? (
+          <VirtualChangelogList items={items} expanded={expanded} onToggleField={toggleField} />
+        ) : (
+          updates.map((batch) => (
+            <section
+              key={batch.checkedAt}
+              className="mt-9"
+              aria-label={`Changes checked ${batch.checkedLong}`}
+            >
+              <h2 className="mb-3 flex flex-wrap items-baseline gap-x-3 text-[15px] font-[600] tracking-[-0.2px]">
+                <time dateTime={batch.checkedAt}>{batch.checkedShort}</time>{' '}
+                <span className="text-[13px] font-normal tracking-normal text-fg-2">{batch.summary}</span>
+              </h2>
+              {batch.changes.map((change) => (
+                <ChangeRow
+                  key={change.id}
+                  change={change}
+                  filter={displayFilter}
+                  rowPrefix={`${batch.checkedAt}:${change.id}`}
+                  expanded={expanded}
+                  onToggleField={toggleField}
+                />
+              ))}
+              {batch.showSource && (
+                <p className="mt-2 mb-0 text-[12px] leading-5 text-fg-3">
+                  Source snapshot {batch.fetchedShort}
+                </p>
+              )}
+            </section>
+          ))
         )}
-        {visibleUpdates.map((batch) => (
-          <section
-            key={batch.checkedAt}
-            className="mt-9"
-            aria-label={`Changes checked ${formatUtcDateTime(batch.checkedAt)}`}
-          >
-            <h2 className="mb-3 flex flex-wrap items-baseline gap-x-3 text-[15px] font-[600] tracking-[-0.2px]">
-              <time dateTime={batch.checkedAt}>{formatUtcDateTime(batch.checkedAt, 'short')}</time>{' '}
-              <span className="text-[13px] font-normal tracking-normal text-fg-2">
-                {(['added', 'updated', 'removed'] as const)
-                  .flatMap((kind) => {
-                    const count = batch.changes.filter((change) => change.kind === kind).length;
-                    return count ? [`${count} ${kind}`] : [];
-                  })
-                  .join(', ')}
-              </span>
-            </h2>
-            {batch.visible.map((change) => <ChangeRow key={change.id} change={change} filter={filter} />)}
-            {formatUtcDateTime(batch.fetchedAt) !== formatUtcDateTime(batch.checkedAt) && (
-              <p className="mt-2 mb-0 text-[12px] leading-5 text-fg-3">
-                Source snapshot {formatUtcDateTime(batch.fetchedAt, 'short')}
-              </p>
-            )}
-          </section>
-        ))}
       </main>
       <footer className="mx-4 max-w-[1000px] py-3 text-[12px] leading-5 text-fg-3 min-[1032px]:mx-auto phone:pt-5 phone:pb-[calc(20px+env(safe-area-inset-bottom))]">
         Data from{' '}

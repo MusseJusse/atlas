@@ -40,10 +40,21 @@ export function allowanceResetBoost(baseTokens: number, periodDays: number, obse
   return 1 + (observedBonusTokens * periodDays / 30) / baseTokens;
 }
 
+const defaultResetBoostCache = new Map<string, number>();
+
 /** Source-linked bonus events only. Banked/targeted resets never earn a discount. */
 export function resetBoost(provider: string, periodDays: number, source: SubscriptionSnapshot = snapshot) {
+  const useCache = source === snapshot;
+  const cacheKey = useCache ? `${provider}:${periodDays}` : '';
+  if (useCache) {
+    const cached = defaultResetBoostCache.get(cacheKey);
+    if (cached !== undefined) return cached;
+  }
   const tracker = source.resets.find((reset) => reset.provider === provider);
-  if (!tracker) return 1;
+  if (!tracker) {
+    if (useCache) defaultResetBoostCache.set(cacheKey, 1);
+    return 1;
+  }
   const end = Date.parse(source.sourceGeneratedAt);
   const start = end - 30 * 864e5;
   const events = tracker.events.filter((event) => event.kind !== 'banked')
@@ -61,7 +72,9 @@ export function resetBoost(provider: string, periodDays: number, source: Subscri
     weeks += (elapsedDays % 7) / 7;
   }
   // Unit base allowance, with one weekly pool per seven days of the source period.
-  return allowanceResetBoost(1, periodDays, weeks * 7 / periodDays);
+  const boost = allowanceResetBoost(1, periodDays, weeks * 7 / periodDays);
+  if (useCache) defaultResetBoostCache.set(cacheKey, boost);
+  return boost;
 }
 
 /** Resolve only the main Intelligence Index task costs, preserving every measured API value. */

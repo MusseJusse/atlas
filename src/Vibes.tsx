@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Code2, Coins, Monitor, PenLine, SearchCode } from 'lucide-react';
 import snapshot from 'virtual:benchmarks';
 import { ConfigurationDetails } from './charts/ConfigurationDetails';
@@ -9,7 +9,7 @@ import { Selection } from './Selection';
 import { SiteHeader } from './SiteHeader';
 import { usePage } from './usePage';
 import { useMediaQuery } from './useMediaQuery';
-import { VibesChart } from './VibesChart';
+import { VibesChart, type VibesLayoutSnapshot } from './VibesChart';
 import { axisDefinitions, reasoningGuidance, resolveVibes, type UseCaseIcon } from './data/vibes';
 import { modelColor, shortName } from './model-presentation';
 import { segment, segments } from './segments';
@@ -20,6 +20,16 @@ type VibeSelection = {
   useCaseId: string | null;
 };
 
+function shallowStyleEqual(a: CSSProperties, b: CSSProperties) {
+  const keysA = Object.keys(a) as (keyof CSSProperties)[];
+  const keysB = Object.keys(b) as (keyof CSSProperties)[];
+  if (keysA.length !== keysB.length) return false;
+  for (let i = 0; i < keysA.length; i++) {
+    const key = keysA[i]!;
+    if (a[key] !== b[key]) return false;
+  }
+  return true;
+}
 
 const iconMap: Record<UseCaseIcon, typeof Code2> = {
   coding: Code2,
@@ -36,15 +46,18 @@ export function Vibes() {
   const [pinned, setPinned] = useState<VibeSelection | null>(null);
   const [showBenchmarks, setShowBenchmarks] = useState(false);
   const [showCost, setShowCost] = useState(false);
+  const [layoutVersion, setLayoutVersion] = useState(0);
   const [plotSize, setPlotSize] = useState({ width: 960, height: 520 });
   const chartRef = useRef<HTMLDivElement>(null);
   const picksRef = useRef<HTMLDivElement>(null);
   const pickMenuRef = useRef<HTMLDivElement>(null);
   const overlayRef = useRef<HTMLElement>(null);
   const belowCardRef = useRef<HTMLElement>(null);
+  const layoutRef = useRef<VibesLayoutSnapshot | null>(null);
 
   usePage('Atlas · Vibes');
 
+  // Single ResizeObserver shared with VibesChart to avoid duplicate layout observations.
   useLayoutEffect(() => {
     const element = chartRef.current;
     if (!element) return;
@@ -56,10 +69,16 @@ export function Vibes() {
       }
     };
     resize();
-    if (typeof ResizeObserver === 'undefined') return;
+    document.fonts?.addEventListener('loadingdone', resize);
+    if (typeof ResizeObserver === 'undefined') {
+      return () => document.fonts?.removeEventListener('loadingdone', resize);
+    }
     const observer = new ResizeObserver(resize);
     observer.observe(element);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      document.fonts?.removeEventListener('loadingdone', resize);
+    };
   }, []);
 
   // Pin takes precedence over hover, matching Benchmarks and Efficiency.
@@ -72,18 +91,21 @@ export function Vibes() {
   const pinnedPick = pinned?.useCaseId ? vibes.recommendations.find((item) => item.id === pinned.useCaseId) ?? null : null;
   const detailsBelow = phone;
 
-  const compactCard = plotSize.width < 760 ? { width: 200, padding: 12 } : {};
-  const corners = {
-    'bottom-right': { right: 20, bottom: 62, maxHeight: 'calc(100% - 70px)', ...compactCard },
-    'top-left': { left: 48, top: 44, maxHeight: 'calc(100% - 52px)', ...compactCard },
-    'top-right': {
-      right: 20,
-      top: showCost ? 52 : 44,
-      maxHeight: `calc(100% - ${showCost ? 60 : 52}px)`,
-      ...compactCard,
-    },
-    'bottom-left': { left: 48, bottom: 62, maxHeight: 'calc(100% - 70px)', ...compactCard },
-  } satisfies Record<string, CSSProperties>;
+  const compactCard = useMemo<CSSProperties>(() => (plotSize.width < 760 ? { width: 200, padding: 12 } : {}), [plotSize.width]);
+  const corners = useMemo(
+    () => ({
+      'bottom-right': { right: 20, bottom: 62, maxHeight: 'calc(100% - 70px)', ...compactCard },
+      'top-left': { left: 48, top: 44, maxHeight: 'calc(100% - 52px)', ...compactCard },
+      'top-right': {
+        right: 20,
+        top: showCost ? 52 : 44,
+        maxHeight: `calc(100% - ${showCost ? 60 : 52}px)`,
+        ...compactCard,
+      },
+      'bottom-left': { left: 48, bottom: 62, maxHeight: 'calc(100% - 70px)', ...compactCard },
+    }) satisfies Record<string, CSSProperties>,
+    [showCost, compactCard],
+  );
   const [placement, setPlacement] = useState<CSSProperties>(corners['bottom-right']);
 
   useEffect(() => {
@@ -98,55 +120,42 @@ export function Vibes() {
 
   useLayoutEffect(() => {
     const card = overlayRef.current;
-    const plot = chartRef.current;
-    if (detailsBelow || !card || !plot || !activeEntry) return;
-    const bounds = plot.getBoundingClientRect();
-    if (bounds.width <= 0 || bounds.height <= 0) return;
+    const layout = layoutRef.current;
+    if (detailsBelow || !card || !layout || !activeEntry || plotSize.width <= 0 || plotSize.height <= 0) return;
 
-    const points = [...plot.querySelectorAll<SVGGElement>('g[data-vibe-family]')].flatMap((group) => {
-      const dot = group.querySelector<SVGCircleElement>('[data-vibe-dot]');
-      if (!dot) return [];
-      const box = dot.getBoundingClientRect();
-      return [
-        {
-          x: box.x + box.width / 2 - bounds.x,
-          y: box.y + box.height / 2 - bounds.y,
-          selected: group.dataset.vibeFamily === activeEntry.family,
-        },
-      ];
-    });
-    const labels = [...plot.querySelectorAll<SVGTextElement>('[data-vibe-label], [data-vibe-sublabel], [data-axis-label]')].map(
-      (element) => {
-        const box = element.getBoundingClientRect();
-        return {
-          left: box.left - bounds.x,
-          right: box.right - bounds.x,
-          top: box.top - bounds.y,
-          bottom: box.bottom - bounds.y,
-        };
-      },
-    );
-
-    // The 3D angle controls sit over the plot's top-right corner, so the card never covers them.
-    const controls = plot.querySelector('button[aria-label="Rotate 3D view left"]')?.parentElement?.getBoundingClientRect();
-    const blocked = controls
-      ? [{ left: controls.left - bounds.x, right: controls.right - bounds.x, top: controls.top - bounds.y, bottom: controls.bottom - bounds.y }]
-      : [];
+    // Reuse projected coordinates and label obstacle boxes from VibesChart instead of querying SVG DOM rects.
+    const points = layout.points.map((point) => ({
+      x: point.x,
+      y: point.y,
+      selected: point.family === activeEntry.family,
+    }));
     const next = placeCard({
-      blocked,
+      blocked: layout.blocked,
       corners: Object.values(corners),
       points,
-      labels,
-      plot: bounds,
+      labels: layout.labels,
+      plot: plotSize,
       card: { width: card.offsetWidth, height: card.offsetHeight },
       compact: compactCard,
     });
-    setPlacement((current) => (JSON.stringify(current) === JSON.stringify(next) ? current : next));
-  }, [detailsBelow, activeEntry?.family, activeUseCase?.id, isPinned, showCost, showBenchmarks, plotSize.width, plotSize.height]);
+    setPlacement((current) => (shallowStyleEqual(current, next) ? current : next));
+  }, [detailsBelow, activeEntry?.family, activeUseCase?.id, isPinned, showCost, showBenchmarks, plotSize, corners, compactCard, layoutVersion]);
 
-  function clearSelection(restoreFocus = false) {
-    const previous = pinned;
-    const detailsElement = detailsBelow ? belowCardRef.current : overlayRef.current;
+  const activeFamilyRef = useRef(activeEntry?.family ?? null);
+  activeFamilyRef.current = activeEntry?.family ?? null;
+  const handleLayoutSettled = useCallback(() => {
+    if (activeFamilyRef.current !== null) setLayoutVersion((version) => version + 1);
+  }, []);
+
+  const pinnedRef = useRef(pinned);
+  pinnedRef.current = pinned;
+  const detailsBelowRef = useRef(detailsBelow);
+  detailsBelowRef.current = detailsBelow;
+
+  const clearSelection = useCallback((restoreFocus = false) => {
+    const previous = pinnedRef.current;
+    const below = detailsBelowRef.current;
+    const detailsElement = below ? belowCardRef.current : overlayRef.current;
     const focusInDetails =
       typeof document !== 'undefined' &&
       detailsElement !== null &&
@@ -158,21 +167,35 @@ export function Vibes() {
         const pick = picksRef.current?.querySelector<HTMLButtonElement>(`button[data-use-case="${previous.useCaseId}"]`);
         const trigger = pick?.checkVisibility() ? pick : pickMenuRef.current?.querySelector('summary');
         trigger?.focus({ preventScroll: true });
-        if (detailsBelow) trigger?.scrollIntoView({ block: 'nearest' });
+        if (below) trigger?.scrollIntoView({ block: 'nearest' });
       } else {
         const trigger = chartRef.current?.querySelector<SVGGElement>(`g[data-vibe-family="${previous.family}"]`);
         trigger?.focus({ preventScroll: true });
-        if (detailsBelow) trigger?.scrollIntoView({ block: 'center' });
+        if (below) trigger?.scrollIntoView({ block: 'center' });
       }
     }
     setPinned(null);
     setHovered(null);
-  }
+  }, []);
 
-  function togglePinModel(family: string) {
+  const handlePreview = useCallback((family: string | null) => {
+    setHovered((current) =>
+      family
+        ? current?.family === family && current.useCaseId === null
+          ? current
+          : { family, useCaseId: null }
+        : current === null
+          ? current
+          : null,
+    );
+  }, []);
+
+  const togglePinModel = useCallback((family: string) => {
     setHovered(null);
     setPinned((current) => (current?.family === family ? null : { family, useCaseId: null }));
-  }
+  }, []);
+
+  const handleClear = useCallback(() => clearSelection(false), [clearSelection]);
 
   function togglePinUseCase(id: string, family: string) {
     setHovered(null);
@@ -255,14 +278,14 @@ export function Vibes() {
                     onClick={() => togglePinUseCase(item.id, item.family)}
                     onPointerEnter={(event) => {
                       // On phones, details mount below the plot; skip hover previews on touch or phone widths.
-                      if (event.pointerType === 'touch' || phone) return;
+                      if (event.pointerType === 'touch' || phone || pinned !== null) return;
                       setHovered((current) =>
                         current?.family === item.family && current.useCaseId === item.id
                           ? current
                           : { family: item.family, useCaseId: item.id },
                       );
                     }}
-                    onPointerLeave={() => setHovered(null)}
+                    onPointerLeave={() => { if (pinned === null) setHovered(null); }}
                     className={`group flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-2.5 py-1 text-left mobile:px-2 phone:min-h-11 ${
                       selected
                         ? 'bg-accent-soft text-accent shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--accent)_28%,transparent)]'
@@ -365,21 +388,16 @@ export function Vibes() {
           <div ref={chartRef} className="vibes-plot relative mt-2 short:mt-1 mobile:mt-1 flex min-h-0 flex-1 flex-col">
             <VibesChart
               models={vibes.models}
+              size={plotSize}
               activeFamily={active?.family ?? null}
               pinnedFamily={pinned?.family ?? null}
               showBenchmarks={showBenchmarks}
               showCost={showCost}
-              onPreview={(family) =>
-                setHovered((current) =>
-                  family
-                    ? current?.family === family && current.useCaseId === null
-                      ? current
-                      : { family, useCaseId: null }
-                    : null,
-                )
-              }
+              layoutRef={layoutRef}
+              onLayoutSettled={handleLayoutSettled}
+              onPreview={handlePreview}
               onTogglePin={togglePinModel}
-              onClear={() => clearSelection(false)}
+              onClear={handleClear}
             />
             {!detailsBelow && activeEntry && (
               <aside

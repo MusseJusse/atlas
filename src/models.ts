@@ -28,10 +28,15 @@ const allFamilies: Family[] = [...byFamily].map(([family, variants]) => ({
   model: variants.toSorted((a, b) => b.effortOrder - a.effortOrder)[0]!,
   variants: variants.toSorted((a, b) => a.effortOrder - b.effortOrder),
 }));
+const trustedCyberByFamily = new Map(
+  cyberModels
+    .filter((model) => model.cyber?.trustedAccess)
+    .map((model) => [model.family, model]),
+);
 // Endpoint bars follow their parent model's selection, so the picker has one control per model.
 export const families = [
   ...allFamilies.filter(({ family }) => !endpointParents.has(family)).map((family) => {
-    const trusted = cyberModels.find((model) => model.family === family.family && model.cyber?.trustedAccess);
+    const trusted = trustedCyberByFamily.get(family.family);
     return trusted ? { ...family, model: { ...family.model, name: trusted.name } } : family;
   }),
   ...new Map([...codingAgents, ...cyberModels]

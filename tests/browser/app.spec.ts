@@ -78,6 +78,13 @@ test('saved dark views and back/forward restore chart and filter state', async (
   await expect(vertical('Cost per task')).toBeVisible();
 });
 
+test('switching a log chart to linear plots models that only fit a linear axis', async ({ page }) => {
+  await page.goto('/?selected=command-a-plus');
+  await expect(page.getByText('No models to display').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Linear', exact: true }).first().click();
+  await expect(page.getByText('No models to display')).toHaveCount(0);
+});
+
 test('axis menus switch between scatter plots and rankings', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
@@ -388,4 +395,276 @@ test('vibes page supports label clicks, pin precedence, 3D cost axis, and mobile
   ).toBeLessThan(320);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(await hasLabelCollision()).toBe(false);
+});
+
+test('chart pin dismissal, escape re-hover, filtered-out pin, and vibes re-hover stay responsive', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/');
+  const section = page.locator('#cost-intelligence');
+  await expect(section.locator('svg[role=group]')).toBeVisible();
+  const details = section.getByRole('complementary', { name: 'Selected configuration' });
+
+  // 1. Scatter: hover -> pin -> move to empty background -> click background dismisses card cleanly.
+  const firstPoint = section.locator('[data-point] circle:last-child').first();
+  const ptBox = (await firstPoint.boundingBox())!;
+  await page.mouse.move(ptBox.x + ptBox.width / 2, ptBox.y + ptBox.height / 2);
+  await expect(details).toBeVisible();
+  await page.mouse.click(ptBox.x + ptBox.width / 2, ptBox.y + ptBox.height / 2);
+  await expect(details.getByRole('button', { name: 'Clear selected configuration' })).toBeVisible();
+  const bg = section.locator('rect.chart-background');
+  const bgBox = (await bg.boundingBox())!;
+  await page.mouse.move(bgBox.x + 12, bgBox.y + 12);
+  await page.mouse.click(bgBox.x + 12, bgBox.y + 12);
+  await expect(details).not.toBeVisible();
+
+  // 2. Scatter: pin -> Escape -> re-hover same point re-opens preview.
+  await page.mouse.move(ptBox.x + ptBox.width / 2, ptBox.y + ptBox.height / 2);
+  await expect(details).toBeVisible();
+  await page.mouse.click(ptBox.x + ptBox.width / 2, ptBox.y + ptBox.height / 2);
+  await page.keyboard.press('Escape');
+  await expect(details).not.toBeVisible();
+  await page.mouse.move(ptBox.x + ptBox.width / 2 + 1, ptBox.y + ptBox.height / 2);
+  await expect(details).toBeVisible();
+
+  // 3. Filtered-out pin: pin Fable 5.2, deselect it in picker, then hover another visible point.
+  const fablePoint = section.locator('[data-point^="claude-fable-5-2"] circle:last-child').first();
+  const fableBox = (await fablePoint.boundingBox())!;
+  await page.mouse.click(fableBox.x + fableBox.width / 2, fableBox.y + fableBox.height / 2);
+  await expect(details).toContainText('Fable 5.2');
+  await page.locator('button[aria-controls="model-filters"]').click();
+  await page.getByRole('dialog', { name: 'Model filters' }).getByRole('button', { name: /Fable 5\.2/ }).click();
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  const otherPoint = section.locator('[data-point] circle:last-child').first();
+  const otherBox = (await otherPoint.boundingBox())!;
+  await page.mouse.move(otherBox.x + otherBox.width / 2, otherBox.y + otherBox.height / 2);
+  await expect(details).toBeVisible();
+
+  // 4. Bars: hover -> pin -> move to empty background -> click background dismisses card cleanly.
+  await page.goto('/?chart=intelligence');
+  const barSection = page.locator('#intelligence');
+  const bar = barSection.locator('rect[data-bar-segment]').first();
+  await expect(bar).toBeVisible();
+  const barBox = (await bar.boundingBox())!;
+  const barDetails = barSection.getByRole('complementary', { name: 'Selected configuration' });
+  await page.mouse.move(barBox.x + barBox.width / 2, barBox.y + Math.min(barBox.height / 2, 10));
+  await expect(barDetails).toBeVisible();
+  await page.mouse.click(barBox.x + barBox.width / 2, barBox.y + Math.min(barBox.height / 2, 10));
+  await expect(barDetails.getByRole('button', { name: 'Clear selected configuration' })).toBeVisible();
+  const barBgBox = (await barSection.locator('rect.chart-background').boundingBox())!;
+  await page.mouse.move(barBgBox.x + 12, barBgBox.y + 12);
+  await page.mouse.click(barBgBox.x + 12, barBgBox.y + 12);
+  await expect(barDetails).not.toBeVisible();
+
+  // 5. Vibes: hover -> pin -> Escape -> re-hover same dot re-opens preview.
+  await page.goto('/?page=vibes');
+  const dot = page.locator('[data-vibe-family="claude-opus-5-5"] [data-vibe-dot]');
+  await expect(dot).toBeVisible();
+  const dotBox = (await dot.boundingBox())!;
+  const vibesDetails = page.getByRole('complementary', { name: 'Selected model details' });
+  await page.mouse.move(dotBox.x + dotBox.width / 2, dotBox.y + dotBox.height / 2);
+  await expect(vibesDetails).toBeVisible();
+  await page.mouse.click(dotBox.x + dotBox.width / 2, dotBox.y + dotBox.height / 2);
+  await page.keyboard.press('Escape');
+  await expect(vibesDetails).not.toBeVisible();
+  await page.mouse.move(dotBox.x + dotBox.width / 2 + 1, dotBox.y + dotBox.height / 2);
+  await expect(vibesDetails).toBeVisible();
+});
+
+test('phone ranking resets expansion on view change and keeps axis menu above ticks', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/?chart=intelligence');
+  const firstRow = page.locator('#intelligence .ranking-row').first();
+  await expect(firstRow).toBeVisible();
+  await firstRow.click();
+  await expect(firstRow).toHaveAttribute('aria-expanded', 'true');
+
+  // Vertical axis menu must sit above the ranking axis ticks and remain clickable.
+  await page.locator('summary[aria-label^="Vertical axis"]').click();
+  const costOption = page.getByRole('group', { name: 'Vertical axis' }).getByRole('button', { name: 'Cost per task', exact: true });
+  await expect(costOption).toBeVisible();
+  await costOption.click();
+  await expect(page).toHaveURL(/chart=cost-task/);
+  await expect(page.locator('#cost-task .ranking-row[aria-expanded="true"]')).toHaveCount(0);
+});
+
+test('changelog keeps Added whole, windows All changes with focus preserved, and recovers from archive errors', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  // Simulate a transient archive fetch failure on the first attempt, then allow retry to succeed.
+  let failArchive = true;
+  await page.route('**/*changelog-archive*.json', async (route) => {
+    if (failArchive) {
+      failArchive = false;
+      await route.abort();
+      return;
+    }
+    await route.continue();
+  });
+
+  await page.goto('/?page=changelog');
+  await expect(page.getByRole('heading', { name: 'Model changes', exact: true })).toBeVisible();
+  // Added mounts whole (no virtual feed wrapper) so native Ctrl+F reaches every entry.
+  await expect(page.locator('#changelog-workspace [role="feed"]')).toHaveCount(0);
+  expect(await page.locator('#changelog-workspace article').count()).toBeGreaterThan(50);
+
+  // First attempt fails cleanly with Retry UI (no uncaught errors).
+  await page.getByRole('button', { name: 'All changes', exact: true }).click();
+  const retry = page.getByRole('button', { name: 'Retry', exact: true });
+  await expect(retry).toBeVisible();
+  await retry.click();
+
+  // Archive loads into bounded virtual feed.
+  const feed = page.locator('#changelog-workspace [role="feed"]');
+  await expect(feed).toBeVisible();
+  const mountedNodes = await page.evaluate(() => document.querySelectorAll('*').length);
+  expect(mountedNodes).toBeLessThan(2500);
+
+  // Focus the last exact-value button of the first expandable article, open it, scroll to 40,000px,
+  // verify focus stays on that button, and verify Tab moves to the next chronological expandable article (not one near 40,000px).
+  const expandableArticles = feed.locator('article', { has: page.locator('th button[aria-expanded]') });
+  const firstExpandable = expandableArticles.first();
+  const nextExpandableHeading = await expandableArticles.nth(1).locator('h3').textContent();
+  const exactBtn = firstExpandable.locator('th button[aria-expanded]').last();
+  await exactBtn.focus();
+  await exactBtn.click();
+  await expect(exactBtn).toHaveAttribute('aria-expanded', 'true');
+  await page.evaluate(() => window.scrollTo(0, 40000));
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  expect(await page.evaluate(() => document.activeElement?.tagName)).toBe('BUTTON');
+  await page.keyboard.press('Tab');
+  const tabbedHeading = await page.evaluate(() => document.activeElement?.closest('article')?.querySelector('h3')?.textContent ?? '');
+  expect(tabbedHeading).toBe(nextExpandableHeading);
+
+  // Resizing while scrolled deep (700,000px) between desktop, 390px, and 320px keeps virtualized archive rows,
+  // including a floating focused row, free of overlap in the frame that gets painted. The sampler is a
+  // ResizeObserver created after the list's own, so it reads layout after the list's resize handling runs and
+  // before paint. Each width gets its own wait so Playwright cannot coalesce the resizes.
+  const resizeSequence = async () => {
+    await page.evaluate(() => {
+      const win = window as unknown as { __worstOverlap: number; __sampler?: ResizeObserver };
+      win.__worstOverlap = 0;
+      win.__sampler = new ResizeObserver(() => {
+        const rects = [...document.querySelectorAll<HTMLElement>('[data-vkey]')]
+          .map((el) => el.getBoundingClientRect())
+          .sort((a, b) => a.top - b.top);
+        for (let i = 1; i < rects.length; i++) {
+          win.__worstOverlap = Math.max(win.__worstOverlap, rects[i - 1]!.bottom - rects[i]!.top);
+        }
+      });
+      win.__sampler.observe(document.querySelector('[role="feed"]')!);
+    });
+    for (const size of [{ width: 390, height: 844 }, { width: 320, height: 740 }, { width: 1280, height: 900 }]) {
+      await page.setViewportSize(size);
+      await settle();
+    }
+    const worst = await page.evaluate(() => {
+      const win = window as unknown as { __worstOverlap: number; __sampler?: ResizeObserver };
+      win.__sampler?.disconnect();
+      return Math.round(win.__worstOverlap);
+    });
+    expect(worst).toBeLessThanOrEqual(1);
+  };
+  const settle = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+
+  // Focus far above the window. Each width change also keeps the first visible row where the reader left it.
+  await page.evaluate(() => window.scrollTo(0, 700000));
+  await settle();
+  await resizeSequence();
+  const visibleRowTop = (key?: string) =>
+    page.evaluate((wanted) => {
+      const rows = [...document.querySelectorAll<HTMLElement>('[data-vkey]:not([data-vfloating="true"])')];
+      const row = wanted
+        ? rows.find((el) => el.dataset.vkey === wanted)
+        : rows.find((el) => el.getBoundingClientRect().bottom > 0);
+      return row ? { key: row.dataset.vkey!, top: row.getBoundingClientRect().top } : null;
+    }, key);
+  for (const size of [{ width: 390, height: 900 }, { width: 320, height: 900 }, { width: 1280, height: 900 }]) {
+    await page.evaluate(() => window.scrollBy(0, 50));
+    await settle();
+    const before = await visibleRowTop();
+    expect(before).not.toBeNull();
+    await page.setViewportSize(size);
+    await settle();
+    const after = await visibleRowTop(before!.key);
+    expect(Math.abs(after!.top - before!.top)).toBeLessThanOrEqual(2);
+  }
+
+  // Focus just below the mounted window: focus the last expandable row, then scroll up until it floats.
+  await page.evaluate(() => {
+    const buttons = [...document.querySelectorAll<HTMLButtonElement>('[role="feed"] [data-vkey] button[aria-expanded]')];
+    buttons.at(-1)?.focus({ preventScroll: true });
+  });
+  for (let i = 0; i < 60 && (await page.locator('[data-vfloating="true"]').count()) === 0; i++) {
+    await page.evaluate(() => window.scrollBy(0, -100));
+    await settle();
+  }
+  expect(await page.locator('[data-vfloating="true"]').count()).toBe(1);
+  await resizeSequence();
+
+  // A jump that lands partly past the mounted window paints rows over the whole viewport in the same frame.
+  await page.evaluate(() => window.scrollTo(0, 40000));
+  await settle();
+  const uncovered = await page.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        const rows = [...document.querySelectorAll<HTMLElement>('[data-vkey]:not([data-vfloating="true"])')];
+        const lastBottom = rows.at(-1)!.getBoundingClientRect().bottom;
+        window.scrollBy(0, lastBottom - 20);
+        requestAnimationFrame(() => {
+          const bottoms = [...document.querySelectorAll<HTMLElement>('[data-vkey]:not([data-vfloating="true"])')].map(
+            (el) => el.getBoundingClientRect().bottom,
+          );
+          resolve(Math.max(0, window.innerHeight - Math.max(...bottoms)));
+        });
+      }),
+  );
+  expect(uncovered).toBe(0);
+
+  // Growing the viewport height a lot paints rows into the new space in the same frame.
+  await page.setViewportSize({ width: 1280, height: 400 });
+  await page.evaluate(() => window.scrollTo(0, 40000));
+  await settle();
+  await page.evaluate(() => {
+    const win = window as unknown as { __uncovered: number };
+    win.__uncovered = 0;
+    window.addEventListener(
+      'resize',
+      () =>
+        requestAnimationFrame(() => {
+          const bottoms = [...document.querySelectorAll<HTMLElement>('[data-vkey]:not([data-vfloating="true"])')].map(
+            (el) => el.getBoundingClientRect().bottom,
+          );
+          win.__uncovered = Math.max(0, window.innerHeight - Math.max(...bottoms));
+        }),
+      { once: true },
+    );
+  });
+  await page.setViewportSize({ width: 1280, height: 1650 });
+  await settle();
+  expect(await page.evaluate(() => (window as unknown as { __uncovered: number }).__uncovered)).toBe(0);
+  await page.setViewportSize({ width: 1280, height: 900 });
+
+  // Switching from All changes back to Added must never spike DOM nodes by un-virtualizing the archive.
+  await page.evaluate(() => {
+    const win = window as unknown as { __peakNodes: number; __mo?: MutationObserver };
+    win.__peakNodes = document.querySelectorAll('*').length;
+    win.__mo = new MutationObserver(() => {
+      const n = document.querySelectorAll('*').length;
+      if (n > win.__peakNodes) win.__peakNodes = n;
+    });
+    win.__mo.observe(document.body, { childList: true, subtree: true });
+  });
+  await page.getByRole('button', { name: 'Added', exact: true }).click();
+  await expect(page.locator('#changelog-workspace [role="feed"]')).toHaveCount(0);
+  const peakNodes = await page.evaluate(() => {
+    const win = window as unknown as { __peakNodes: number; __mo?: MutationObserver };
+    win.__mo?.disconnect();
+    return win.__peakNodes;
+  });
+  expect(peakNodes).toBeLessThan(2500);
+
+  // Clear only the expected browser network log from our simulated route.abort(); any runtime/unhandled error still fails.
+  const errors = browserErrors.get(page) ?? [];
+  const unexpected = errors.filter((message) => !message.includes('Failed to load resource: net::ERR_FAILED'));
+  errors.length = 0;
+  errors.push(...unexpected);
 });

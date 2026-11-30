@@ -1,6 +1,8 @@
 @layer theme, base, components, utilities;
 @import 'tailwindcss/theme.css' layer(theme);
-@import 'tailwindcss/utilities.css' layer(utilities);
+@import 'tailwindcss/utilities.css' layer(utilities) source("./");
+@source not "./data";
+@source not "./**/*.test.*";
 
 /* Preserve browser defaults with the original minimal reset. */
 @layer base {
@@ -64,6 +66,9 @@
     --lightningcss-dark: initial;
     color-scheme: dark;
     --logo-filter: none;
+  }
+  :root[data-route-pending] #root {
+    visibility: hidden;
   }
   * {
     box-sizing: border-box;
@@ -198,6 +203,31 @@
 @custom-variant plot-mobile (@media (width < 544px));
 
 /* Details overlay the plot without changing its size on hover or pin. */
+.scatter-dimmed > g[data-series-family] {
+  opacity: 0.15;
+}
+.scatter-dimmed > g[data-series-family] > g[data-point] {
+  opacity: 1;
+}
+.scatter-dimmed > g[data-series-active='true'],
+.scatter-dimmed > g[data-series-family]:has(:focus-visible) {
+  opacity: 1;
+}
+.scatter-labels-dimmed > g[data-label-family] {
+  opacity: 0.2;
+}
+.scatter-labels-dimmed > g[data-label-active='true'],
+.scatter-labels-dimmed > g[data-label-family]:focus-visible {
+  opacity: 1;
+}
+.bars-dimmed > g[data-bar-family] {
+  opacity: 0.65;
+}
+.bars-dimmed > g[data-bar-active='true'],
+.bars-dimmed > g[data-bar-family]:has(:focus-visible) {
+  opacity: 1;
+}
+
 .configuration-details {
   position: absolute;
   z-index: 2;
@@ -322,7 +352,7 @@
 .ranking-ticks { position: relative; height: 16px; margin: 0 6px; }
 .ranking-ticks > span { position: absolute; transform: translateX(-50%); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ranking-rows { flex-shrink: 0; border-top: 1px solid var(--line); }
-.ranking-model { border-bottom: 1px solid var(--line); }
+.ranking-model { border-bottom: 1px solid var(--line); content-visibility: auto; contain-intrinsic-size: auto 60px; }
 .ranking-row { width: 100%; min-height: 48px; text-align: left; padding: 0 8px; border-radius: 4px; }
 .ranking-row:hover, .ranking-row[data-highlighted=true], .ranking-row[aria-expanded=true] { background: var(--hover); }
 .ranking-name { display: flex; align-items: center; min-width: 0; gap: 9px; font-size: 13px; font-weight: 550; }

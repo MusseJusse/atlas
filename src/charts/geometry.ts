@@ -38,6 +38,7 @@ export function scatterGeometry(
   height: number,
   labelsEnabled: boolean,
   linear: boolean,
+  frontierEnabled = true,
 ) {
   const mobile = width < 600;
   const left = mobile ? 46 : 64;
@@ -48,26 +49,37 @@ export function scatterGeometry(
   const x = linear
     ? linearScale(domain, [left, right], { nice: true })
     : logScale(domain, [left, right]);
-  const scoreMin = Math.max(
-    0,
-    Math.floor((Math.min(...rows.map((row) => row.score), 30) - 4) / 10) * 10,
-  );
-  const scoreMax =
-    Math.ceil((Math.max(...rows.map((row) => row.score), 50) + 2) / 5) * 5;
+  let minScore = 30;
+  let maxScore = 50;
+  for (let i = 0; i < rows.length; i++) {
+    const s = rows[i]!.score;
+    if (s < minScore) minScore = s;
+    if (s > maxScore) maxScore = s;
+  }
+  const scoreMin = Math.max(0, Math.floor((minScore - 4) / 10) * 10);
+  const scoreMax = Math.ceil((maxScore + 2) / 5) * 5;
   const y = linearScale([scoreMin, scoreMax], [bottom, top]);
-  const frontier = paretoFrontier(rows, metric, (row) => row.score);
-  const frontierIds = new Set(frontier.map((row) => row.id));
-  const frontierFamilies = new Set(frontier.map((row) => row.family));
-  const seriesId = (row: ScatterRow) => row.codingAgent ? row.id : row.family;
-  const series = [...new Set(rows.map(seriesId))].map((id) => ({
+  const frontier = frontierEnabled ? paretoFrontier(rows, metric, (row) => row.score) : [];
+  const frontierIds = frontierEnabled ? new Set(frontier.map((row) => row.id)) : new Set<string>();
+  const frontierFamilies = frontierEnabled ? new Set(frontier.map((row) => row.family)) : new Set<string>();
+  const grouped = new Map<string, ScatterRow[]>();
+  for (const row of rows) {
+    const id = row.codingAgent ? row.id : row.family;
+    let list = grouped.get(id);
+    if (!list) {
+      list = [];
+      grouped.set(id, list);
+    }
+    list.push(row);
+  }
+  const series = [...grouped].map(([id, list]) => ({
     id,
-    family: rows.find((row) => seriesId(row) === id)!.family,
-    rows: rows
-      .filter((row) => seriesId(row) === id)
-      .toSorted((a, b) => a.effortOrder - b.effortOrder),
+    family: list[0]!.family,
+    rows: list.length > 1 ? list.toSorted((a, b) => a.effortOrder - b.effortOrder) : list,
   }));
+  const points = rows.map((row) => ({ row, x: x(row.value), y: y(row.score) }));
   const labelPositions = series
-    .map((series) => ({ ...series, end: series.rows.at(-1)! }))
+    .map((entry) => ({ ...entry, end: entry.rows.at(-1)! }))
     .sort((a, b) => y(a.end.score) - y(b.end.score));
   const agentLabels = rows.some((row) => row.codingAgent);
   // Labels never pack tighter than a readable row: 40px for two-line agent labels, 14px for model labels,
@@ -77,12 +89,13 @@ export function scatterGeometry(
   const visibleLabels = labelPositions.filter((_, index) => index % Math.max(1, labelStep) === 0);
   const labelSpacing = Math.min(agentLabels ? 40 : 24, (bottom - top) / Math.max(1, visibleLabels.length - 1));
   let lastY = top - labelSpacing;
-  const labels = visibleLabels.map((series) => {
-    lastY = Math.max(y(series.end.score), lastY + labelSpacing);
-    return { ...series, y: lastY };
+  const labels = visibleLabels.map((entry) => {
+    lastY = Math.max(y(entry.end.score), lastY + labelSpacing);
+    return { ...entry, y: lastY };
   });
   let nextY = bottom + labelSpacing;
-  for (const label of labels.toReversed()) {
+  for (let i = labels.length - 1; i >= 0; i--) {
+    const label = labels[i]!;
     label.y = Math.min(label.y, nextY - labelSpacing);
     nextY = label.y;
   }
@@ -123,6 +136,7 @@ export function scatterGeometry(
     frontierIds,
     frontierFamilies,
     series,
+    points,
     labels,
     labelSpacing,
     logTicks,
@@ -130,17 +144,33 @@ export function scatterGeometry(
   };
 }
 
+export type ScatterGeometry = ReturnType<typeof scatterGeometry>;
+
 export const barLayout = { left: 64, narrowLeft: 46, right: 18, padding: 16, gap: 4, gapRatio: 0.025, markerWidth: 12 };
 
 // Rough 13px DM Sans advances: narrow punctuation and digits, wide capitals, and an average for the rest.
 const captionGlyph = (char: string) => '.,-1 ilIjt()'.includes(char) ? 4 : 'MWmw'.includes(char) ? 11 : /[A-Z0-9]/.test(char) ? 8.4 : 7;
-export const captionWidth = (text: string) => [...text].reduce((sum, char) => sum + captionGlyph(char), 0);
+export const captionWidth = (text: string) => {
+  let sum = 0;
+  for (let i = 0; i < text.length; i++) sum += captionGlyph(text[i]!);
+  return sum;
+};
 
 /** Split a name at the space nearest its middle. */
 function splitCaption(name: string) {
-  const spaces = [...name.matchAll(/ /g)].map((match) => match.index);
+  const spaces: number[] = [];
+  for (let i = name.indexOf(' '); i !== -1; i = name.indexOf(' ', i + 1)) spaces.push(i);
   if (!spaces.length) return [name];
-  const split = spaces.reduce((best, index) => Math.abs(index - name.length / 2) < Math.abs(best - name.length / 2) ? index : best);
+  const mid = name.length / 2;
+  let split = spaces[0]!;
+  let bestDist = Math.abs(split - mid);
+  for (let i = 1; i < spaces.length; i++) {
+    const dist = Math.abs(spaces[i]! - mid);
+    if (dist < bestDist) {
+      bestDist = dist;
+      split = spaces[i]!;
+    }
+  }
   return [name.slice(0, split), name.slice(split + 1)];
 }
 
@@ -174,22 +204,29 @@ export function fitDiagonalCaption(name: string, maxWidth: number) {
  * Weights match barGeometry, where a group spans max(3, bars) shares of the plot.
  */
 export function separateBarWidth(rows: Model[], width: number, grouped: boolean) {
-  const groups = new Map<string, Model[]>();
+  const counts = new Map<string, number>();
   for (const row of rows) {
     const key = grouped ? row.family : row.id;
-    groups.set(key, [...(groups.get(key) ?? []), row]);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
   }
-  const total = [...groups.values()].reduce((sum, group) => sum + Math.max(3, group.length), 0);
-  const plot = (minimum: (group: Model[]) => number) =>
-    Math.ceil(total * Math.max(0, ...[...groups.values()].map((group) => minimum(group) / Math.max(3, group.length))) + barLayout.left + barLayout.right);
-  return Math.max(width, plot((group) => Math.max(32, group.length * (5 + barLayout.gap) + barLayout.padding)));
+  let total = 0;
+  let maxShare = 0;
+  for (const count of counts.values()) {
+    const weight = Math.max(3, count);
+    total += weight;
+    const share = Math.max(32, count * (5 + barLayout.gap) + barLayout.padding) / weight;
+    if (share > maxShare) maxShare = share;
+  }
+  return Math.max(width, Math.ceil(total * maxShare + barLayout.left + barLayout.right));
 }
 
 /** Dense grouped bar plots scroll only when configuration targets cannot fit. */
 export function combinedBarWidth(rows: Model[], width: number) {
   const counts = new Map<string, number>();
   for (const row of rows) counts.set(row.family, (counts.get(row.family) ?? 0) + 1);
-  const target = Math.max(0, ...counts.values()) * barLayout.markerWidth;
+  let maxCount = 0;
+  for (const count of counts.values()) if (count > maxCount) maxCount = count;
+  const target = maxCount * barLayout.markerWidth;
   const groupWidth = Math.min((target + barLayout.padding) / (1 - barLayout.gapRatio), target + barLayout.padding + barLayout.gap);
   const left = barLayout.left;
   return Math.max(width, Math.ceil(counts.size * groupWidth + left + barLayout.right));
@@ -217,7 +254,7 @@ export function barGeometry(
   // Subscription prices mark models priced at API rates. Horizontal captions set "API" on its own line, so only
   // diagonal captions, which append " (API)", budget for its width.
   const suffixes = groups.map((group) => metric === 'cost' && group.rows[0]!.taskPricing?.basis === 'api-fallback' ? apiSuffixWidth : 0);
-  const diagonal = groups.some((group) => captionSpan(shortName(group.rows[0]!)) > ((right - left) * weightOf(group)) / totalWeight - 6);
+  const diagonal = groups.some((group, index) => captionSpan(names[index]!) > ((right - left) * weightOf(group)) / totalWeight - 6);
   const radians = (diagonalCaption.angle * Math.PI) / 180;
   const values = rows.map((row) => row.value);
   // Leave room for negative value labels above the reasoning marks and model names.
@@ -279,6 +316,8 @@ export function barGeometry(
   return { left, right, top, bottom, y, ticks, positioned, diagonal, diagonalMax };
 }
 
+export type BarGeometry = ReturnType<typeof barGeometry>;
+
 type LaidOutGroup = { barWidth: number; bars: { row: MeasuredRow; x: number; labelX: number; labelY: number; text: string }[] };
 
 // Glyph side bearings already leave air between labels, so 1px of extra gap reads as separate.
@@ -295,7 +334,9 @@ const glyphWidths: Record<string, number> = { '1': 3.7, '.': 2.3, ',': 2.3, '-':
 
 /** Estimate a bar value label's rendered width, so labels pack as tightly as they really are. */
 export function valueLabelWidth(text: string) {
-  return [...text].reduce((width, char) => width + (glyphWidths[char] ?? 7.4), 0);
+  let width = 0;
+  for (let i = 0; i < text.length; i++) width += glyphWidths[text[i]!] ?? 7.4;
+  return width;
 }
 
 /**
@@ -307,23 +348,79 @@ export function valueLabelWidth(text: string) {
  */
 function placeValueLabels<Group extends LaidOutGroup>(groups: Group[], y: (value: number) => number, left: number, right: number, bottom: number) {
   const { lineHeight, gap } = valueLabelMetrics;
-  const columns = groups.flatMap((group) => group.bars.map((bar) => ({
-    x0: bar.x, x1: bar.x + group.barWidth,
-    y0: Math.min(y(bar.row.value), y(0)), y1: Math.max(y(bar.row.value), y(0)),
-  })));
-  const placed: { x: number; y: number; width: number }[] = [];
-  const clear = (x: number, labelY: number, width: number) =>
-    placed.every((label) => Math.abs(label.x - x) >= (label.width + width) / 2 + gap || Math.abs(label.y - labelY) >= lineHeight) &&
-    // The glyph box spans roughly cap height above the baseline and a little below it.
-    columns.every((column) => x + width / 2 <= column.x0 - 1 || x - width / 2 >= column.x1 + 1 || labelY + 3 <= column.y0 || labelY - 9 >= column.y1);
+  const zeroY = y(0);
+  // Columns are built in non-decreasing x0 order across groups and bars, enabling binary-search neighbor checks.
+  const columns: { x0: number; x1: number; y0: number; y1: number }[] = [];
+  let maxColumnWidth = 0;
+  for (let g = 0; g < groups.length; g++) {
+    const group = groups[g]!;
+    if (group.barWidth > maxColumnWidth) maxColumnWidth = group.barWidth;
+    for (let b = 0; b < group.bars.length; b++) {
+      const bar = group.bars[b]!;
+      const barY = y(bar.row.value);
+      columns.push({
+        x0: bar.x,
+        x1: bar.x + group.barWidth,
+        y0: barY < zeroY ? barY : zeroY,
+        y1: barY > zeroY ? barY : zeroY,
+      });
+    }
+  }
+  const BUCKET_SIZE = 64;
+  const placedBuckets = new Map<number, { x: number; y: number; width: number }[]>();
+  let maxPlacedHalfWidth = 0;
+
+  const firstColumnAtOrAfter = (minX0: number) => {
+    let lo = 0;
+    let hi = columns.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (columns[mid]!.x0 < minX0) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo;
+  };
+
+  const clear = (x: number, labelY: number, width: number) => {
+    const halfW = width / 2;
+    // Check only placed labels in overlapping horizontal buckets.
+    const minB = Math.floor((x - halfW - maxPlacedHalfWidth - gap) / BUCKET_SIZE);
+    const maxB = Math.floor((x + halfW + maxPlacedHalfWidth + gap) / BUCKET_SIZE);
+    for (let b = minB; b <= maxB; b++) {
+      const bucket = placedBuckets.get(b);
+      if (!bucket) continue;
+      for (let i = 0; i < bucket.length; i++) {
+        const label = bucket[i]!;
+        if (Math.abs(label.x - x) < (label.width + width) / 2 + gap && Math.abs(label.y - labelY) < lineHeight) {
+          return false;
+        }
+      }
+    }
+    // Check only bar columns whose x-span can overlap [x - halfW - 1, x + halfW + 1].
+    const minX = x - halfW - 1;
+    const maxX = x + halfW + 1;
+    const startIdx = firstColumnAtOrAfter(minX - maxColumnWidth);
+    for (let i = startIdx; i < columns.length; i++) {
+      const column = columns[i]!;
+      if (column.x0 >= maxX) break;
+      if (column.x1 > minX && labelY + 3 > column.y0 && labelY - 9 < column.y1) {
+        return false;
+      }
+    }
+    return true;
+  };
+
   // Tallest bars place first: they block their neighbours anyway, and their labels matter most.
   const order = groups.flatMap((group, groupIndex) => group.bars.map((bar, barIndex) => ({ group, bar, groupIndex, barIndex })))
     .toSorted((a, b) => Math.abs(b.bar.row.value) - Math.abs(a.bar.row.value));
-  const placedBars = new Map<string, Group['bars'][number]>();
-  for (const { group, bar, groupIndex, barIndex } of order) placedBars.set(`${groupIndex}:${barIndex}`, place(group, bar));
+  const placedBars = groups.map((group) => new Array<Group['bars'][number]>(group.bars.length));
+  for (let i = 0; i < order.length; i++) {
+    const { group, bar, groupIndex, barIndex } = order[i]!;
+    placedBars[groupIndex]![barIndex] = place(group, bar);
+  }
   return groups.map((group, groupIndex) => ({
     ...group,
-    bars: group.bars.map((_, barIndex) => placedBars.get(`${groupIndex}:${barIndex}`)!),
+    bars: placedBars[groupIndex]!,
   }));
 
   function place(group: Group, bar: Group['bars'][number]) {
@@ -344,7 +441,14 @@ function placeValueLabels<Group extends LaidOutGroup>(groups: Group[], y: (value
       for (const x of xs) if (clear(x, labelY, width)) { spot = { x, y: labelY }; break search; }
     }
     if (!spot) return { ...bar, text: '' };
-    placed.push({ ...spot, width });
+    const bucketIdx = Math.floor(spot.x / BUCKET_SIZE);
+    let bucket = placedBuckets.get(bucketIdx);
+    if (!bucket) {
+      bucket = [];
+      placedBuckets.set(bucketIdx, bucket);
+    }
+    bucket.push({ ...spot, width });
+    if (width / 2 > maxPlacedHalfWidth) maxPlacedHalfWidth = width / 2;
     return { ...bar, labelX: spot.x, labelY: spot.y };
   }
 }

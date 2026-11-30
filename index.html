@@ -13,6 +13,10 @@
       } catch {
         // Use the default light theme when storage is unavailable.
       }
+      var p = new URLSearchParams(location.search).get('page');
+      if (p === 'changelog' || p === 'efficiency' || p === 'vibes') {
+        document.documentElement.dataset.routePending = '1';
+      }
     </script>
     <meta
       name="description"

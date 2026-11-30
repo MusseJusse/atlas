@@ -44,11 +44,16 @@ export function costMultiplier(line: { points: readonly { value: number }[] }, p
   return line.points[0]!.value / point.value;
 }
 
+const dayFormat = new Intl.NumberFormat('en', {
+  style: 'unit', unit: 'day', unitDisplay: 'long', maximumFractionDigits: 1,
+});
+const monthFormat = new Intl.NumberFormat('en', {
+  style: 'unit', unit: 'month', unitDisplay: 'long', maximumFractionDigits: 1,
+});
+
 /** Format elapsed release-date time, using days below one average Gregorian month. */
 export function elapsedTimeSinceFirstRecord(line: { points: readonly { date: string }[] }, point: { date: string }) {
   const days = (Date.parse(point.date) - Date.parse(line.points[0]!.date)) / (1000 * 60 * 60 * 24);
   const months = days / (365.2425 / 12);
-  return new Intl.NumberFormat('en', {
-    style: 'unit', unit: months < 1 ? 'day' : 'month', unitDisplay: 'long', maximumFractionDigits: 1,
-  }).format(months < 1 ? days : months);
+  return months < 1 ? dayFormat.format(days) : monthFormat.format(months);
 }
