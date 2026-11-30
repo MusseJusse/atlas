@@ -69,17 +69,20 @@ export function App() {
       const nextPage = new URL(url).searchParams.get('page');
       whenLoaded(nextPage, () => {
         const samePage = pageRef.current === nextPage;
+        // Only a click that swaps pages marks navigation, since the new page's mount consumes the mark.
         if (url === location.href) {
           // A pending Back/Forward already moved the URL here, so only the page has to follow.
-          if (!samePage) setPage(nextPage);
+          if (samePage) return;
+          markNavigation();
+          setPage(nextPage);
           return;
         }
         history.pushState(null, '', url);
-        markNavigation();
         if (samePage) {
           window.dispatchEvent(new PopStateEvent('popstate'));
           window.scrollTo(0, 0);
         } else {
+          markNavigation();
           pendingScrollTopRef.current = true;
           setPage(nextPage);
         }
