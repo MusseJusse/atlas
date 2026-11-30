@@ -112,12 +112,16 @@ it('estimates costs from the current benchmark without overriding its source has
   expect(priced?.cost).toBe(current.cost! * plan.usdPerMtok / blendedApiPrice(data));
 });
 
-it('uses MyPriors assumed allowances and the published Fable shared-limit ratio', () => {
+it('uses MyPriors plan estimates, assumed allowances, and the Fable shared-limit ratio', () => {
   const astra = models.find((model) => model.id === 'gpt-6-2-astra')!;
+  const hydrogen = models.find((model) => model.id === 'gemini-4-hydrogen')!;
   const fable = models.find((model) => model.id === 'claude-fable-5-2')!;
-  const [pricedAstra, pricedFable] = subscriptionRows([astra, fable], settings);
+  const [pricedAstra, pricedHydrogen, pricedFable] = subscriptionRows([astra, hydrogen, fable], settings);
   expect(pricedAstra?.taskPricing).toMatchObject({
-    basis: 'subscription', plan: 'ChatGPT Pro 20x', confidence: 'assumed', sameAs: 'GPT-6 Astra',
+    basis: 'subscription', plan: 'ChatGPT Pro 10x', confidence: 'high', sameAs: undefined,
+  });
+  expect(pricedHydrogen?.taskPricing).toMatchObject({
+    basis: 'subscription', plan: 'Google AI Pro', confidence: 'assumed', sameAs: 'Gemini 3.8 Flash',
   });
   expect(pricedFable?.taskPricing).toMatchObject({
     basis: 'subscription', plan: 'Claude Ultra', reading: 'Shared limit', ratio: 0.0367281045,
