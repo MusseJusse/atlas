@@ -339,6 +339,7 @@ function VirtualChangelogList({
   onToggleField: (key: string) => void;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const measuredWidthRef = useRef(0);
   const heightsRef = useRef<Map<string, number>>(new Map());
   const observerRef = useRef<ResizeObserver | null>(null);
   const nodeMetaRef = useRef<WeakMap<Element, { key: string; index: number }>>(new WeakMap());
@@ -416,6 +417,8 @@ function VirtualChangelogList({
   const getObserver = useCallback(() => {
     if (observerRef.current || typeof ResizeObserver === 'undefined') return observerRef.current;
     const observer = new ResizeObserver((entries) => {
+      const container = containerRef.current;
+      if (container && Math.abs(container.clientWidth - measuredWidthRef.current) > 1) return;
       let changed = false;
       const currentItems = itemsRef.current;
       for (const entry of entries) {
@@ -445,38 +448,6 @@ function VirtualChangelogList({
     };
   }, []);
 
-  // Invalidate cached offscreen heights whenever the list container width changes (e.g. desktop <-> phone resize),
-  // re-seed mounted wrappers, and commit before paint so a floating focused row never overlaps reflowed neighbors.
-  // The visible row stays anchored using the anchor recorded at the last scroll, before the width changed.
-  useEffect(() => {
-    const container = containerRef.current;
-    if (!container || typeof ResizeObserver === 'undefined') return;
-    let lastWidth = Math.round(container.clientWidth);
-    const widthObserver = new ResizeObserver((entries) => {
-      const entry = entries[0];
-      if (!entry) return;
-      const nextWidth = Math.round(entry.contentRect.width);
-      if (nextWidth > 0 && Math.abs(nextWidth - lastWidth) > 1) {
-        lastWidth = nextWidth;
-        const anchor = scrollAnchorRef.current;
-        anchorRef.current =
-          anchor && container.querySelector(`[data-vkey="${CSS.escape(anchor.key)}"]:not([data-vfloating="true"])`)
-            ? anchor
-            : readAnchor();
-        heightsRef.current.clear();
-        for (const el of container.querySelectorAll<HTMLElement>('[data-vkey]')) {
-          const key = el.dataset.vkey;
-          const height = Math.round(el.getBoundingClientRect().height);
-          if (key && height > 0) heightsRef.current.set(key, height);
-        }
-        flushSync(() => setMeasureTick((tick) => tick + 1));
-        scrollAnchorRef.current = readAnchor();
-      }
-    });
-    widthObserver.observe(container);
-    return () => widthObserver.disconnect();
-  }, [readAnchor]);
-
   const updateWindow = useCallback(() => {
     const container = containerRef.current;
     const count = itemsRef.current.length;
@@ -495,12 +466,45 @@ function VirtualChangelogList({
     setRange((prev) => (prev.start === start && prev.end === end ? prev : { start, end }));
   }, [captureAnchor]);
 
+  // Invalidate cached offscreen heights whenever the list container width changes (e.g. desktop <-> phone resize),
+  // re-seed mounted wrappers, and commit before paint so a floating focused row never overlaps reflowed neighbors.
+  // The visible row stays anchored using the anchor recorded at the last scroll, before the width changed.
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container || typeof ResizeObserver === 'undefined') return;
+    measuredWidthRef.current = container.clientWidth;
+    const widthObserver = new ResizeObserver(() => {
+      const nextWidth = container.clientWidth;
+      if (nextWidth > 0 && Math.abs(nextWidth - measuredWidthRef.current) > 1) {
+        measuredWidthRef.current = nextWidth;
+        const anchor = scrollAnchorRef.current;
+        anchorRef.current =
+          anchor && container.querySelector(`[data-vkey="${CSS.escape(anchor.key)}"]:not([data-vfloating="true"])`)
+            ? anchor
+            : readAnchor();
+        heightsRef.current.clear();
+        for (const el of container.querySelectorAll<HTMLElement>('[data-vkey]')) {
+          const key = el.dataset.vkey;
+          const height = Math.round(el.getBoundingClientRect().height);
+          if (key && height > 0) heightsRef.current.set(key, height);
+        }
+        flushSync(() => setMeasureTick((tick) => tick + 1));
+        updateWindow();
+        scrollAnchorRef.current = readAnchor();
+      }
+    });
+    widthObserver.observe(container);
+    return () => widthObserver.disconnect();
+  }, [readAnchor, updateWindow]);
+
   useEffect(() => {
     updateWindow();
     let raf = 0;
     const onScroll = () => {
       const container = containerRef.current;
       if (container) {
+        // A resize can emit scroll before ResizeObserver. Keep the pre-resize anchor until remeasurement.
+        if (Math.abs(container.clientWidth - measuredWidthRef.current) > 1) return;
         const listTop = container.getBoundingClientRect().top + window.scrollY;
         const relTop = window.scrollY - listTop;
         const { start, end } = rangeRef.current;
@@ -523,30 +527,16 @@ function VirtualChangelogList({
       if (raf) return;
       raf = requestAnimationFrame(() => {
         raf = 0;
+        if (container && Math.abs(container.clientWidth - measuredWidthRef.current) > 1) return;
         updateWindow();
         scrollAnchorRef.current = readAnchor();
       });
     };
-    // Height-only resizes can expose unmounted rows, so they take the same-frame path in onScroll. Width changes
-    // stay async here: the width ResizeObserver re-measures and anchors them before paint.
-    let lastInnerWidth = window.innerWidth;
-    const onResize = () => {
-      if (window.innerWidth === lastInnerWidth) {
-        onScroll();
-        return;
-      }
-      lastInnerWidth = window.innerWidth;
-      if (raf) return;
-      raf = requestAnimationFrame(() => {
-        raf = 0;
-        updateWindow();
-      });
-    };
     window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onResize, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
     return () => {
       window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', onResize);
+      window.removeEventListener('resize', onScroll);
       if (raf) cancelAnimationFrame(raf);
     };
   }, [updateWindow, readAnchor, items]);
