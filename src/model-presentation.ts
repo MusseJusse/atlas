@@ -23,6 +23,7 @@ export const notableFamilies = [
   'qwen4-max',
   'qwen3-8-27b',
   'inkling-2-mini',
+  'amazon-ergo',
 ];
 // These Frontier models load unselected.
 const defaultOff = new Set([
