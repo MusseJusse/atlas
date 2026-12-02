@@ -467,7 +467,7 @@ function VirtualChangelogList({
   }, [captureAnchor]);
 
   // Invalidate cached offscreen heights whenever the list container width changes (e.g. desktop <-> phone resize),
-  // re-seed mounted wrappers, and commit before paint so a floating focused row never overlaps reflowed neighbors.
+  // re-seed mounted wrappers, and commit before paint.
   // The visible row stays anchored using the anchor recorded at the last scroll, before the width changed.
   useEffect(() => {
     const container = containerRef.current;
@@ -647,7 +647,7 @@ function VirtualChangelogList({
   const focusedIdx = focusedKey !== null ? indexByKey.get(focusedKey) : undefined;
   // Single flat array in strict ascending order so React never unmounts a focused item when scrolling past it.
   // In-window items render in normal CSS flow (making row overlap mathematically impossible at any width or scroll depth);
-  // only an out-of-window focused item floats absolutely at its offset so focus survives arbitrary scrolling.
+  // An out-of-window focused row stays mounted at the corresponding edge of that flow.
   const renderedIndices: number[] = [];
   if (focusedIdx !== undefined && focusedIdx < start) renderedIndices.push(focusedIdx);
   for (let i = start; i < end; i++) renderedIndices.push(i);
@@ -666,14 +666,18 @@ function VirtualChangelogList({
     >
       {renderedIndices.map((idx) => {
         const item = items[idx]!;
-        const floating = idx < start || idx >= end;
+        // An absolute row with no top inset starts at its normal flow position. Apply only the
+        // estimated gap to the window edge, so reflowing in-window rows cannot overlap it.
+        let floatingShift: string | undefined;
+        if (idx < start) floatingShift = `calc(-100% - ${topHeight - offsets[idx + 1]!}px)`;
+        if (idx >= end) floatingShift = `${offsets[idx]! - offsets[end]!}px`;
         return (
           <ItemWrapper
             key={item.key}
             itemKey={item.key}
             index={idx}
             attach={attachItemRef}
-            floatingTop={floating ? offsets[idx]! : undefined}
+            floatingShift={floatingShift}
           >
             {item.type === 'header' ? (
               <h2 className="pt-9 pb-3 flex flex-wrap items-baseline gap-x-3 text-[15px] font-[600] tracking-[-0.2px]">
@@ -704,13 +708,13 @@ const ItemWrapper = memo(function ItemWrapper({
   itemKey,
   index,
   attach,
-  floatingTop,
+  floatingShift,
   children,
 }: {
   itemKey: string;
   index: number;
   attach: (key: string, index: number, node: HTMLDivElement | null) => (() => void) | void;
-  floatingTop?: number;
+  floatingShift?: string;
   children: React.ReactNode;
 }) {
   const ref = useCallback((node: HTMLDivElement | null) => attach(itemKey, index, node), [attach, itemKey, index]);
@@ -718,8 +722,8 @@ const ItemWrapper = memo(function ItemWrapper({
     <div
       ref={ref}
       data-vkey={itemKey}
-      data-vfloating={floatingTop !== undefined ? 'true' : undefined}
-      style={floatingTop !== undefined ? { position: 'absolute', top: 0, left: 0, right: 0, transform: `translateY(${floatingTop}px)` } : undefined}
+      data-vfloating={floatingShift !== undefined ? 'true' : undefined}
+      style={floatingShift !== undefined ? { position: 'absolute', left: 0, right: 0, transform: `translateY(${floatingShift})` } : undefined}
     >
       {children}
     </div>
