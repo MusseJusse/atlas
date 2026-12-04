@@ -410,7 +410,7 @@ export const Chart = memo(function Chart({
         <div className={`${ready ? 'grid' : 'hidden plot-mobile:grid'} grid-cols-2 gap-x-3 gap-y-0.5 pt-2.5`}>
           {legend.map((model) => (
             <button
-              className="-mx-1.5 flex min-h-8 min-w-0 items-center gap-[7px] rounded-md px-1.5 text-left text-[13px] leading-tight font-[550] text-fg aria-pressed:bg-accent-soft aria-pressed:text-accent"
+              className="-mx-1.5 flex min-h-8 min-w-0 items-center gap-[7px] phone:min-h-10 rounded-md px-1.5 text-left text-[13px] leading-tight font-[550] text-fg aria-pressed:bg-accent-soft aria-pressed:text-accent"
               key={model.codingAgent ? model.id : model.family}
               aria-label={model.codingAgent?.configuration}
               // Pressed only when this entry's own configuration is pinned, so pressing it again always unpins.

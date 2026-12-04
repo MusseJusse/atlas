@@ -1,5 +1,5 @@
 import { memo, useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { Check, ChevronDown, RotateCcw, Search } from 'lucide-react';
+import { Check, ChevronDown, RotateCcw, Search, X } from 'lucide-react';
 import { defaults, type Settings } from './state';
 import { efforts, families, type Family } from './models';
 import { modelColor, shortName } from './model-presentation';
@@ -8,6 +8,9 @@ import { browseFamilies, curatedSections, searchableFamilies, selectedOtherFamil
 import { useMediaQuery } from './useMediaQuery';
 
 const allFamilyIds = families.map((family) => family.family);
+
+/** Closed, or open with focus on Done ('list') or in the search field ('search'). */
+export type PickerOpen = false | 'list' | 'search';
 const INITIAL_CATALOG_LIMIT = 40;
 const CATALOG_STEP = 80;
 
@@ -61,8 +64,8 @@ export const Sidebar = memo(function Sidebar({
 }: {
   settings: Settings;
   update: (patch: Partial<Settings>) => void;
-  open: boolean;
-  setOpen: (open: boolean) => void;
+  open: PickerOpen;
+  setOpen: (open: PickerOpen) => void;
   frontier: Set<string>;
   onHighlight: (id: string | null) => void;
 }) {
@@ -78,8 +81,6 @@ export const Sidebar = memo(function Sidebar({
   const catalog = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
-  // "/" opens the picker straight into search; the Models button opens it on the Done button.
-  const focusSearch = useRef(false);
 
   useEffect(() => {
     function keyboard(event: KeyboardEvent) {
@@ -89,10 +90,7 @@ export const Sidebar = memo(function Sidebar({
       if (event.key === '/' && !typing && !event.metaKey && !event.ctrlKey && !event.altKey) {
         event.preventDefault();
         if (open) input.current?.focus();
-        else {
-          focusSearch.current = true;
-          setOpen(true);
-        }
+        else setOpen('search');
       }
       if (event.key === 'Escape' && open) {
         setSearch('');
@@ -117,26 +115,39 @@ export const Sidebar = memo(function Sidebar({
     window.addEventListener('keydown', keyboard);
     return () => window.removeEventListener('keydown', keyboard);
   }, [open, setOpen]);
+  const opened = open !== false;
+  const startInSearch = open === 'search';
   useEffect(() => {
-    if (!open) return;
+    if (!opened) return;
     // Focus returns where it was. From inside a menu, that's the menu's button, since the menu closes below.
     const previous = document.activeElement?.closest('details[open]')?.querySelector('summary') ?? document.activeElement;
     // Menus left open would otherwise stay open behind the picker.
     for (const menu of document.querySelectorAll('details[open]')) if (menu instanceof HTMLDetailsElement) menu.open = false;
-    (focusSearch.current ? input.current : panel.current?.querySelector<HTMLElement>('.sheet-done'))?.focus();
-    focusSearch.current = false;
+    (startInSearch ? input.current : panel.current?.querySelector<HTMLElement>('.sheet-done'))?.focus();
+    // Fixed layers keep their height when the iOS keyboard opens, so pad the sheet by the hidden part.
+    const viewport = window.visualViewport;
+    const fitKeyboard = () => {
+      if (viewport) panel.current?.style.setProperty('--keyboard', `${Math.max(0, innerHeight - viewport.height - viewport.offsetTop)}px`);
+    };
+    fitKeyboard();
+    viewport?.addEventListener('resize', fitKeyboard);
     const overflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
+      viewport?.removeEventListener('resize', fitKeyboard);
       document.body.style.overflow = overflow;
       onHighlight(null);
       // Chart points and bars are SVG, so restore focus to those too. A point whose model was just removed,
       // a trigger hidden by crossing the phone breakpoint, or a click that never focused anything (Safari)
-      // falls back to the Models button.
-      const restorable = (previous instanceof HTMLElement || previous instanceof SVGElement) && previous !== document.body && previous.checkVisibility();
-      (restorable ? previous : document.querySelector<HTMLElement>('[aria-controls="model-filters"]'))?.focus();
+      // falls back to whichever picker button is showing.
+      // The phone search button parks focus on a hidden field to raise the keyboard, so that one never counts.
+      const restorable = (previous instanceof HTMLElement || previous instanceof SVGElement) && previous !== document.body
+        && previous.checkVisibility() && !previous.hasAttribute('aria-hidden');
+      const trigger = [...document.querySelectorAll<HTMLElement>('[aria-controls="model-filters"]')].find((element) => element.checkVisibility());
+      (restorable ? previous : trigger)?.focus();
     };
-  }, [open, setOpen, onHighlight]);
+    // Only opening and closing move focus, so how it opened is read once and left out of the dependencies.
+  }, [opened, onHighlight]);
 
   const selectedSet = useMemo(() => new Set(settings.selected), [settings.selected]);
   const deferredSelectedSet = useMemo(() => new Set(deferredSelected), [deferredSelected]);
@@ -234,13 +245,15 @@ export const Sidebar = memo(function Sidebar({
       <aside
         id="model-filters"
         // A drawer over the chart on desktop, so selection changes show as you make them. Phones get a full-screen sheet.
-        className={`fixed inset-y-0 right-0 z-30 h-dvh w-[340px] flex-col gap-4 short:gap-3 overflow-hidden bg-bg px-5 pb-4 shadow-[var(--shadow-pop)] [scrollbar-width:thin] [scrollbar-color:var(--line-2)_var(--bg)] [&>:not(.model-catalog)]:shrink-0 phone:inset-x-0 phone:w-auto phone:overflow-auto phone:px-4 phone:shadow-none phone:pb-[calc(24px+env(safe-area-inset-bottom))] ${open ? 'flex' : 'hidden'}`}
+        className={`fixed inset-y-0 right-0 z-30 h-dvh w-[340px] flex-col gap-4 short:gap-3 overflow-hidden bg-bg px-5 pb-4 shadow-[var(--shadow-pop)] [scrollbar-width:thin] [scrollbar-color:var(--line-2)_var(--bg)] [&>:not(.model-catalog)]:shrink-0 phone:left-0 phone:h-auto phone:w-auto phone:overflow-auto phone:overscroll-contain phone:px-4 phone:shadow-none phone:pb-[calc(24px+var(--keyboard,0px)+env(safe-area-inset-bottom))] phone:motion-safe:animate-[sheet-in_220ms_cubic-bezier(0.2,0.8,0.2,1)] ${open ? 'flex' : 'hidden'}`}
         ref={panel}
         aria-label="Model filters"
         role="dialog"
         aria-modal
       >
-        <div className="sticky top-0 z-[1] -mx-5 flex h-[var(--header-height)] items-center gap-2 border-b border-line bg-bg px-5 phone:-mx-4 phone:px-4">
+        {/* The title row and search stay pinned while the list scrolls under them. */}
+        <div className="sticky top-0 z-[1] -mx-5 flex flex-col gap-4 bg-bg px-5 short:gap-3 phone:-mx-4 phone:gap-3 phone:px-4 phone:pb-1">
+        <div className="-mx-5 flex h-[var(--header-height)] items-center gap-2 border-b border-line px-5 phone:-mx-4 phone:px-4">
           <h2 className="flex-1 text-[18px] font-[650] tracking-[-0.3px] mobile:text-[18px]">
             Models{' '}
             <span className="ml-1 text-[12px] font-normal tracking-normal text-fg-3 tabular-nums">
@@ -269,22 +282,46 @@ export const Sidebar = memo(function Sidebar({
             </>
           )}
         </div>
+        {open && (
+          <label className="flex h-10 items-center gap-2 rounded-lg border border-line-2 bg-panel px-3 text-fg-2 hover:border-fg-3 focus-within:border-accent focus-within:ring-1 focus-within:ring-inset focus-within:ring-accent mobile:h-11 mobile:pr-1">
+            <Search size={14} aria-hidden="true" />
+            <input
+              className="min-w-0 flex-1 appearance-none border-0 bg-transparent text-[13px] text-fg focus-visible:outline-none placeholder:text-fg-2 mobile:text-[16px] [&::-webkit-search-cancel-button]:hidden"
+              ref={input}
+              type="search"
+              enterKeyHint="search"
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              // Enter only closes the keyboard, since every match is already listed.
+              onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }}
+              placeholder="Search models"
+              aria-label="Search models"
+            />
+            {search ? (
+              <button
+                className="-my-1 flex size-8 shrink-0 items-center justify-center rounded-md text-fg-3 hover:text-fg mobile:size-9"
+                aria-label="Clear search"
+                onClick={() => {
+                  setSearch('');
+                  input.current?.focus();
+                }}
+              >
+                <X size={16} aria-hidden="true" />
+              </button>
+            ) : (
+              <kbd className="flex size-5 items-center justify-center rounded-[4px] border border-line font-sans text-[11px] text-fg-3 mobile:hidden">/</kbd>
+            )}
+          </label>
+        )}
+        </div>
         {/* Defer mounting the catalog and controls until the drawer opens, avoiding hundreds of hidden DOM nodes. */}
         {open && (
           <>
-            <label className="flex h-10 items-center gap-2 rounded-lg border border-line-2 bg-panel px-3 text-fg-2 hover:border-fg-3 focus-within:border-accent focus-within:ring-1 focus-within:ring-inset focus-within:ring-accent mobile:h-11">
-              <Search size={14} aria-hidden="true" />
-              <input
-                className="min-w-0 flex-1 border-0 bg-transparent text-[13px] text-fg focus-visible:outline-none placeholder:text-fg-2 mobile:text-[16px]"
-                ref={input}
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Find models"
-                aria-label="Find models"
-              />
-              <kbd className="flex size-5 items-center justify-center rounded-[4px] border border-line font-sans text-[11px] text-fg-3 mobile:hidden">/</kbd>
-            </label>
-            <div
+            {!query && <div
               role="group"
               aria-label="Model selection"
               className="flex gap-0.5 rounded-lg bg-track p-0.5"
@@ -310,16 +347,18 @@ export const Sidebar = memo(function Sidebar({
               >
                 Clear
               </button>
-            </div>
+            </div>}
             <div ref={catalog}
-              className="model-catalog scroll-fade min-h-0 flex-1 overflow-y-auto py-1 pr-1 [--fade-surface:var(--bg)] phone:flex-none phone:overflow-visible">
+              className="model-catalog scroll-fade min-h-0 flex-1 overflow-y-auto py-1 pr-1 [--fade-surface:var(--bg)] phone:flex-none phone:overflow-visible"
+              // Dragging the results puts the keyboard away, as native search lists do.
+              onTouchMove={() => { if (document.activeElement === input.current) input.current?.blur(); }}>
               {sections.map((section) => (
-                <div className="mb-4 last:mb-0 mobile:scroll-mt-[72px]" key={section.name} data-section={section.name}>
+                <div className="mb-4 last:mb-0 mobile:scroll-mt-[calc(var(--header-height)+64px)]" key={section.name} data-section={section.name}>
                   <div className="mb-1 flex items-baseline gap-2.5">
                     <h3 className="flex-1 text-[13px] font-[600] mobile:text-[15px]">{section.name}</h3>
                     {section.name !== 'Frontier' && section.items.length > 0 && (
                       <button
-                        className="-my-1 min-h-6 min-w-6 text-right text-[12px] text-fg-3 hover:text-accent mobile:my-0 mobile:min-h-8 mobile:text-[14px]"
+                        className="-my-1 min-h-6 min-w-6 text-right text-[12px] text-fg-3 hover:text-accent mobile:-my-2 mobile:min-h-11 mobile:min-w-11 mobile:text-[14px]"
                         onClick={() => toggleGroup(section.items.map((family) => family.family))}
                         aria-label={`Toggle all ${section.name.toLowerCase()} models`}
                       >
@@ -353,6 +392,8 @@ export const Sidebar = memo(function Sidebar({
                 </div>
               ))}
             </div>
+            {/* While searching, the results get the space above the keyboard. */}
+            {!query && <>
             <div>
               <h3 className="text-[13px] font-[600] mobile:text-[15px]">Reasoning</h3>
               <div className="mt-2 grid grid-cols-3 gap-1">
@@ -406,6 +447,7 @@ export const Sidebar = memo(function Sidebar({
                 </div>
               )}
             </div>
+            </>}
           </>
         )}
       </aside>
