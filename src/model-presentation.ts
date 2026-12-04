@@ -16,12 +16,10 @@ export const frontierFamilies = [
   'muse-wonder-full',
 ];
 export const notableFamilies = [
-  'glm-5-3-flash',
+  'glm-5-4',
   'deepseek-v4-1-flash-1017',
   'kimi-k3-1-pro',
-  'qwen3-8-max-0902',
-  'qwen4-max',
-  'qwen3-8-27b',
+  'qwen4-35b-a3b',
   'inkling-2-mini',
   'amazon-ergo',
 ];
