@@ -152,8 +152,9 @@
   body {
     padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
   }
-  /* Modal sheets lock the page behind them, as the model picker does with body overflow. */
-  html:has(dialog[open]) {
+  /* Modal sheets lock the root and body behind them, as the model picker does, which iOS needs. */
+  html:has(dialog[open]),
+  html:has(dialog[open]) body {
     overflow: hidden;
   }
   @keyframes sheet-in {

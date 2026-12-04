@@ -570,6 +570,8 @@ function ScaleToggle({ label, linear, setLinear }: { label: string; linear: bool
 function ChartSettingsSheet({ phone, children }: { phone: boolean; children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const button = useRef<HTMLButtonElement>(null);
+  // Only a press that starts on the backdrop closes the sheet, not a drag out of it.
+  const backdropPress = useRef(false);
   const [open, setOpen] = useState(false);
   useLayoutEffect(() => {
     if (open) dialog.current?.showModal();
@@ -598,18 +600,20 @@ function ChartSettingsSheet({ phone, children }: { phone: boolean; children: Rea
           onClose={() => {
             setOpen(false);
             // Safari doesn't focus a tapped button, so the dialog may have nothing to return focus to.
-            if (phone) button.current?.focus();
+            // Past the breakpoint that button is hidden, so focus goes to the desktop settings menu instead.
+            (phone ? button.current : document.querySelector<HTMLElement>('summary[aria-label="Chart settings"]'))?.focus();
           }}
           // A press on the backdrop lands on the dialog itself, since its content fills the sheet.
-          onClick={(event) => { if (event.target === event.currentTarget) event.currentTarget.close(); }}
+          onPointerDown={(event) => { backdropPress.current = event.target === event.currentTarget; }}
+          onClick={(event) => { if (backdropPress.current && event.target === event.currentTarget) event.currentTarget.close(); }}
         >
-          <div className="sticky top-0 z-[1] flex h-14 items-center bg-panel px-4">
+          <div className="sticky top-0 z-[1] flex h-14 items-center border-b border-line bg-panel px-4">
             <h2 id="chart-settings-title" className="flex-1 text-[17px] font-[650]">Chart settings</h2>
             <button className="-mr-2.5 inline-flex h-11 items-center rounded-md px-2.5 text-[15px] font-[550] text-accent hover:bg-hover" onClick={() => dialog.current?.close()}>
               Done
             </button>
           </div>
-          <div className="flex flex-col items-start gap-0.5 px-2 pb-[calc(20px+env(safe-area-inset-bottom))]">{children}</div>
+          <div className="flex flex-col items-start gap-0.5 px-2 pt-2 pb-[calc(20px+env(safe-area-inset-bottom))]">{children}</div>
         </dialog>
       )}
     </>
