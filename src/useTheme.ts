@@ -10,9 +10,10 @@ export function useTheme() {
   });
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    document
-      .querySelector('meta[name="theme-color"]')
-      ?.setAttribute('content', theme === 'dark' ? '#131c2b' : '#f1f4fa');
+    // index.html gives each browser bar colour, desktop and phone, a data-light and a data-dark value.
+    for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
+      meta.content = (theme === 'dark' ? meta.dataset.dark : meta.dataset.light) ?? meta.content;
+    }
     try {
       localStorage.setItem('benchmark-theme', theme);
     } catch {

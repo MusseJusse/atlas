@@ -93,7 +93,7 @@ export function Efficiency() {
       <main
         id="efficiency-workspace"
         tabIndex={-1}
-        className="efficiency-workspace mx-7 mt-6 mb-2 min-h-0 min-w-0 overflow-y-auto rounded-[14px] bg-panel px-7 pt-6 pb-5 [outline:none] [scrollbar-width:thin] short:mt-4 compact:mx-5 mobile:mx-4 mobile:mt-4 mobile:mb-0 phone:overflow-visible phone:px-4 phone:pt-5"
+        className="efficiency-workspace mx-7 mt-6 mb-2 min-h-0 min-w-0 overflow-y-auto rounded-[14px] bg-panel px-7 pt-6 pb-5 [outline:none] [scrollbar-width:thin] short:mt-4 compact:mx-5 mobile:mx-4 mobile:mt-4 mobile:mb-0 phone:overflow-visible phone:mx-0 phone:mt-0 phone:rounded-none phone:px-4 phone:pt-5"
       >
         <h1 className="display m-0 max-w-[30ch] text-[30px] leading-[1.1] text-balance phone:text-[24px]">
           {biggest
@@ -120,7 +120,7 @@ export function Efficiency() {
           ))}
         </div>
       </main>
-      <footer className="flex flex-wrap items-center justify-between gap-x-5 gap-y-1 self-start px-7 py-3 text-[12px] leading-5 text-fg-3 short:py-2 compact:px-5 mobile:px-4 phone:pt-5 phone:pb-[calc(20px+env(safe-area-inset-bottom))]">
+      <footer className="phone:border-t phone:border-line flex flex-wrap items-center justify-between gap-x-5 gap-y-1 self-start px-7 py-3 text-[12px] leading-5 text-fg-3 short:py-2 compact:px-5 mobile:px-4 phone:pt-5 phone:pb-[calc(20px+env(safe-area-inset-bottom))]">
         <span>
           Data from{' '}
           <a href={source} target="_blank" rel="noreferrer" className="underline-offset-4 hover:text-accent hover:underline">Artificial Analysis</a>

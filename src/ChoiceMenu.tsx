@@ -76,7 +76,7 @@ export function ChoiceMenu<Id extends string>({
     <details
       ref={menu}
       data-choice-menu
-      className={`group relative ${full ? 'w-full' : 'shrink-0'}`}
+      className={`group relative ${full ? 'w-full' : 'shrink-0 phone:min-w-0 phone:shrink'}`}
       onToggle={(event) => {
         const isOpen = event.currentTarget.open;
         setOpen(isOpen);
@@ -105,10 +105,11 @@ export function ChoiceMenu<Id extends string>({
       }}
     >
       <summary
-        className={`${full ? 'flex min-h-10 w-full' : 'inline-flex min-h-9 phone:min-h-10'} cursor-pointer list-none items-center gap-1 rounded-md bg-surface py-1 pr-1.5 pl-2.5 text-[13px] font-[560] text-fg hover:bg-hover group-open:bg-accent-soft group-open:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent [&::-webkit-details-marker]:hidden`}
+        className={`${full ? 'flex min-h-10 w-full' : 'inline-flex min-h-9 max-w-full phone:min-h-11'} cursor-pointer list-none items-center gap-1 rounded-md bg-surface py-1 pr-1.5 pl-2.5 text-[13px] font-[560] text-fg hover:bg-hover group-open:bg-accent-soft group-open:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent [&::-webkit-details-marker]:hidden`}
         aria-label={`${name}: ${label}`}
       >
-        {full ? <span className="flex min-w-0 flex-1 items-center gap-1.5">{children ?? label}</span> : children ?? label}
+        {/* Two menus share a phone row, so a long label truncates instead of wrapping the row. */}
+        {full ? <span className="flex min-w-0 flex-1 items-center gap-1.5">{children ?? label}</span> : children ?? <span className="truncate">{label}</span>}
         <ChevronDown size={14} aria-hidden="true" className="shrink-0 text-fg-2 group-open:rotate-180 group-open:text-accent" />
       </summary>
       <div
@@ -122,7 +123,7 @@ export function ChoiceMenu<Id extends string>({
           <Fragment key={option.id}>
             {option.divider && <span role="separator" className="mx-1 my-1 h-px bg-line" />}
             <button
-              className="group inline-flex min-h-9 w-full items-center gap-2 rounded-md px-2 text-left text-[13px] text-fg hover:bg-hover aria-pressed:font-[560] aria-pressed:text-accent"
+              className="group inline-flex min-h-9 w-full items-center gap-2 rounded-md px-2 text-left text-[13px] text-fg hover:bg-hover aria-pressed:font-[560] aria-pressed:text-accent phone:min-h-11 phone:text-[14px]"
               aria-pressed={option.id === current}
               onClick={() => {
                 close();

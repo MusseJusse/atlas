@@ -141,6 +141,32 @@
       --header-height: 64px;
     }
   }
+  /* Phones drop the inset card, so the page, header and sheet share one surface. */
+  @media (width <= 600px) {
+    :root {
+      --header-height: 52px;
+      background: var(--panel);
+    }
+  }
+  /* Landscape phones put the notch at a side, so content clears it there. */
+  body {
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  }
+  /* Modal sheets lock the root and body behind them, as the model picker does, which iOS needs. */
+  html:has(dialog[open]),
+  html:has(dialog[open]) body {
+    overflow: hidden;
+  }
+  @keyframes sheet-in {
+    from {
+      transform: translateY(100%);
+    }
+  }
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
   @media (prefers-reduced-motion: reduce) {
     * {
       scroll-behavior: auto !important;
@@ -199,8 +225,8 @@
 @custom-variant phone (@media (width <= 600px));
 /* Declared after phone so its overrides win on the narrowest phones. */
 @custom-variant narrow (@media (width < 360px));
-/* Phone scatter plots are the viewport less 64px, so this matches the 480px plot width that swaps labels for a legend. */
-@custom-variant plot-mobile (@media (width < 544px));
+/* Phone scatter plots are the viewport less 32px, so this matches the 480px plot width that swaps labels for a legend. */
+@custom-variant plot-mobile (@media (width < 512px));
 
 /* Details overlay the plot without changing its size on hover or pin. */
 .scatter-dimmed > g[data-series-family] {

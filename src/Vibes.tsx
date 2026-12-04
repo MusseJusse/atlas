@@ -243,7 +243,7 @@ export function Vibes() {
       <main
         id="vibes-workspace"
         tabIndex={-1}
-        className="vibes-workspace mx-7 mt-6 mb-2 min-h-0 min-w-0 rounded-[14px] bg-panel [outline:none] short:mt-3 compact:mx-5 mobile:mx-4 mobile:mt-3 mobile:mb-0"
+        className="vibes-workspace mx-7 mt-6 mb-2 min-h-0 min-w-0 rounded-[14px] bg-panel [outline:none] short:mt-3 compact:mx-5 mobile:mx-4 mobile:mt-3 mobile:mb-0 phone:mx-0 phone:mt-0 phone:rounded-none"
         onKeyDown={(event) => {
           if (event.key === 'Escape' && pinned !== null) clearSelection(false);
         }}
@@ -446,7 +446,7 @@ export function Vibes() {
         </section>
       </main>
 
-      <footer className="flex flex-wrap items-center justify-between gap-x-5 gap-y-1 px-7 py-3 short:py-2 text-[12px] leading-5 text-fg-3 compact:px-5 mobile:px-4 mobile:py-2 phone:pt-5 phone:pb-[calc(20px+env(safe-area-inset-bottom))]">
+      <footer className="phone:border-t phone:border-line flex flex-wrap items-center justify-between gap-x-5 gap-y-1 px-7 py-3 short:py-2 text-[12px] leading-5 text-fg-3 compact:px-5 mobile:px-4 mobile:py-2 phone:pt-5 phone:pb-[calc(20px+env(safe-area-inset-bottom))]">
         <span>
           Benchmarks &amp; cost from{' '}
           <a

@@ -144,9 +144,9 @@ test('the model picker opens from its button or the slash key and closes outside
   await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
   await page.keyboard.press('/');
   await expect(picker).toBeVisible();
-  await expect(picker.getByRole('textbox', { name: 'Find models' })).toBeFocused();
+  await expect(picker.getByRole('searchbox', { name: 'Search models' })).toBeFocused();
   await picker.getByRole('button', { name: /Gemini 4 Neon/ }).click();
-  await expect(page.locator('button[aria-controls="model-filters"]')).toContainText('8 models');
+  await expect(page.locator('button[aria-controls="model-filters"]:visible')).toContainText('8 models');
   // The click that closes the picker must not also flip the control under it.
   const frontier = page.getByRole('button', { name: 'Frontier', exact: true });
   const box = (await frontier.boundingBox())!;
@@ -154,10 +154,55 @@ test('the model picker opens from its button or the slash key and closes outside
   await expect(picker).toHaveCount(0);
   await expect(frontier).toHaveAttribute('aria-pressed', 'false');
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.locator('button[aria-controls="model-filters"]').click();
+  await page.locator('button[aria-controls="model-filters"]:visible').click();
   await expect(picker).toBeVisible();
   await page.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(picker).toHaveCount(0);
+});
+
+test('picker search results keep loading after browsing every model', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
+  await page.keyboard.press('/');
+  const picker = page.getByRole('dialog', { name: 'Model filters' });
+  await picker.getByRole('button', { name: 'Show more models' }).click();
+  await picker.getByRole('searchbox', { name: 'Search models' }).fill('qwen');
+  const results = picker.locator('[data-section="Results"] > button[aria-pressed]');
+  await expect(results).toHaveCount(40);
+  await results.last().scrollIntoViewIfNeeded();
+  await expect.poll(() => results.count()).toBeGreaterThan(40);
+});
+
+test('phones search models from a field and change chart settings in a sheet', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
+  const field = page.getByRole('button', { name: /^Search models/ });
+  await field.click();
+  const picker = page.getByRole('dialog', { name: 'Model filters' });
+  const search = picker.getByRole('searchbox', { name: 'Search models' });
+  await expect(search).toBeFocused();
+  await search.fill('gemini 4 carbon');
+  // While typing, the results take the space the selection presets used.
+  await expect(picker.getByRole('group', { name: 'Model selection' })).toHaveCount(0);
+  await picker.getByRole('button', { name: /Gemini 4 Carbon/ }).click();
+  await picker.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(field).toContainText('10 selected');
+  await expect(field).toBeFocused();
+
+  await page.getByRole('button', { name: 'Chart settings' }).filter({ visible: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'Chart settings' });
+  await sheet.getByRole('button', { name: 'Linear', exact: true }).click();
+  await expect(page).toHaveURL(/linear=cost-intelligence/);
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
+  await expect(page.locator('summary[aria-label="Horizontal axis: Cost per task, linear"]:visible')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  // Rotating past the breakpoint hides the sheet's row, so the sheet must close rather than leave the page inert.
+  await page.getByRole('button', { name: 'Chart settings' }).filter({ visible: true }).click();
+  await expect(sheet).toBeVisible();
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(sheet).toHaveCount(0);
 });
 
 test('phone rankings plot configurations and expand without horizontal overflow', async ({ page }) => {
@@ -467,7 +512,7 @@ test('chart pin dismissal, escape re-hover, filtered-out pin, and vibes re-hover
   const fableBox = (await fablePoint.boundingBox())!;
   await page.mouse.click(fableBox.x + fableBox.width / 2, fableBox.y + fableBox.height / 2);
   await expect(details).toContainText('Fable 5.2');
-  await page.locator('button[aria-controls="model-filters"]').click();
+  await page.locator('button[aria-controls="model-filters"]:visible').click();
   await page.getByRole('dialog', { name: 'Model filters' }).getByRole('button', { name: /Fable 5\.2/ }).click();
   await page.getByRole('button', { name: 'Done', exact: true }).click();
   const otherPoint = section.locator('[data-point] circle:last-child').first();

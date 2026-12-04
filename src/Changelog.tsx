@@ -894,7 +894,7 @@ export function Changelog({ history = bundledHistory }: { history?: SummaryChang
       <main
         id="changelog-workspace"
         tabIndex={-1}
-        className="mx-4 mt-6 max-w-[1000px] rounded-[14px] bg-panel px-8 pt-8 pb-8 [outline:none] min-[1032px]:mx-auto phone:px-4 phone:pt-6 phone:pb-6"
+        className="mx-4 mt-6 max-w-[1000px] rounded-[14px] bg-panel px-8 pt-8 pb-8 [outline:none] min-[1032px]:mx-auto phone:px-4 phone:pt-6 phone:pb-6 phone:mx-0 phone:mt-0 phone:rounded-none"
       >
         <div className="flex flex-wrap items-baseline justify-between gap-x-5 gap-y-2">
           <h1 className="display m-0 text-[30px] leading-[1.1] phone:text-[24px]">Model changes</h1>
@@ -991,7 +991,7 @@ export function Changelog({ history = bundledHistory }: { history?: SummaryChang
           ))
         )}
       </main>
-      <footer className="mx-4 max-w-[1000px] py-3 text-[12px] leading-5 text-fg-3 min-[1032px]:mx-auto phone:pt-5 phone:pb-[calc(20px+env(safe-area-inset-bottom))]">
+      <footer className="phone:border-t phone:border-line mx-4 phone:mx-0 phone:px-4 max-w-[1000px] py-3 text-[12px] leading-5 text-fg-3 min-[1032px]:mx-auto phone:pt-5 phone:pb-[calc(20px+env(safe-area-inset-bottom))]">
         Data from{' '}
         <a href={history.source} target="_blank" rel="noreferrer" className="underline-offset-4 hover:text-accent hover:underline">
           Artificial Analysis
