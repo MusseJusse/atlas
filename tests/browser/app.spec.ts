@@ -160,6 +160,19 @@ test('the model picker opens from its button or the slash key and closes outside
   await expect(picker).toHaveCount(0);
 });
 
+test('picker search results keep loading after browsing every model', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
+  await page.keyboard.press('/');
+  const picker = page.getByRole('dialog', { name: 'Model filters' });
+  await picker.getByRole('button', { name: 'Show more models' }).click();
+  await picker.getByRole('searchbox', { name: 'Search models' }).fill('qwen');
+  const results = picker.locator('[data-section="Results"] > button[aria-pressed]');
+  await expect(results).toHaveCount(40);
+  await results.last().scrollIntoViewIfNeeded();
+  await expect.poll(() => results.count()).toBeGreaterThan(40);
+});
+
 test('phones search models from a field and change chart settings in a sheet', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');

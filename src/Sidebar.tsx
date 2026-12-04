@@ -245,7 +245,8 @@ export const Sidebar = memo(function Sidebar({
     );
     observer.observe(target);
     return () => observer.disconnect();
-  }, [open, hasMoreRows, catalogLimit, phone]);
+  // Sections are a dependency, since a new list such as search results replacing Other mounts a new sentinel.
+  }, [open, sections, hasMoreRows, catalogLimit, phone]);
 
   const isDefaultSelected =
     settings.selected.length === defaults.selected.length &&
@@ -377,11 +378,11 @@ export const Sidebar = memo(function Sidebar({
               }}>
               {sections.map((section) => (
                 <div className="mb-4 last:mb-0 mobile:scroll-mt-[calc(var(--header-height)+64px)]" key={section.name} data-section={section.name}>
-                  <div className="mb-1 flex items-baseline gap-2.5">
+                  <div className="mb-1 flex items-baseline gap-2.5 mobile:mb-0 mobile:items-center">
                     <h3 className="flex-1 text-[13px] font-[600] mobile:text-[15px]">{section.name}</h3>
                     {section.name !== 'Frontier' && section.items.length > 0 && (
                       <button
-                        className="-my-1 min-h-6 min-w-6 text-right text-[12px] text-fg-3 hover:text-accent mobile:-my-2 mobile:min-h-11 mobile:min-w-11 mobile:text-[14px]"
+                        className="-my-1 min-h-6 min-w-6 text-right text-[12px] text-fg-3 hover:text-accent mobile:my-0 mobile:min-h-11 mobile:min-w-11 mobile:text-[14px]"
                         onClick={() => toggleGroup(section.items.map((family) => family.family))}
                         aria-label={`Toggle all ${section.name.toLowerCase()} models`}
                       >
