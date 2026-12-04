@@ -560,8 +560,9 @@ function FrontierToggle({ settings, update, wide = false }: {
 function ScaleToggle({ label, linear, setLinear }: { label: string; linear: boolean; setLinear: (linear: boolean) => void }) {
   return (
     <div className={segments} role="group" aria-label={`${label} axis scale`}>
-      <button className={segment} aria-pressed={linear} onClick={() => setLinear(true)}>Linear</button>
-      <button className={segment} aria-pressed={!linear} onClick={() => setLinear(false)}>Log</button>
+      {/* "Log" alone would be under 44px wide, so both segments get a floor that fits "Linear". */}
+      <button className={`${segment} phone:min-w-14`} aria-pressed={linear} onClick={() => setLinear(true)}>Linear</button>
+      <button className={`${segment} phone:min-w-14`} aria-pressed={!linear} onClick={() => setLinear(false)}>Log</button>
     </div>
   );
 }
