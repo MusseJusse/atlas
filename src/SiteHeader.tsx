@@ -49,7 +49,7 @@ export function SiteHeader({
         )}
       </nav>
       <ThemeToggle
-        className="ml-auto flex size-10 shrink-0 items-center justify-center rounded-md text-fg-2 hover:bg-hover hover:text-accent"
+        className="ml-auto flex size-10 shrink-0 phone:size-11 items-center justify-center rounded-md text-fg-2 hover:bg-hover hover:text-accent"
         showTitle
       />
     </header>

@@ -991,7 +991,7 @@ export function Changelog({ history = bundledHistory }: { history?: SummaryChang
           ))
         )}
       </main>
-      <footer className="phone:border-t phone:border-line mx-4 max-w-[1000px] py-3 text-[12px] leading-5 text-fg-3 min-[1032px]:mx-auto phone:pt-5 phone:pb-[calc(20px+env(safe-area-inset-bottom))]">
+      <footer className="phone:border-t phone:border-line mx-4 phone:mx-0 phone:px-4 max-w-[1000px] py-3 text-[12px] leading-5 text-fg-3 min-[1032px]:mx-auto phone:pt-5 phone:pb-[calc(20px+env(safe-area-inset-bottom))]">
         Data from{' '}
         <a href={history.source} target="_blank" rel="noreferrer" className="underline-offset-4 hover:text-accent hover:underline">
           Artificial Analysis

@@ -297,7 +297,7 @@ function Benchmarks() {
                 <span><span className="font-[600] text-fg tabular-nums">{settings.selected.length}</span> {settings.selected.length === 1 ? 'model' : 'models'}</span>
                 <kbd aria-hidden="true" className="flex size-5 items-center justify-center rounded-[4px] border border-line font-sans text-[11px] text-fg-3 mobile:hidden">/</kbd>
               </button>
-              <ChartOptions settings={settings} update={update} descending={descending} pricing={pricing} scatter={scatter} ranking={false} />
+              <ChartOptions settings={settings} update={update} descending={descending} pricing={pricing} scatter={scatter} />
             </div>
             {/* Phones get a search field to open the picker, and every chart option in one sheet. */}
             <div className="hidden w-full gap-2 phone:flex">
@@ -317,12 +317,14 @@ function Benchmarks() {
                 <span className="flex-1 truncate">Search models</span>
                 <span className="shrink-0 text-[13px] font-[550] text-fg tabular-nums">{settings.selected.length} selected</span>
               </button>
-              <input ref={keyboardProxy} aria-hidden="true" tabIndex={-1} className="pointer-events-none fixed top-0 left-0 size-px border-0 p-0 text-[16px] opacity-0" />
-              <ChartSettingsSheet>
+              {/* Matches the picker's field, so the keyboard iOS raises for it is already the search keyboard. */}
+              <input ref={keyboardProxy} aria-hidden="true" tabIndex={-1} type="search" enterKeyHint="search" autoComplete="off" autoCorrect="off"
+                autoCapitalize="off" spellCheck={false} className="pointer-events-none fixed top-0 left-0 size-px border-0 p-0 text-[16px] opacity-0" />
+              <ChartSettingsSheet phone={phone}>
                 <ChartOptionsItems settings={settings} update={update} descending={descending} pricing={pricing} scatter={scatter} ranking>
                   {/* The toolbar's Frontier and scale toggles move in here on phones. */}
                   <FrontierToggle settings={settings} update={update} wide />
-                  <div className="flex min-h-11 items-center justify-between gap-3 px-2 text-[15px]">
+                  <div className="flex min-h-11 w-full items-center justify-between gap-3 px-2 text-[15px]">
                     Scale
                     <ScaleToggle label={view.label} linear={linear} setLinear={setLinear} />
                   </div>
@@ -380,8 +382,8 @@ function Benchmarks() {
   );
 }
 
-/** The desktop chart settings menu. */
-function ChartOptions({ settings, update, descending, pricing, scatter, ranking }: ChartOptionsProps) {
+/** The chart settings menu above 600px. Phones use ChartSettingsSheet. */
+function ChartOptions(props: Omit<ChartOptionsProps, 'ranking'>) {
   const menu = useRef<HTMLDetailsElement>(null);
   const fittedFromClick = useRef(false);
   const [open, setOpen] = useState(false);
@@ -390,7 +392,7 @@ function ChartOptions({ settings, update, descending, pricing, scatter, ranking 
     const element = menu.current;
     if (!element) return;
     // Open toward whichever side of the trigger has more of the visible chart area.
-    // On phones the sticky header covers the top of the page, so space above starts below it.
+    // Below 900px the sticky header covers the top of the page, so space above starts below it.
     const feed = element.closest('section')?.parentElement?.getBoundingClientRect();
     const stickyBottom = document.querySelector('header')?.getBoundingClientRect().bottom ?? 0;
     const trigger = element.getBoundingClientRect();
@@ -447,20 +449,20 @@ function ChartOptions({ settings, update, descending, pricing, scatter, ranking 
       }
     }}>
       <summary
-        className="flex size-9 cursor-pointer list-none items-center justify-center rounded-lg border border-line phone:size-10 text-fg-2 group-open:border-accent group-open:text-accent hover:border-line-2 hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden"
+        className="flex size-9 cursor-pointer list-none items-center justify-center rounded-lg border border-line text-fg-2 group-open:border-accent group-open:text-accent hover:border-line-2 hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden"
         aria-label="Chart settings"
         title="Chart settings"
       >
         <Settings2 size={17} aria-hidden="true" />
       </summary>
       <div
-        className={`absolute ${side === 'below' ? 'top-[calc(100%+6px)]' : 'bottom-[calc(100%+6px)]'} right-0 z-20 flex ${pricing ? 'w-[344px]' : 'w-[240px]'} max-w-[calc(100vw-64px)] scroll-fade flex-col [outline:none] items-start gap-0.5 overflow-y-auto overscroll-contain rounded-xl p-2 shadow-[var(--shadow-pop)]`}
+        className={`absolute ${side === 'below' ? 'top-[calc(100%+6px)]' : 'bottom-[calc(100%+6px)]'} right-0 z-20 flex ${props.pricing ? 'w-[344px]' : 'w-[240px]'} max-w-[calc(100vw-64px)] scroll-fade flex-col [outline:none] items-start gap-0.5 overflow-y-auto overscroll-contain rounded-xl p-2 shadow-[var(--shadow-pop)]`}
         style={{ maxHeight: 'var(--chart-menu-height, 60dvh)' }}
         aria-label="Chart settings"
         // Focusable, so pressing a label or text inside keeps focus in the menu and the blur closer leaves it open.
         tabIndex={-1}
       >
-        {open && <ChartOptionsItems settings={settings} update={update} descending={descending} pricing={pricing} scatter={scatter} ranking={ranking} />}
+        {open && <ChartOptionsItems {...props} ranking={false} />}
       </div>
     </details>
   );
@@ -564,16 +566,22 @@ function ScaleToggle({ label, linear, setLinear }: { label: string; linear: bool
   );
 }
 
-/** A settings button that opens a bottom sheet on phones. The native dialog traps focus, closes on Escape, and returns focus. */
-function ChartSettingsSheet({ children }: { children: ReactNode }) {
+/** A settings button that opens a bottom sheet on phones. The native dialog traps focus and closes on Escape. */
+function ChartSettingsSheet({ phone, children }: { phone: boolean; children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   useLayoutEffect(() => {
     if (open) dialog.current?.showModal();
   }, [open]);
+  // Past the phone breakpoint the sheet's row is hidden, and a hidden modal would leave the page inert.
+  useEffect(() => {
+    if (!phone) dialog.current?.close();
+  }, [phone]);
   return (
     <>
       <button
+        ref={button}
         className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-surface text-fg-2 hover:bg-hover hover:text-fg aria-expanded:bg-accent-soft aria-expanded:text-accent"
         aria-label="Chart settings"
         aria-haspopup="dialog"
@@ -587,7 +595,11 @@ function ChartSettingsSheet({ children }: { children: ReactNode }) {
           ref={dialog}
           className="m-0 mt-auto max-h-[85svh] w-full max-w-none overflow-y-auto overscroll-contain rounded-t-2xl border-0 bg-panel p-0 text-fg shadow-[var(--shadow-pop)] backdrop:bg-[rgb(9_14_26/0.4)] motion-safe:animate-[sheet-in_220ms_cubic-bezier(0.2,0.8,0.2,1)] motion-safe:backdrop:animate-[fade-in_220ms_ease-out]"
           aria-labelledby="chart-settings-title"
-          onClose={() => setOpen(false)}
+          onClose={() => {
+            setOpen(false);
+            // Safari doesn't focus a tapped button, so the dialog may have nothing to return focus to.
+            if (phone) button.current?.focus();
+          }}
           // A press on the backdrop lands on the dialog itself, since its content fills the sheet.
           onClick={(event) => { if (event.target === event.currentTarget) event.currentTarget.close(); }}
         >
@@ -597,7 +609,7 @@ function ChartSettingsSheet({ children }: { children: ReactNode }) {
               Done
             </button>
           </div>
-          <div className="flex flex-col items-start gap-0.5 px-2 pb-[calc(20px+env(safe-area-inset-bottom))] [&>*]:w-full">{children}</div>
+          <div className="flex flex-col items-start gap-0.5 px-2 pb-[calc(20px+env(safe-area-inset-bottom))]">{children}</div>
         </dialog>
       )}
     </>

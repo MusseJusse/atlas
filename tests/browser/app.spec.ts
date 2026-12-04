@@ -185,6 +185,11 @@ test('phones search models from a field and change chart settings in a sheet', a
   await expect(sheet).toHaveCount(0);
   await expect(page.locator('summary[aria-label="Horizontal axis: Cost per task, linear"]:visible')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  // Rotating past the breakpoint hides the sheet's row, so the sheet must close rather than leave the page inert.
+  await page.getByRole('button', { name: 'Chart settings' }).filter({ visible: true }).click();
+  await expect(sheet).toBeVisible();
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(sheet).toHaveCount(0);
 });
 
 test('phone rankings plot configurations and expand without horizontal overflow', async ({ page }) => {
