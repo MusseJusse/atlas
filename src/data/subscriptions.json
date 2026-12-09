@@ -1,9 +1,9 @@
 {
-  "capturedAt": "2026-12-02T10:45:54Z",
-  "sourceGeneratedAt": "2026-12-02T10:42:13.600Z",
+  "capturedAt": "2026-12-09T05:47:28.974Z",
+  "sourceGeneratedAt": "2026-12-09T05:09:28.797Z",
   "source": "https://mypriors.com/api/snapshot?view=core",
-  "sourceHash": "6b7126238d6017df76a42b18b06ff5ae25c54b8f73f4d7a0738be86106269da9",
-  "benchmarkSourceHash": "5034b5a3a0c8c30aa715c132549b9a9c3e93b7284322bd80811adacf577bd112",
+  "sourceHash": "f07e16573de574a741ba823e70818e56e4c4ac483096416972eff5f18585ffd5",
+  "benchmarkSourceHash": "c461540206916079a20ae891af72668e88319bb50c66bcc55a7086172a082dc5",
   "methodology": "https://github.com/Fei2411/real-api-pricing/blob/main/CONVENTIONS.md",
   "models": [
     {
@@ -331,21 +331,21 @@
           "feeUsd": 199.99,
           "confidence": "low",
           "periodDays": 28,
-          "usdPerMtok": 0.0031906509
+          "usdPerMtok": 0.0026432725
         },
         {
           "id": "Google AI Pro",
           "feeUsd": 19.99,
           "confidence": "high",
           "periodDays": 28,
-          "usdPerMtok": 0.0063784301
+          "usdPerMtok": 0.005284166
         },
         {
           "id": "Google AI Ultra 5x",
           "feeUsd": 99.99,
           "confidence": "low",
           "periodDays": 28,
-          "usdPerMtok": 0.0063809828
+          "usdPerMtok": 0.0052862807
         }
       ]
     },
@@ -403,7 +403,7 @@
           "feeUsd": 19.99,
           "confidence": "assumed",
           "periodDays": 28,
-          "usdPerMtok": 0.0063784301
+          "usdPerMtok": 0.005284166
         }
       ],
       "sameAs": "Gemini 3.8 Flash"
@@ -542,8 +542,8 @@
       "sourceModel": "grok-4.6",
       "provider": "xai",
       "providerName": "SpaceXAI",
-      "defaultPlan": "X Ultra",
-      "dataDate": "2026-08-23~2026-09-20",
+      "defaultPlan": "X Premium",
+      "dataDate": "2026-12-07",
       "mix": {
         "cache": 0.97,
         "input": 0.025,
@@ -560,30 +560,30 @@
         {
           "id": "X Ultra",
           "feeUsd": 200,
-          "confidence": "medium",
+          "confidence": "low",
           "periodDays": 28,
-          "usdPerMtok": 0.031007752000000003
+          "usdPerMtok": 0.03265895953757226
         },
         {
           "id": "X Super",
           "feeUsd": 100,
-          "confidence": "medium",
+          "confidence": "low",
           "periodDays": 28,
-          "usdPerMtok": 0.05167958666666667
+          "usdPerMtok": 0.03252734599884859
         },
         {
           "id": "X Premium",
           "feeUsd": 30,
           "confidence": "medium",
           "periodDays": 28,
-          "usdPerMtok": 0.058139535
+          "usdPerMtok": 0.02167519181585678
         },
         {
           "id": "X Plus",
           "feeUsd": 8,
-          "confidence": "medium",
+          "confidence": "low",
           "periodDays": 28,
-          "usdPerMtok": 0.062015504
+          "usdPerMtok": 0.023120204603580566
         },
         {
           "id": "SuperGrok Plus",
@@ -620,8 +620,8 @@
       "sourceModel": "grok-4.7",
       "provider": "xai",
       "providerName": "SpaceXAI",
-      "defaultPlan": "X Ultra",
-      "dataDate": "2026-09-22",
+      "defaultPlan": "X Premium",
+      "dataDate": "2026-12-07",
       "mix": {
         "cache": 0.97,
         "input": 0.025,
@@ -640,28 +640,28 @@
           "feeUsd": 200,
           "confidence": "low",
           "periodDays": 28,
-          "usdPerMtok": 0.027972027733333335
+          "usdPerMtok": 0.03265895953757226
         },
         {
           "id": "X Super",
           "feeUsd": 100,
           "confidence": "low",
           "periodDays": 28,
-          "usdPerMtok": 0.046620046222222225
+          "usdPerMtok": 0.03252734599884859
         },
         {
           "id": "X Premium",
           "feeUsd": 30,
-          "confidence": "low",
+          "confidence": "medium",
           "periodDays": 28,
-          "usdPerMtok": 0.052447552
+          "usdPerMtok": 0.02167519181585678
         },
         {
           "id": "X Plus",
           "feeUsd": 8,
           "confidence": "low",
           "periodDays": 28,
-          "usdPerMtok": 0.05594405546666667
+          "usdPerMtok": 0.023120204603580566
         },
         {
           "id": "SuperGrok Plus",
@@ -907,7 +907,7 @@
       "provider": "anthropic",
       "providerName": "Anthropic",
       "defaultPlan": "Claude Max 5x",
-      "dataDate": "2026-09-29~2026-10-03",
+      "dataDate": "2026-12-06~2026-12-08",
       "mix": {
         "cache": 0.97,
         "input": 0,
@@ -938,9 +938,9 @@
         {
           "id": "Claude Pro",
           "feeUsd": 20,
-          "confidence": "low",
+          "confidence": "medium",
           "periodDays": 28,
-          "usdPerMtok": 0.0032743942
+          "usdPerMtok": 0.0052273915
         }
       ]
     },
@@ -992,8 +992,8 @@
       "sourceModel": "grok-4.5",
       "provider": "xai",
       "providerName": "SpaceXAI",
-      "defaultPlan": "X Ultra",
-      "dataDate": "2026-08-23~2026-09-20",
+      "defaultPlan": "X Premium",
+      "dataDate": "2026-12-07",
       "mix": {
         "cache": 0.97,
         "input": 0.025,
@@ -1012,28 +1012,28 @@
           "feeUsd": 200,
           "confidence": "low",
           "periodDays": 28,
-          "usdPerMtok": 0.031007752000000003
+          "usdPerMtok": 0.021445086705202312
         },
         {
           "id": "X Super",
           "feeUsd": 100,
           "confidence": "low",
           "periodDays": 28,
-          "usdPerMtok": 0.05167958666666667
+          "usdPerMtok": 0.021358664363845713
         },
         {
           "id": "X Premium",
           "feeUsd": 30,
-          "confidence": "low",
+          "confidence": "medium",
           "periodDays": 28,
-          "usdPerMtok": 0.058139535
+          "usdPerMtok": 0.014232736572890025
         },
         {
           "id": "X Plus",
           "feeUsd": 8,
           "confidence": "low",
           "periodDays": 28,
-          "usdPerMtok": 0.062015504
+          "usdPerMtok": 0.015181585677749361
         },
         {
           "id": "SuperGrok Heavy",
@@ -1199,7 +1199,7 @@
           "feeUsd": 19.99,
           "confidence": "assumed",
           "periodDays": 28,
-          "usdPerMtok": 0.0063784301
+          "usdPerMtok": 0.005284166
         }
       ]
     },
@@ -1227,7 +1227,7 @@
         {
           "id": "Google AI Pro",
           "feeUsd": 19.99,
-          "usdPerMtok": 0.0063784301,
+          "usdPerMtok": 0.005284166,
           "confidence": "assumed",
           "periodDays": 28
         }
@@ -1921,11 +1921,18 @@
           "providerConfirmed": false
         },
         {
-          "at": "2026-12-02T04:44:00.000Z",
+          "at": "2026-12-02T04:44:12.000Z",
           "kind": "reset",
           "scope": "all",
-          "source": "https://x.com/thsottiaux/status/observed-20261202T0444Z",
-          "providerConfirmed": false
+          "source": "https://x.com/thsottiaux/status/2127987172976529572",
+          "providerConfirmed": true
+        },
+        {
+          "at": "2026-12-03T07:47:17.115Z",
+          "kind": "reset",
+          "scope": "all",
+          "source": "https://x.com/thsottiaux/status/2128395632465576043",
+          "providerConfirmed": true
         }
       ]
     }
