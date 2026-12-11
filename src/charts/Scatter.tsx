@@ -8,9 +8,13 @@ import type { Settings } from '../state';
 import { nearestPoint, pinHandlers, type Interactions } from './interactions';
 import { scatterGeometry, scatterLabelGutter, type ScatterGeometry, type ScatterRow } from './geometry';
 
+// The nearest center wins when transparent hit targets overlap.
+const hitRadius = 18;
+
 const ScatterGrid = memo(function ScatterGrid({
   left,
   right,
+  top,
   bottom,
   x,
   y,
@@ -21,6 +25,7 @@ const ScatterGrid = memo(function ScatterGrid({
 }: {
   left: number;
   right: number;
+  top: number;
   bottom: number;
   x: ScatterGeometry['x'];
   y: ScatterGeometry['y'];
@@ -31,10 +36,10 @@ const ScatterGrid = memo(function ScatterGrid({
 }) {
   const yTicks = useMemo(() => y.ticks(6), [y]);
   return (
-    <>
+    <g pointerEvents="none">
       {yTicks.map((tick) => (
         <g key={tick} transform={`translate(0,${y(tick)})`}>
-          <line x1={left} x2={right} stroke="var(--grid)" strokeDasharray="2 6" />
+          <line x1={left} x2={right} stroke="var(--grid)" />
           <text x={left - 17} y={4} textAnchor="end" fill="var(--fg-3)" fontSize="12">
             {tick}
           </text>
@@ -42,7 +47,7 @@ const ScatterGrid = memo(function ScatterGrid({
       ))}
       {logTicks.map((tick) => (
         <g key={tick} transform={`translate(${x(tick)},${bottom})`}>
-          <line y2={5} stroke="var(--line-2)" />
+          <line y2={top - bottom} stroke="var(--grid)" />
           <text y={26} textAnchor="middle" fill="var(--fg-3)" fontSize="12">
             {format(tick, metric, true)}
           </text>
@@ -60,7 +65,7 @@ const ScatterGrid = memo(function ScatterGrid({
           pointerEvents="none"
         />
       )}
-    </>
+    </g>
   );
 });
 
@@ -116,8 +121,9 @@ const ScatterSeriesGroup = memo(function ScatterSeriesGroup({
         d={pathD}
         fill="none"
         stroke={strokeColor}
+        pointerEvents="none"
         strokeWidth="2.25"
-        opacity={frontierEnabled ? (onFrontierFamily ? 0.25 : 0.08) : 0.6}
+        opacity={frontierEnabled ? (onFrontierFamily ? 0.25 : 0.08) : 0.9}
       />
       {series.rows.map((model) => {
         const onFrontier = frontierIds.has(model.id);
@@ -142,7 +148,7 @@ const ScatterSeriesGroup = memo(function ScatterSeriesGroup({
             {...pinHandlers(model, onTogglePin)}
             onClick={(event) => onPointClick(event, model)}
           >
-            <circle cx={cx} cy={cy} r={13} fill="transparent" />
+            <circle cx={cx} cy={cy} r={hitRadius} fill="transparent" />
             {active && (
               <circle
                 cx={cx}
@@ -150,13 +156,13 @@ const ScatterSeriesGroup = memo(function ScatterSeriesGroup({
                 r={10}
                 fill="none"
                 stroke={color}
-                opacity={0.5}
+                strokeWidth={2}
               />
             )}
             <circle
               cx={cx}
               cy={cy}
-              r={onFrontier && frontierEnabled ? 6 : 4.5}
+              r={onFrontier && frontierEnabled ? 6 : 5}
               fill={color}
               stroke={onFrontier && frontierEnabled ? 'var(--accent)' : 'var(--panel)'}
               strokeWidth={onFrontier && frontierEnabled ? 1.5 : 1.8}
@@ -358,7 +364,7 @@ export const Scatter = memo(function Scatter({
     const { width: svgW, height: svgH } = sizeRef.current;
     const pointX = ((event.clientX - rect.left) * svgW) / rect.width;
     const pointY = ((event.clientY - rect.top) * svgH) / rect.height;
-    return nearestPoint(pointsRef.current, pointX, pointY, 13)?.row ?? fallback;
+    return nearestPoint(pointsRef.current, pointX, pointY, hitRadius)?.row ?? fallback;
   }, []);
 
   const scheduleHover = useCallback((next: ScatterRow | null) => {
@@ -421,6 +427,7 @@ export const Scatter = memo(function Scatter({
       <ScatterGrid
         left={left}
         right={right}
+        top={top}
         bottom={bottom}
         x={x}
         y={y}
@@ -437,8 +444,8 @@ export const Scatter = memo(function Scatter({
           pointerEvents="none"
           aria-hidden="true"
         >
-          <line x1={left} x2={right} y1={guide.y} y2={guide.y} />
-          <line x1={guide.x} x2={guide.x} y1={top} y2={bottom} />
+          <line x1={left} x2={guide.x} y1={guide.y} y2={guide.y} />
+          <line x1={guide.x} x2={guide.x} y1={guide.y} y2={bottom} />
         </g>
       )}
       <g className={activeFamily ? 'scatter-dimmed' : undefined}>

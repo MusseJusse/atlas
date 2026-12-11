@@ -747,3 +747,23 @@ test('changelog keeps Added whole, windows All changes with focus preserved, and
   errors.length = 0;
   errors.push(...unexpected);
 });
+
+test('phone scatter picker can pin a specific level and inspect it without losing the selection', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto('/?chart=time-intelligence&selected=gpt-6-2-sol');
+  const picker = page.getByRole('combobox', { name: 'Inspect configuration' });
+  await picker.selectOption('gpt-6-2-sol-low');
+  const pin = page.locator('[data-point="gpt-6-2-sol-low"]');
+  await expect(pin).toHaveAttribute('aria-pressed', 'true');
+  const readout = page.getByRole('complementary', { name: 'Selected configuration' });
+  await expect(readout.getByText('Time / task')).toBeVisible();
+  await readout.getByRole('button', { name: 'Configuration details' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Configuration details' });
+  await expect(dialog).toContainText('Reasoning: low');
+  await page.keyboard.press('Escape');
+  await expect(dialog).not.toBeVisible();
+  await expect(pin).toHaveAttribute('aria-pressed', 'true');
+  await readout.getByRole('button', { name: 'Clear selected configuration' }).click();
+  await expect(picker).toBeFocused();
+  await expect(pin).toHaveAttribute('aria-pressed', 'false');
+});

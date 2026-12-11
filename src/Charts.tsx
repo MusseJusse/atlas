@@ -3,7 +3,6 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
-  type CSSProperties,
   useMemo,
   useRef,
   useState,
@@ -17,7 +16,7 @@ import { scoreLabels, metrics, resolveView, type View } from './chart-definition
 import { chartDescending, type Settings } from './state';
 import { Logo } from './Logo';
 import { ConfigurationDetails } from './charts/ConfigurationDetails';
-import { placeCard } from './charts/card-placement';
+import { ScatterReadout } from './charts/ScatterReadout';
 import { Scatter } from './charts/Scatter';
 import { Bars, FixedBarAxis } from './charts/Bars';
 import { Ranking } from './charts/Ranking';
@@ -31,19 +30,9 @@ import {
   scatterGeometry,
   scatterLabelGutter,
   separateBarWidth,
+  type ScatterRow,
 } from './charts/geometry';
 import type { Interactions } from './charts/interactions';
-
-function shallowStyleEqual(a: CSSProperties, b: CSSProperties) {
-  const keysA = Object.keys(a) as (keyof CSSProperties)[];
-  const keysB = Object.keys(b) as (keyof CSSProperties)[];
-  if (keysA.length !== keysB.length) return false;
-  for (let i = 0; i < keysA.length; i++) {
-    const key = keysA[i]!;
-    if (a[key] !== b[key]) return false;
-  }
-  return true;
-}
 
 function useSize(enabled: boolean) {
   const ref = useRef<HTMLDivElement>(null);
@@ -196,60 +185,26 @@ export const Chart = memo(function Chart({
   }, [scrollable, bestAtEnd, plotWidth, view.id]);
 
   const container = useRef<HTMLDivElement>(null);
-  // Phone pages grow with their content, so a pinned card can sit below the narrow scatter plot.
-  // Wider layouts have a fixed height and keep the overlay, which would otherwise squeeze the plot.
-  const detailsBelow = scatter && ready && phone;
-  const belowCard = useRef<HTMLElement>(null);
-  const overlay = useRef<HTMLElement>(null);
-  // The point, label, or legend button that pinned the card, so closing it returns focus to that exact control.
+  const inspector = useRef<HTMLElement>(null);
   const pinOrigin = useRef<HTMLElement | SVGElement | null>(null);
-  const gutter = scatterLabelGutter(width, settings.labels) || 24;
-  // Each corner caps the card to the height it actually has, and narrow plots use the compact card.
-  const compactCard = useMemo<CSSProperties>(() => (width < 760 ? { width: 200, padding: 12 } : {}), [width]);
-  const corners = useMemo(
-    () => ({
-      'bottom-right': { right: gutter, bottom: 74, maxHeight: 'calc(100% - 82px)', ...compactCard },
-      'top-left': { left: 64, top: 34, maxHeight: 'calc(100% - 42px)', ...compactCard },
-      'top-right': { right: gutter, top: 34, maxHeight: 'calc(100% - 42px)', ...compactCard },
-      'bottom-left': { left: 64, bottom: 74, maxHeight: 'calc(100% - 82px)', ...compactCard },
-    }) satisfies Record<string, CSSProperties>,
-    [gutter, compactCard],
-  );
-  const [placement, setPlacement] = useState<CSSProperties>(corners['bottom-right']);
+  // The resting readout shows the highest plotted score, without pinning or dimming any series.
+  const leader = useMemo(() => prepared.scatter
+    ? prepared.rows.reduce<ScatterRow | null>((best, row) => !best || row.score > best.score ? row : best, null)
+    : null, [prepared]);
+  const readout = activeModel ?? leader;
 
   useEffect(() => {
-    // Focus follows a pin into its card, which sits after every point in tab order, and on phones below the fold.
+    // The readout follows every point in tab order and can be below the fold.
     // Escape or the close button returns focus to the control that pinned it.
-    const card = detailsBelow ? belowCard.current : overlay.current;
+    const card = inspector.current;
     if (!pinned || !card) return;
     // Reveal a card that opened below the fold, without moving the plot when it's already in view.
-    if (detailsBelow) card.scrollIntoView({ block: 'nearest' });
+    if (scatter && phone) card.scrollIntoView({ block: 'nearest' });
     const from = document.activeElement;
     if (!(from instanceof HTMLElement || from instanceof SVGElement) || !container.current?.contains(from) || card.contains(from)) return;
-    // Phone rankings keep their own inspector and hide the bar plot's card.
-    if (!card.checkVisibility()) return;
     pinOrigin.current = from;
     card.focus({ preventScroll: true });
-  }, [detailsBelow, pinned?.id]);
-
-  useLayoutEffect(() => {
-    const card = overlay.current;
-    if (!scatter || !scatterGeo || !card || !activeModel) return;
-    // Use precomputed plot coordinates directly instead of querying every SVG point's DOM rect.
-    const points = scatterGeo.points.map((point) => ({
-      x: point.x,
-      y: point.y,
-      selected: point.row.id === activeModel.id,
-    }));
-    const next = placeCard({
-      corners: Object.values(corners),
-      points,
-      plot: { width, height },
-      card: { width: card.offsetWidth, height: card.offsetHeight },
-      compact: compactCard,
-    });
-    setPlacement((current) => (shallowStyleEqual(current, next) ? current : next));
-  }, [scatter, scatterGeo, activeModel?.id, width, height, corners, compactCard]);
+  }, [scatter, phone, pinned?.id]);
 
   // Narrow plots drop direct labels, so the legend follows the measured plot width.
   // Before measuring, the viewport breakpoint reserves its height in the initial HTML.
@@ -286,7 +241,7 @@ export const Chart = memo(function Chart({
     const trigger = origin ?? container.current?.querySelector<HTMLElement | SVGGElement>('g[aria-pressed="true"], .ranking-configurations button[aria-pressed="true"]');
     trigger?.focus({ preventScroll: true });
     // A card below the plot may have scrolled the point away, so bring it back clear of the sticky bar.
-    if (detailsBelow) trigger?.scrollIntoView({ block: 'center' });
+    if (scatter && phone) trigger?.scrollIntoView({ block: 'nearest' });
     setPinnedId(null);
     setHoveredId(null);
   }
@@ -296,11 +251,11 @@ export const Chart = memo(function Chart({
       ref={container}
       className="relative flex min-h-0 min-w-0 flex-1 flex-col"
       onKeyDown={(event) => {
-        if (event.key === 'Escape') clearSelection();
+        if (event.key === 'Escape' && activeModel) clearSelection();
       }}
     >
       <div
-        className={`relative min-h-0 flex-1 phone:aspect-[1/1.2] phone:flex-none ${!scatter && (!ready || validRows.length > 0) ? 'phone:pointer-events-none phone:invisible phone:absolute phone:h-px phone:w-full phone:aspect-auto' : ''}`}
+        className={`relative min-h-0 flex-1 phone:h-[clamp(285px,42svh,430px)] phone:flex-none ${!scatter && (!ready || validRows.length > 0) ? 'phone:pointer-events-none phone:invisible phone:absolute phone:h-px phone:w-full' : ''}`}
         ref={ref}
       >
         {ready &&
@@ -375,12 +330,11 @@ export const Chart = memo(function Chart({
               )}
             </>
           ))}
-        {(scatter || !phone) && activeModel && !(detailsBelow && pinned) && (
+        {!scatter && !phone && activeModel && (
           <aside
-            ref={overlay}
+            ref={inspector}
             className={`configuration-details scroll-fade${pinned ? '' : ' pointer-events-none'}`}
-            data-placement={scatter ? undefined : settings.descending ? 'top-right' : 'top-left'}
-            style={scatter ? placement : undefined}
+            data-placement={settings.descending ? 'top-right' : 'top-left'}
             aria-label="Selected configuration"
             tabIndex={pinned ? 0 : undefined}
           >
@@ -393,10 +347,26 @@ export const Chart = memo(function Chart({
           </aside>
         )}
       </div>
-      {/* Narrow scatter plots have no free corner, so a pinned card sits below the plot instead of covering points. */}
-      {detailsBelow && pinned && activeModel && (
-        <aside ref={belowCard} className="configuration-details scroll-mt-[calc(var(--header-height)+12px)]" data-placement="below" aria-label="Selected configuration" tabIndex={0}>
-          <ConfigurationDetails model={activeModel} metric={view.metric} pinned onClose={clearSelection} />
+      {ready && scatterGeo && readout && (
+        <aside
+          ref={inspector}
+          className="scatter-readout"
+          aria-label={activeModel ? 'Selected configuration' : 'Highest intelligence score'}
+          tabIndex={pinned ? 0 : undefined}
+        >
+          <ScatterReadout
+            model={readout}
+            metric={view.metric}
+            series={scatterGeo.series}
+            idle={!activeModel}
+            pinned={Boolean(pinned)}
+            onChoose={(id, trigger) => {
+              pinOrigin.current = trigger;
+              setHoveredId(null);
+              setPinnedId(id);
+            }}
+            onClose={clearSelection}
+          />
         </aside>
       )}
       {ready && validRows.length > 0 && !scatter && phone && (

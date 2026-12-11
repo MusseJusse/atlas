@@ -27,38 +27,39 @@
     color-scheme: light;
     color: var(--fg);
     background: var(--bg);
-    --bg: var(--lightningcss-light, #f1f4fa) var(--lightningcss-dark, #131c2b);
-    --panel: var(--lightningcss-light, #fff) var(--lightningcss-dark, #1b273b);
-    --hover: var(--lightningcss-light, #e5ebf6) var(--lightningcss-dark, #293852);
-    --on-accent: var(--lightningcss-light, #fff) var(--lightningcss-dark, #15213c);
+    --bg: var(--lightningcss-light, #f0f3e9) var(--lightningcss-dark, #091820);
+    --panel: var(--lightningcss-light, #f8f9f1) var(--lightningcss-dark, #0a1b24);
+    --hover: var(--lightningcss-light, #e8efe6) var(--lightningcss-dark, #193640);
+    --on-accent: var(--lightningcss-light, #fff) var(--lightningcss-dark, #0b2626);
     --logo-filter: invert(1);
-    --fg: var(--lightningcss-light, #17213a) var(--lightningcss-dark, #f0f3fa);
-    --fg-2: var(--lightningcss-light, #596982) var(--lightningcss-dark, #b3bfd3);
-    --fg-3: var(--lightningcss-light, #606d85) var(--lightningcss-dark, #a2afc5);
-    --line: var(--lightningcss-light, #dfe5ee) var(--lightningcss-dark, #334159);
-    --line-2: var(--lightningcss-light, #c3cdde) var(--lightningcss-dark, #5b6a85);
-    /* Chart gridlines and label leaders sit a step above hairline rules in dark mode, so plots stay inspectable. */
-    --grid: var(--lightningcss-light, #dbe2ec) var(--lightningcss-dark, #3e4d68);
+    --fg: var(--lightningcss-light, #103d32) var(--lightningcss-dark, #edf8f7);
+    --fg-2: var(--lightningcss-light, #45665b) var(--lightningcss-dark, #adc5cd);
+    --fg-3: var(--lightningcss-light, #556f63) var(--lightningcss-dark, #9cb6c1);
+    --line: var(--lightningcss-light, #d8e1d6) var(--lightningcss-dark, #2a414b);
+    --line-2: var(--lightningcss-light, #b6c9bb) var(--lightningcss-dark, #456370);
+    /* Keep the grid quieter than the model paths. */
+    --grid: var(--lightningcss-light, #dce5db) var(--lightningcss-dark, #203842);
     --leader-opacity: var(--lightningcss-light, 0.45) var(--lightningcss-dark, 0.62);
-    --surface: var(--lightningcss-light, #f1f4fa) var(--lightningcss-dark, #243149);
-    --accent: var(--lightningcss-light, #3456d8) var(--lightningcss-dark, #a4b8ff);
-    --accent-soft: var(--lightningcss-light, #e0e7fd) var(--lightningcss-dark, #304374);
-    --surface-2: var(--lightningcss-light, #e3e9f3) var(--lightningcss-dark, #0e1522);
+    --surface: var(--lightningcss-light, #f0f3e9) var(--lightningcss-dark, #132d37);
+    --accent: var(--lightningcss-light, #11664f) var(--lightningcss-dark, #65e7d2);
+    --accent-soft: var(--lightningcss-light, #d8ece0) var(--lightningcss-dark, #17463f);
+    --surface-2: var(--lightningcss-light, #dee8dc) var(--lightningcss-dark, #08161e);
     /* Segmented controls: the track is always darker than the selected thumb, in both themes. */
-    --track: var(--lightningcss-light, #e6ebf3) var(--lightningcss-dark, #0f1724);
-    --thumb: var(--lightningcss-light, #fff) var(--lightningcss-dark, #2b3a56);
+    --track: var(--lightningcss-light, #e4ebdf) var(--lightningcss-dark, #05131a);
+    --thumb: var(--lightningcss-light, #fff) var(--lightningcss-dark, #234450);
     /* Empty checkbox outlines meet 3:1 against the sheet. */
-    --control-border: var(--lightningcss-light, #8592a8) var(--lightningcss-dark, #73829c);
-    --scroll-shadow: var(--lightningcss-light, rgb(23 33 58 / 0.14)) var(--lightningcss-dark, rgb(0 0 0 / 0.45));
+    --control-border: var(--lightningcss-light, #7a9285) var(--lightningcss-dark, #738f99);
+    --scroll-shadow: var(--lightningcss-light, rgb(16 49 40 / 0.14)) var(--lightningcss-dark, rgb(0 0 0 / 0.45));
     --positive: var(--lightningcss-light, #17734c) var(--lightningcss-dark, #74d3a8);
     --positive-soft: var(--lightningcss-light, #ddf2e7) var(--lightningcss-dark, #1d3b34);
     --negative: var(--lightningcss-light, #b4372f) var(--lightningcss-dark, #ffa296);
     --negative-soft: var(--lightningcss-light, #fbe3e0) var(--lightningcss-dark, #43282c);
     /* Only floating layers cast shadows. Dark surfaces add a hairline so the edge stays visible. */
-    --shadow-raised: var(--lightningcss-light, 0 1px 2px rgb(23 33 58 / 0.1), 0 0 0 1px rgb(23 33 58 / 0.04)) var(--lightningcss-dark, 0 0 0 1px #3a4964, 0 1px 2px rgb(0 0 0 / 0.3));
-    --shadow-pop: var(--lightningcss-light, 0 0 0 1px rgb(23 33 58 / 0.06), 0 4px 8px -2px rgb(23 33 58 / 0.06), 0 18px 40px -12px rgb(23 33 58 / 0.22)) var(--lightningcss-dark, 0 0 0 1px #3a4964, 0 18px 40px -12px rgb(0 0 0 / 0.6));
+    --shadow-raised: var(--lightningcss-light, 0 1px 2px rgb(16 49 40 / 0.1), 0 0 0 1px rgb(16 49 40 / 0.04)) var(--lightningcss-dark, 0 0 0 1px #34515d, 0 1px 2px rgb(0 0 0 / 0.3));
+    --shadow-pop: var(--lightningcss-light, 0 0 0 1px rgb(16 49 40 / 0.06), 0 4px 8px -2px rgb(16 49 40 / 0.06), 0 18px 40px -12px rgb(16 49 40 / 0.22)) var(--lightningcss-dark, 0 0 0 1px #34515d, 0 18px 40px -12px rgb(0 0 0 / 0.6));
     --sidebar-width: 216px;
-    --header-height: 72px;
+    --gutter: clamp(20px, 4vw, 80px);
+    --header-height: 68px;
     font-family: 'DM Sans UI', 'DM Sans', sans-serif;
   }
   :root[data-theme='dark'] {
@@ -144,7 +145,8 @@
   /* Phones drop the inset card, so the page, header and sheet share one surface. */
   @media (width <= 600px) {
     :root {
-      --header-height: 52px;
+      --gutter: 16px;
+      --header-height: 56px;
       background: var(--panel);
     }
   }
@@ -195,15 +197,15 @@
   --color-positive-soft: var(--positive-soft);
   --color-negative: var(--negative);
   --color-negative-soft: var(--negative-soft);
+  --font-serif: Georgia, 'Times New Roman', serif;
   --font-sans: 'DM Sans UI', 'DM Sans', sans-serif;
 }
 
-/* Display cut: the full DM Sans at its largest optical size, for the wordmark and titles only. */
+/* Section titles share the wordmark's serif face. */
 @utility display {
-  font-family: 'DM Sans', 'DM Sans UI', sans-serif;
-  font-variation-settings: 'opsz' 40;
-  font-weight: 720;
-  letter-spacing: -0.028em;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-weight: 400;
+  letter-spacing: -0.045em;
 }
 
 /* Shadows appear at an edge only while more content scrolls past it, using the surface colour beneath. */
@@ -228,9 +230,9 @@
 /* Phone scatter plots are the viewport less 32px, so this matches the 480px plot width that swaps labels for a legend. */
 @custom-variant plot-mobile (@media (width < 512px));
 
-/* Details overlay the plot without changing its size on hover or pin. */
+/* Keep other paths visible for comparison when a model is highlighted. */
 .scatter-dimmed > g[data-series-family] {
-  opacity: 0.15;
+  opacity: 0.38;
 }
 .scatter-dimmed > g[data-series-family] > g[data-point] {
   opacity: 1;
@@ -240,7 +242,7 @@
   opacity: 1;
 }
 .scatter-labels-dimmed > g[data-label-family] {
-  opacity: 0.2;
+  opacity: 0.55;
 }
 .scatter-labels-dimmed > g[data-label-active='true'],
 .scatter-labels-dimmed > g[data-label-family]:focus-visible {
@@ -433,4 +435,101 @@
 
 .ranking-toolbar { min-height: 44px; padding-block: 4px; }
 
+}
+
+/* Keep the artwork separate from the axis menus so their lists can extend over the plot. */
+.summit {
+  position: relative;
+  z-index: 6;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  margin-inline: calc(-1 * var(--gutter));
+  padding-inline: var(--gutter);
+  --scene-height: clamp(108px, min(16dvh, 13.75vw), 200px);
+  min-height: var(--scene-height);
+  background-color: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+.summit::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 0 auto;
+  z-index: -1;
+  width: calc(4 * var(--scene-height));
+  background: url('./assets/summit.svg') right center / 100% 100% no-repeat;
+  mask-image: linear-gradient(to right, transparent, black 47%);
+}
+[data-theme='dark'] .summit::before { background-image: url('./assets/summit.svg#night'); }
+.summit p { max-width: 48%; }
+.axis-title {
+  display: flex;
+  align-items: center;
+  gap: 0.3em;
+  font-size: clamp(29px, 3.15vw, 56px);
+}
+.axis-title summary {
+  gap: 0.1em;
+  padding: 0;
+  background: transparent;
+  font: 400 1em/1.2 Georgia, 'Times New Roman', serif;
+  letter-spacing: -0.045em;
+}
+.axis-title summary svg { width: 0.55em; height: 0.55em; }
+.axis-title summary:hover, .axis-title details[open] summary { color: var(--accent); }
+.axis-title [role='group'] { max-height: 60dvh; overflow-y: auto; }
+@media (width <= 900px) {
+  .summit::before { width: 49%; }
+  .summit { --scene-height: clamp(92px, 12.25vw, 112px); }
+  .summit p { max-width: 53%; font-size: 12px; line-height: 1.4; }
+  .axis-title { font-size: 3.55vw; }
+}
+@media (width <= 600px) {
+  .summit { justify-content: flex-start; padding-top: 4px; --scene-height: clamp(122px, 33vw, 170px); }
+  .summit::before {
+    width: 100%;
+    top: 30px;
+    mask-image: linear-gradient(to bottom, transparent, black 32%);
+  }
+  .axis-title { position: relative; font-size: min(6.55vw, 30px); gap: 0.26em; }
+  .axis-title details { position: static; }
+  .axis-title details:last-child [role='group'] { right: 0; left: auto; }
+  .axis-title summary svg { width: 0.65em; height: 0.65em; }
+}
+
+/* Reserve the same space for a resting score, a hover and a pin. */
+.scatter-readout {
+  display: grid;
+  flex: none;
+  grid-template-columns: minmax(180px, 1.5fr) 4fr 88px;
+  gap: 16px;
+  align-items: center;
+  padding: 16px 8px 16px 24px;
+  background: var(--surface);
+  color: var(--fg-2);
+  font-size: 13px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.scatter-readout:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.scatter-readout > dl { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0; }
+.scatter-readout > dl > div { padding-left: clamp(12px, 2vw, 32px); border-left: 1px solid var(--line-2); }
+.scatter-readout > dl dd { margin: 3px 0 0; color: var(--fg); font-size: clamp(17px, 1.65vw, 27px); line-height: 1.2; font-weight: 600; letter-spacing: -0.035em; }
+@media (width <= 1000px) {
+  .scatter-readout { font-size: 12px; padding: 12px 6px 12px 16px; gap: 8px; }
+  .scatter-readout > dl > div { padding-left: 10px; }
+}
+@media (width <= 800px) {
+  .scatter-readout { grid-template-columns: minmax(0, 1fr) auto; padding: 4px 10px 14px 16px; }
+  .scatter-readout > dl { grid-column: 1 / -1; grid-row: 2; }
+  .scatter-readout > dl > div:first-child { border: 0; padding: 0; }
+}
+@media (width <= 460px) {
+  .scatter-readout { font-size: 11px; padding-inline: 12px 6px; }
+  .scatter-readout > dl { grid-template-columns: repeat(3, 1fr); }
+  .scatter-readout > dl:not([data-axis='time']) > div:last-child,
+  .scatter-readout > dl[data-axis='time'] > div:nth-child(3) { display: none; }
+  .scatter-readout > dl > div { padding-left: 8px; }
+  .scatter-readout > dl dd { font-size: 16px; }
 }

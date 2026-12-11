@@ -196,20 +196,6 @@ function Benchmarks() {
     [deferredSettings.frontier, chartRows, chartView.metric, chartResolved.score, chartSubscription],
   );
 
-  const horizontalMenu = (side: 'above' | 'below', align: 'start' | 'end') => (
-    <ChoiceMenu
-      name="Horizontal axis"
-      label={scatter ? `${metrics[view.metric].label}, ${linear ? 'linear' : 'log'}` : 'Models, ranked'}
-      options={horizontalOptions}
-      current={scatter ? view.id : 'models'}
-      choose={(id) => { if (id !== 'models') setActive(id); else if (scatter) setActive('intelligence'); }}
-      side={side}
-      align={align}
-    >
-      {/* The narrowest phones keep the metric whole and leave the scale to the ticks and the settings sheet. */}
-      {scatter ? <span className="truncate">{metrics[view.metric].label}<span className="narrow:hidden">, {linear ? 'linear' : 'log'}</span></span> : undefined}
-    </ChoiceMenu>
-  );
   const descending = chartDescending(view.metric, phone, settings.descending);
   const pricing = view.id === 'cost-intelligence' || view.id === 'cost-task';
   const setLinear = (next: boolean) =>
@@ -235,7 +221,7 @@ function Benchmarks() {
 
   return (
     // Short windows, such as a phone held sideways, keep a 640px layout and scroll, so the chart never crushes its captions.
-    <div className="grid h-dvh min-h-[640px] grid-rows-[var(--header-height)_minmax(0,1fr)_auto] phone:block phone:h-auto phone:min-h-0">
+    <div className="grid h-dvh min-h-[640px] bg-panel grid-rows-[var(--header-height)_minmax(0,1fr)_auto] phone:block phone:h-auto phone:min-h-0">
       <a
         href="#benchmark-workspace"
         className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-40 focus:rounded-md focus:bg-panel focus:p-3"
@@ -254,19 +240,17 @@ function Benchmarks() {
       <main
         id="benchmark-workspace"
         tabIndex={-1}
-        className="mx-7 mt-6 mb-2 min-h-0 min-w-0 rounded-[14px] bg-panel [outline:none] short:mt-4 compact:mx-5 mobile:mx-4 mobile:mt-4 mobile:mb-0 phone:mx-0 phone:mt-0 phone:rounded-none"
+        className="min-h-0 min-w-0 [outline:none]"
       >
         <h1 className="sr-only">Model benchmarks</h1>
         <section
-          className="chart-section flex h-full flex-col px-6 pt-4 pb-3 phone:h-auto mobile:px-4 mobile:pb-5"
+          className="chart-section flex h-full flex-col px-[var(--gutter)] phone:h-auto phone:pb-4"
           id={view.id}
           aria-label={view.label}
         >
           <h2 className="sr-only">{view.label}</h2>
-          {/* Above the chart and sticky phone ranking axis (z-2), so dropdowns and focus rings paint cleanly over the plot. */}
-          <div className="relative z-[5] flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 phone:gap-y-3">
-            {/* Phones put both axis menus first, so switching charts never waits below a long ranking. */}
-            <div className="flex gap-2 phone:w-full">
+          <div className="summit">
+            <div className="axis-title">
               <ChoiceMenu
                 name="Vertical axis"
                 label={scatter ? scoreLabels[score] : metrics[view.metric].label}
@@ -275,18 +259,30 @@ function Benchmarks() {
                 choose={(id) => { if (!(scatter && id === 'intelligence')) setActive(id); }}
                 side="below"
                 align="start"
-              />
-              <div className="hidden min-w-0 phone:flex">{horizontalMenu('below', 'start')}</div>
+              >
+                <span className="truncate">{scatter || view.metric === 'intelligence' ? 'Intelligence' : metrics[view.metric].label}</span>
+              </ChoiceMenu>
+              <span className="font-sans text-[0.56em] text-fg-2">{scatter ? 'vs' : 'by'}</span>
+              <ChoiceMenu
+                name="Horizontal axis"
+                label={scatter ? `${metrics[view.metric].label}, ${linear ? 'linear' : 'log'}` : 'Models, ranked'}
+                options={horizontalOptions}
+                current={scatter ? view.id : 'models'}
+                choose={(id) => { if (id !== 'models') setActive(id); else if (scatter) setActive('intelligence'); }}
+                side="below"
+                align="start"
+              >
+                <span className="truncate">{scatter ? metrics[view.metric].label : 'Model'}</span>
+              </ChoiceMenu>
             </div>
-            {scatter && (
-              <div className="ml-auto flex items-center gap-4 phone:hidden">
-                <FrontierToggle settings={settings} update={update} />
-                <ScaleToggle label={view.label} linear={linear} setLinear={setLinear} />
-              </div>
-            )}
-            <div className={`flex items-center gap-3 phone:hidden ${scatter ? '' : 'ml-auto'}`}>
+            <p className="m-0 mt-1 text-[14px] leading-5 text-pretty text-fg-2 phone:sr-only">
+              {viewDescriptions[view.id]}
+            </p>
+          </div>
+          <div className="relative z-[5] mt-4 flex shrink-0 items-center gap-4 mobile:gap-3 phone:mt-3">
+            <div className="flex w-full items-center gap-4 phone:hidden">
               <button
-                className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-line pr-2 pl-3 text-[13px] text-fg-2 hover:border-line-2 hover:bg-hover hover:text-fg aria-expanded:border-accent aria-expanded:text-accent"
+                className="inline-flex min-h-9 items-center gap-2 rounded-full border border-line-2 pr-3 pl-3.5 text-[13px] text-fg-2 hover:bg-hover hover:text-fg aria-expanded:border-accent aria-expanded:text-accent"
                 onClick={() => setPickerOpen('list')}
                 aria-haspopup="dialog"
                 aria-controls="model-filters"
@@ -297,12 +293,16 @@ function Benchmarks() {
                 <span><span className="font-[600] text-fg tabular-nums">{settings.selected.length}</span> {settings.selected.length === 1 ? 'model' : 'models'}</span>
                 <kbd aria-hidden="true" className="flex size-5 items-center justify-center rounded-[4px] border border-line font-sans text-[11px] text-fg-3 mobile:hidden">/</kbd>
               </button>
-              <ChartOptions settings={settings} update={update} descending={descending} pricing={pricing} scatter={scatter} />
+              {scatter && <FrontierToggle settings={settings} update={update} />}
+              <div className="ml-auto flex items-center gap-3">
+                {scatter && <ScaleToggle label={view.label} linear={linear} setLinear={setLinear} />}
+                <ChartOptions settings={settings} update={update} descending={descending} pricing={pricing} scatter={scatter} />
+              </div>
             </div>
             {/* Phones get a search field to open the picker, and every chart option in one sheet. */}
             <div className="hidden w-full gap-2 phone:flex">
               <button
-                className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-xl bg-surface px-3 text-left text-[15px] text-fg-2 hover:bg-hover aria-expanded:text-accent"
+                className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-full border border-line-2 bg-panel px-3 text-left text-[15px] text-fg-2 hover:bg-hover aria-expanded:text-accent"
                 onClick={() => {
                   // iOS only raises the keyboard for focus inside a tap, and the picker's own field mounts later,
                   // so a hidden field takes focus now and hands it to the picker's field once it opens.
@@ -350,18 +350,11 @@ function Benchmarks() {
             settings={deferredSettings}
             highlighted={highlighted}
           />
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-2 pt-2 mobile:pt-3">
-            <p className="m-0 min-w-0 flex-1 basis-[280px] text-[12px] leading-5 text-pretty text-fg-2">
-              {viewDescriptions[view.id]}
-              {!subscription && view.metric === 'cost' && ' Costs use API prices.'}
-            </p>
-            <div className="ml-auto phone:hidden">{horizontalMenu('above', 'end')}</div>
-          </div>
         </section>
       </main>
-      <footer className="phone:border-t phone:border-line flex flex-wrap items-center justify-between gap-x-5 gap-y-1 px-7 py-3 short:py-2 text-[12px] leading-5 text-fg-3 compact:px-5 mobile:px-4 mobile:pt-5 mobile:pb-[calc(20px+env(safe-area-inset-bottom))]">
+      <footer className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-[var(--gutter)] py-4 short:py-2 text-[12px] leading-5 text-fg-3 phone:border-t phone:border-line phone:pb-[calc(16px+env(safe-area-inset-bottom))]">
         <span>
-          Data from{' '}
+          {view.metric === 'cost' && !subscription ? 'API prices from ' : 'Data from '}
           <a
             className="underline-offset-4 hover:text-accent hover:underline"
             href="https://artificialanalysis.ai/"
@@ -372,7 +365,7 @@ function Benchmarks() {
           </a>
         </span>
         <span title={`Snapshot captured ${fetchedAt}`}>
-          Snapshot captured{' '}
+          <span className="phone:hidden">Snapshot captured </span>
           <time dateTime={fetchedAt}>
             {formatUtcDate(fetchedAt, 'short')}
           </time>
@@ -449,7 +442,7 @@ function ChartOptions(props: Omit<ChartOptionsProps, 'ranking'>) {
       }
     }}>
       <summary
-        className="flex size-9 cursor-pointer list-none items-center justify-center rounded-lg border border-line text-fg-2 group-open:border-accent group-open:text-accent hover:border-line-2 hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden"
+        className="flex size-9 cursor-pointer list-none items-center justify-center rounded-full border border-line-2 text-fg-2 group-open:border-accent group-open:text-accent hover:border-line-2 hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden"
         aria-label="Chart settings"
         title="Chart settings"
       >
@@ -585,7 +578,7 @@ function ChartSettingsSheet({ phone, children }: { phone: boolean; children: Rea
     <>
       <button
         ref={button}
-        className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-surface text-fg-2 hover:bg-hover hover:text-fg aria-expanded:bg-accent-soft aria-expanded:text-accent"
+        className="flex size-11 shrink-0 items-center justify-center rounded-full bg-surface text-fg-2 hover:bg-hover hover:text-fg aria-expanded:bg-accent-soft aria-expanded:text-accent"
         aria-label="Chart settings"
         aria-haspopup="dialog"
         aria-expanded={open}

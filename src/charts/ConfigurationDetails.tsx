@@ -14,12 +14,14 @@ export function ConfigurationDetails({
   metric,
   pinned,
   onClose,
+  closeLabel = 'Clear selected configuration',
   summary,
 }: {
   model: Model;
   metric: Metric;
   pinned: boolean;
   onClose: () => void;
+  closeLabel?: string;
   /** The page's headline finding for this configuration, shown before the measurements. */
   summary?: ReactNode;
 }) {
@@ -41,7 +43,7 @@ export function ConfigurationDetails({
           <button
             className="-my-3 -mr-3 flex size-11 shrink-0 items-center justify-center rounded-md text-fg-2 hover:bg-hover hover:text-accent"
             onClick={onClose}
-            aria-label="Clear selected configuration"
+            aria-label={closeLabel}
           >
             <X size={15} aria-hidden="true" />
           </button>

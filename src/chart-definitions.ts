@@ -47,10 +47,10 @@ export type ViewId = (typeof views)[number]['id'];
 
 /** One plain sentence on how to read each chart, shown under its title. */
 export const viewDescriptions = {
-  'cost-intelligence': "Each point is a reasoning level. Lines join a model's levels. Up and to the left is better.",
+  'cost-intelligence': 'Each dot is a reasoning level. Higher and further left is better.',
   intelligence: 'Artificial Analysis Intelligence index at each reasoning level. Higher is better.',
-  'tokens-task': 'Each point is a reasoning level. Up and to the left uses fewer tokens for more intelligence.',
-  'time-intelligence': 'Each point is a reasoning level. Up and to the left finishes sooner for more intelligence.',
+  'tokens-task': 'Each dot is a reasoning level. Further left uses fewer tokens.',
+  'time-intelligence': 'Each dot is a reasoning level. Further left finishes sooner.',
   'tokens-ranking': 'Output tokens used per Intelligence index task. Lower is better.',
   'tokens-total': 'Output tokens used across the full Intelligence index run. Lower is better.',
   'cost-task': 'Cost of one Intelligence index task. Lower is better.',

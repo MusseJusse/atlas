@@ -1,17 +1,11 @@
-/** Shared wordmark for the benchmark workspace and its changelog. */
 export function Brand() {
   return (
-    <a
-      href="/"
-      aria-label="Atlas home"
-      className="inline-flex min-h-11 shrink-0 items-center gap-2 text-fg max-[390px]:hidden"
-    >
-      <svg className="text-accent" width="22" height="22" viewBox="0 0 26 26" fill="none" aria-hidden="true">
-        <path d="M3 21V13M10 21V8M17 21V4M24 21V10" stroke="currentColor" strokeWidth="3.5" />
+    <a href="/" aria-label="Atlas home" className="inline-flex min-h-11 shrink-0 items-center gap-1.5 text-fg">
+      <svg width="39" height="30" viewBox="0 0 46 34" fill="currentColor" aria-hidden="true" className="phone:w-8 narrow:w-6">
+        <circle cx="34" cy="9" r="7" fill="#fa703d" />
+        <path d="M0 31 17 2l7 12 4-5 17 22zm9-8 9-6 5 3-6-12z" fillRule="evenodd" />
       </svg>
-      <strong className="display text-[24px] font-[760] phone:text-[21px] max-[460px]:sr-only">
-        Atlas
-      </strong>
+      <strong className="font-serif text-[31px] tracking-[-0.065em] phone:text-[26px] narrow:text-[23px]">Atlas</strong>
     </a>
   );
 }
