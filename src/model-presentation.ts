@@ -1,7 +1,7 @@
 import type { Model } from './data/schema';
 
 export const frontierFamilies = [
-  'gpt-6-2-astra',
+  'gpt-6-3-astra',
   'gpt-6-2-sol',
   'gpt-6-1-terra',
   'gpt-6-luna',
@@ -34,7 +34,7 @@ export const defaultSelected = frontierFamilies.filter((id) => !defaultOff.has(i
 // Each lab's ramp gives its flagship the most contrast: darkest in light mode, lightest in dark mode.
 // The OpenAI graphite stops short of white in dark mode so it doesn't outweigh other labs.
 const colors: Record<string, [string, string]> = {
-  'gpt-6-2-astra': ['#2c343d', '#c3cbd7'],
+  'gpt-6-3-astra': ['#2c343d', '#c3cbd7'],
   'gpt-6-2-sol': ['#4b5868', '#a9b4c3'],
   'gpt-6-1-terra': ['#637184', '#929eb2'],
   'gpt-6-astra': ['#2c343d', '#c3cbd7'],
