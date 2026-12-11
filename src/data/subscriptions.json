@@ -1,9 +1,9 @@
 {
-  "capturedAt": "2026-12-09T05:47:28.974Z",
-  "sourceGeneratedAt": "2026-12-09T05:09:28.797Z",
+  "capturedAt": "2026-12-11T20:17:17.750Z",
+  "sourceGeneratedAt": "2026-12-11T19:30:15.521Z",
   "source": "https://mypriors.com/api/snapshot?view=core",
-  "sourceHash": "f07e16573de574a741ba823e70818e56e4c4ac483096416972eff5f18585ffd5",
-  "benchmarkSourceHash": "c461540206916079a20ae891af72668e88319bb50c66bcc55a7086172a082dc5",
+  "sourceHash": "e92aba43fccfc5ed25250f2b27012aef9e5b383b5c8c53782722519bd96a7e3b",
+  "benchmarkSourceHash": "0dab26fd1c67a3f7db36e3091efbfd6231d9a59a197e9e34c156283e3eb9cf8a",
   "methodology": "https://github.com/Fei2411/real-api-pricing/blob/main/CONVENTIONS.md",
   "models": [
     {
@@ -476,14 +476,14 @@
           "feeUsd": 200,
           "confidence": "medium",
           "periodDays": 28,
-          "usdPerMtok": 0.11574074
+          "usdPerMtok": 0.05787037
         },
         {
           "id": "Claude Max 5x",
           "feeUsd": 100,
           "confidence": "low",
           "periodDays": 28,
-          "usdPerMtok": 0.11575414
+          "usdPerMtok": 0.05787707
         }
       ]
     },
@@ -890,14 +890,14 @@
           "feeUsd": 100,
           "confidence": "low",
           "periodDays": 28,
-          "usdPerMtok": 0.1082837
+          "usdPerMtok": 0.05414185
         },
         {
           "id": "Claude Ultra",
           "feeUsd": 200,
           "confidence": "low",
           "periodDays": 28,
-          "usdPerMtok": 0.16560404
+          "usdPerMtok": 0.08280202
         }
       ]
     },
@@ -1097,6 +1097,56 @@
           "feeUsd": 20,
           "usdPerMtok": 0.10292580982236155,
           "confidence": "medium",
+          "periodDays": 28
+        }
+      ]
+    },
+    {
+      "family": "gpt-6-3-astra",
+      "sourceModel": "gpt-6.3-astra",
+      "provider": "openai",
+      "providerName": "OpenAI",
+      "defaultPlan": "ChatGPT Pro 10x",
+      "dataDate": "2026-11-27",
+      "mix": {
+        "cache": 0.97,
+        "input": 0.025,
+        "output": 0.005,
+        "cacheWrite": 0
+      },
+      "apiPrices": {
+        "input": 8,
+        "output": 40,
+        "cached": 0.4,
+        "cacheWrite": 10
+      },
+      "plans": [
+        {
+          "id": "ChatGPT Pro 500",
+          "feeUsd": 500,
+          "usdPerMtok": 0.017154301637060256,
+          "confidence": "preliminary",
+          "periodDays": 28
+        },
+        {
+          "id": "ChatGPT Pro 20x",
+          "feeUsd": 200,
+          "usdPerMtok": 0.017154301637060256,
+          "confidence": "preliminary",
+          "periodDays": 28
+        },
+        {
+          "id": "ChatGPT Pro 10x",
+          "feeUsd": 100,
+          "usdPerMtok": 0.017154301637060256,
+          "confidence": "preliminary",
+          "periodDays": 28
+        },
+        {
+          "id": "ChatGPT Plus",
+          "feeUsd": 20,
+          "usdPerMtok": 0.03430860327412051,
+          "confidence": "preliminary",
           "periodDays": 28
         }
       ]

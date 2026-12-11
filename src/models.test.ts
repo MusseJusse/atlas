@@ -78,6 +78,15 @@ describe('benchmark comparisons', () => {
     expect(rows.filter((row) => !row.speedSource).every((row) => selected.includes(row.family))).toBe(true);
     expect(visibleModels([], ['none', 'max'])).toEqual([]);
   });
+  it('selects GPT-6.3 Astra by default and puts Persistent behind the Max filter', () => {
+    const settings = readSettings('');
+    const selected = visibleModels(settings.selected, settings.excluded);
+    expect(selected.some((model) => model.family === 'gpt-6-2-astra')).toBe(false);
+    expect(selected.filter((model) => model.family === 'gpt-6-3-astra').map((model) => model.effort))
+      .toEqual(['high', 'low', 'medium', 'xhigh']);
+    expect(visibleModels(['gpt-6-3-astra'], ['none']).map((model) => model.effort))
+      .toEqual(['max', 'high', 'low', 'medium', 'persistent', 'xhigh']);
+  });
   it('still lets non-reasoning variants follow their own filter', () => {
     expect(visibleModels(['deepseek-v4-1-flash'], ['max']).map((row) => row.id)).toEqual([
       'deepseek-v4-1-flash',

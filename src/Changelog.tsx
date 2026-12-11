@@ -49,9 +49,9 @@ const kindStyles: Record<ChangeKind, string> = {
 
 const dollarFields = new Set<FieldChange['field']>(['cost', 'costTotal', 'codingCost', 'codingCostTotal', 'inputPrice', 'outputPrice']);
 const secondFields = new Set<FieldChange['field']>(['time', 'codingTime']);
-// Rows for one model read from no reasoning up to max, not in source ID order.
+// Order each model's rows by reasoning effort.
 const effortRank = new Map(
-  ['non-reasoning', 'none', 'minimal', 'low', 'medium', 'default', 'high', 'xhigh', 'max'].map((label, index) => [label, index]),
+  ['non-reasoning', 'none', 'minimal', 'low', 'medium', 'default', 'high', 'xhigh', 'max', 'persistent'].map((label, index) => [label, index]),
 );
 
 let archivePromise: Promise<ChangelogArchive> | null = null;

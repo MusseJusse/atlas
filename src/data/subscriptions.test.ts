@@ -140,6 +140,21 @@ it('applies preliminary Neon pricing to every benchmark reasoning level', () => 
   }
 });
 
+it('uses the preliminary GPT-6.3 Astra allowance for every reasoning level', () => {
+  const astra = models.filter((model) => model.family === 'gpt-6-3-astra');
+  const previous = models.find((model) => model.id === 'gpt-6-2-astra')!;
+  const [pricedPrevious] = subscriptionRows([previous], settings);
+  if (pricedPrevious?.taskPricing?.basis !== 'subscription')
+    throw new Error('Expected a subscription estimate for GPT-6.2 Astra.');
+  expect(astra).toHaveLength(6);
+  for (const row of subscriptionRows(astra, settings)) {
+    expect(row.taskPricing).toMatchObject({
+      basis: 'subscription', plan: 'ChatGPT Pro 10x', confidence: 'preliminary',
+      ratio: expect.closeTo(pricedPrevious.taskPricing.ratio / 3, 14),
+    });
+  }
+});
+
 it('uses refreshed task costs and isolates changed API rates to the affected model', () => {
   const refreshed = { ...sol, cost: sol.cost! * 2, intelligence: sol.intelligence! + 1 };
   const [baseline, priced, fallback] = subscriptionRows([
