@@ -13,5 +13,6 @@ export function scatterRows(rows: Model[], metric: Metric, linear: boolean, scor
 /** Keep an all-zero linear selection at the origin with a usable axis. */
 export function scatterDomain(rows: Model[], metric: Metric, linear: boolean): [number, number] {
   const [min = 0.01, max = 1] = extent(rows, (row) => row[metric]!);
-  return linear ? [0, max === 0 ? 1 : max * 1.08] : [min * 0.7, max * 1.08];
+  // Equal log margins keep both endpoint markers clear of the axes and legend.
+  return linear ? [0, max === 0 ? 1 : max * 1.08] : [min * 0.7, max / 0.7];
 }

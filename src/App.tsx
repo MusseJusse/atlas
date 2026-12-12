@@ -4,7 +4,7 @@ import { PricingControls } from './PricingControls';
 import { pricingDisclosure, subscriptionRows, usesSubscriptionPricing } from './data/subscriptions';
 import { Chart } from './Charts';
 import { visibleChartRows } from './chart-rows';
-import { Sidebar, type PickerOpen } from './Sidebar';
+import { Sidebar } from './Sidebar';
 import { Selection } from './Selection';
 import { ChoiceMenu, type ChoiceOption } from './ChoiceMenu';
 import { useMediaQuery } from './useMediaQuery';
@@ -143,7 +143,7 @@ function Benchmarks() {
   const search = typeof location === 'undefined' ? '' : location.search;
   const [settings, setSettings] = useState(() => readSettings(search));
   const [active, setActive] = useState(() => readView(search));
-  const [pickerOpen, setPickerOpen] = useState<PickerOpen>(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const keyboardProxy = useRef<HTMLInputElement>(null);
   const [highlighted, setHighlighted] = useState<string | null>(null);
   const phone = useMediaQuery('(max-width: 600px)');
@@ -158,6 +158,9 @@ function Benchmarks() {
   const view = views.find((view) => view.id === active) ?? views[0]!;
   const { scatter, linear, score } = resolveView(view, settings);
   const subscription = usesSubscriptionPricing(view.id, settings);
+  const customized = subscription || (scatter
+    ? !settings.labels || (phone && (linear || settings.frontier))
+    : !settings.grouped || settings.descending !== null || (!phone && settings.combined));
 
   const chartView = views.find((v) => v.id === deferredActive) ?? views[0]!;
   const chartResolved = resolveView(chartView, deferredSettings);
@@ -275,52 +278,44 @@ function Benchmarks() {
                 <span className="truncate">{scatter ? metrics[view.metric].label : 'Model'}</span>
               </ChoiceMenu>
             </div>
-            <p className="m-0 mt-1 text-[14px] leading-5 text-pretty text-fg-2 phone:sr-only">
-              {viewDescriptions[view.id]}
+            <p className="m-0 mt-1 text-[14px] leading-5 text-pretty text-fg-2">
+              {!phone ? viewDescriptions[view.id] : scatter
+                ? 'Tap a dot for its reasoning level. Top left is best.'
+                : metrics[view.metric].higherIsBetter ? 'Higher scores are better.' : 'Lower values are better.'}
             </p>
           </div>
           <div className="relative z-[5] mt-4 flex shrink-0 items-center gap-4 mobile:gap-3 phone:mt-3">
-            <div className="flex w-full items-center gap-4 phone:hidden">
-              <button
-                className="inline-flex min-h-9 items-center gap-2 rounded-full border border-line-2 pr-3 pl-3.5 text-[13px] text-fg-2 hover:bg-hover hover:text-fg aria-expanded:border-accent aria-expanded:text-accent"
-                onClick={() => setPickerOpen('list')}
-                aria-haspopup="dialog"
-                aria-controls="model-filters"
-                aria-expanded={pickerOpen !== false}
-                aria-keyshortcuts="/"
-              >
-                <Search size={14} aria-hidden="true" />
-                <span><span className="font-[600] text-fg tabular-nums">{settings.selected.length}</span> {settings.selected.length === 1 ? 'model' : 'models'}</span>
-                <kbd aria-hidden="true" className="flex size-5 items-center justify-center rounded-[4px] border border-line font-sans text-[11px] text-fg-3 mobile:hidden">/</kbd>
-              </button>
+            <button
+              className="flex min-h-9 min-w-0 items-center gap-2 rounded-full border border-line-2 bg-panel px-3 text-left text-[13px] text-fg-2 hover:bg-hover aria-expanded:border-accent aria-expanded:text-accent phone:min-h-11 phone:flex-1 phone:text-[15px]"
+              onClick={() => {
+                // iOS only raises the keyboard for focus inside a tap. Hand focus to the picker after it mounts.
+                if (phone) keyboardProxy.current?.focus({ preventScroll: true });
+                setPickerOpen(true);
+              }}
+              aria-haspopup="dialog"
+              aria-controls="model-filters"
+              aria-expanded={pickerOpen}
+              aria-keyshortcuts="/"
+            >
+              <Search size={16} aria-hidden="true" className="shrink-0" />
+              <span className="flex-1 truncate">Search models</span>
+              <span className="ml-4 shrink-0 text-[13px] font-[550] text-fg tabular-nums mobile:ml-0">{settings.selected.length} selected</span>
+              <kbd aria-hidden="true" className="flex size-5 items-center justify-center rounded-[4px] border border-line font-sans text-[11px] text-fg-3 mobile:hidden">/</kbd>
+            </button>
+            <div className="flex flex-1 items-center gap-4 phone:hidden">
               {scatter && <FrontierToggle settings={settings} update={update} />}
               <div className="ml-auto flex items-center gap-3">
                 {scatter && <ScaleToggle label={view.label} linear={linear} setLinear={setLinear} />}
-                <ChartOptions settings={settings} update={update} descending={descending} pricing={pricing} scatter={scatter} />
+                <ChartOptions customized={customized} settings={settings} update={update} descending={descending} pricing={pricing} scatter={scatter} />
               </div>
             </div>
-            {/* Phones get a search field to open the picker, and every chart option in one sheet. */}
-            <div className="hidden w-full gap-2 phone:flex">
-              <button
-                className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-full border border-line-2 bg-panel px-3 text-left text-[15px] text-fg-2 hover:bg-hover aria-expanded:text-accent"
-                onClick={() => {
-                  // iOS only raises the keyboard for focus inside a tap, and the picker's own field mounts later,
-                  // so a hidden field takes focus now and hands it to the picker's field once it opens.
-                  keyboardProxy.current?.focus({ preventScroll: true });
-                  setPickerOpen('search');
-                }}
-                aria-haspopup="dialog"
-                aria-controls="model-filters"
-                aria-expanded={pickerOpen !== false}
-              >
-                <Search size={16} aria-hidden="true" className="shrink-0" />
-                <span className="flex-1 truncate">Search models</span>
-                <span className="shrink-0 text-[13px] font-[550] text-fg tabular-nums">{settings.selected.length} selected</span>
-              </button>
-              {/* Matches the picker's field, so the keyboard iOS raises for it is already the search keyboard. */}
+            <div className="hidden phone:flex">
               <input ref={keyboardProxy} aria-hidden="true" tabIndex={-1} type="search" enterKeyHint="search" autoComplete="off" autoCorrect="off"
                 autoCapitalize="off" spellCheck={false} className="pointer-events-none fixed top-0 left-0 size-px border-0 p-0 text-[16px] opacity-0" />
-              <ChartSettingsSheet phone={phone}>
+              <ChartSettingsSheet
+                phone={phone}
+                customized={customized}
+              >
                 <ChartOptionsItems settings={settings} update={update} descending={descending} pricing={pricing} scatter={scatter} ranking>
                   {/* The toolbar's Frontier and scale toggles move in here on phones. */}
                   <FrontierToggle settings={settings} update={update} wide />
@@ -376,7 +371,7 @@ function Benchmarks() {
 }
 
 /** The chart settings menu above 600px. Phones use ChartSettingsSheet. */
-function ChartOptions(props: Omit<ChartOptionsProps, 'ranking'>) {
+function ChartOptions({ customized, ...props }: Omit<ChartOptionsProps, 'ranking'> & { customized: boolean }) {
   const menu = useRef<HTMLDetailsElement>(null);
   const fittedFromClick = useRef(false);
   const [open, setOpen] = useState(false);
@@ -442,11 +437,13 @@ function ChartOptions(props: Omit<ChartOptionsProps, 'ranking'>) {
       }
     }}>
       <summary
-        className="flex size-9 cursor-pointer list-none items-center justify-center rounded-full border border-line-2 text-fg-2 group-open:border-accent group-open:text-accent hover:border-line-2 hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden"
+        aria-description={customized ? 'Custom settings active' : undefined}
+        className="relative flex size-9 cursor-pointer list-none items-center justify-center rounded-full border border-line-2 text-fg-2 group-open:border-accent group-open:text-accent hover:border-line-2 hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden"
         aria-label="Chart settings"
         title="Chart settings"
       >
         <Settings2 size={17} aria-hidden="true" />
+        {customized && <span className="absolute top-0 right-0 size-2.5 rounded-full bg-accent ring-2 ring-panel" />}
       </summary>
       <div
         className={`absolute ${side === 'below' ? 'top-[calc(100%+6px)]' : 'bottom-[calc(100%+6px)]'} right-0 z-20 flex ${props.pricing ? 'w-[344px]' : 'w-[240px]'} max-w-[calc(100vw-64px)] scroll-fade flex-col [outline:none] items-start gap-0.5 overflow-y-auto overscroll-contain rounded-xl p-2 shadow-[var(--shadow-pop)]`}
@@ -541,11 +538,11 @@ function FrontierToggle({ settings, update, wide = false }: {
         ? menuItem
         : 'inline-flex min-h-9 items-center gap-2 rounded-md px-1 text-[13px] text-fg hover:text-accent aria-pressed:text-accent'}
       aria-pressed={settings.frontier}
-      title="Highlight configurations that no other beats on both axes."
+      title="Highlight the highest scores at each budget, time or token limit."
       onClick={() => update({ frontier: !settings.frontier })}
     >
       <Selection checked={settings.frontier} />
-      Frontier
+      Show frontier
     </button>
   );
 }
@@ -561,7 +558,7 @@ function ScaleToggle({ label, linear, setLinear }: { label: string; linear: bool
 }
 
 /** A settings button that opens a bottom sheet on phones. The native dialog traps focus and closes on Escape. */
-function ChartSettingsSheet({ phone, children }: { phone: boolean; children: ReactNode }) {
+function ChartSettingsSheet({ phone, customized, children }: { phone: boolean; customized: boolean; children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   // Only a press that starts on the backdrop closes the sheet, not a drag out of it.
@@ -578,13 +575,15 @@ function ChartSettingsSheet({ phone, children }: { phone: boolean; children: Rea
     <>
       <button
         ref={button}
-        className="flex size-11 shrink-0 items-center justify-center rounded-full bg-surface text-fg-2 hover:bg-hover hover:text-fg aria-expanded:bg-accent-soft aria-expanded:text-accent"
+        className="relative flex size-11 shrink-0 items-center justify-center rounded-full border border-line-2 bg-panel text-fg-2 hover:bg-hover hover:text-fg aria-expanded:bg-accent-soft aria-expanded:text-accent"
+        aria-description={customized ? 'Custom settings active' : undefined}
         aria-label="Chart settings"
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => setOpen(true)}
       >
         <Settings2 size={18} aria-hidden="true" />
+        {customized && <span className="absolute top-0 right-0 size-2.5 rounded-full bg-accent ring-2 ring-panel" />}
       </button>
       {open && (
         <dialog

@@ -44,6 +44,17 @@ it.each([false, true])('keeps scatter coordinates, frontier and family paths on 
   }
   expect(rows).toEqual(original);
 });
+it('ranks each family by its best score and breaks ties with the lower horizontal value', () => {
+  const rows = measureScatterRows([
+    model('high', 'a', 5, 55),
+    model('low', 'a', 1, 54),
+    model('expensive', 'b', 6, 55),
+    model('cheap', 'b', 3, 55),
+  ], 'cost', false);
+  const { legend } = scatterGeometry(rows, 'cost', 960, 640, true, false);
+  expect(legend.map((row) => row.id)).toEqual(['cheap', 'high']);
+});
+
 it('keeps a zero-only linear scatter usable', () => {
   const rows = measureScatterRows([model('free', 'a', 0)], 'cost', true);
   const geometry = scatterGeometry(rows, 'cost', 390, 640, true, true);

@@ -1,12 +1,12 @@
 import { memo, useCallback, useEffect, useMemo, useRef, type MouseEvent } from 'react';
 import { taskCostLabel } from './PricingDetails';
 import { SvgLogo } from '../Logo';
-import { modelColor, shortName } from '../model-presentation';
+import { legendTint, modelColor, reasoningLevel, shortName } from '../model-presentation';
 import { format } from '../formatModel';
 import { scoreLabels, metrics, type Metric, type ScoreMetric } from '../chart-definitions';
 import type { Settings } from '../state';
 import { nearestPoint, pinHandlers, type Interactions } from './interactions';
-import { scatterGeometry, scatterLabelGutter, type ScatterGeometry, type ScatterRow } from './geometry';
+import { captionWidth, scatterGeometry, scatterLabelGutter, type ScatterGeometry, type ScatterRow } from './geometry';
 
 // The nearest center wins when transparent hit targets overlap.
 const hitRadius = 18;
@@ -82,7 +82,6 @@ const ScatterSeriesGroup = memo(function ScatterSeriesGroup({
   frontierIds,
   onFrontierFamily,
   isActiveSeries,
-  activePointId,
   pinnedPointId,
   onPointMove,
   onPointLeave,
@@ -101,7 +100,6 @@ const ScatterSeriesGroup = memo(function ScatterSeriesGroup({
   frontierIds: Set<string>;
   onFrontierFamily: boolean;
   isActiveSeries: boolean;
-  activePointId: string | null;
   pinnedPointId: string | null;
   onPointMove: (event: MouseEvent<SVGGElement>, fallback: ScatterRow) => void;
   onPointLeave: () => void;
@@ -127,7 +125,6 @@ const ScatterSeriesGroup = memo(function ScatterSeriesGroup({
       />
       {series.rows.map((model) => {
         const onFrontier = frontierIds.has(model.id);
-        const active = activePointId === model.id;
         const color = modelColor(model);
         const cx = x(model.value);
         const cy = y(model.score);
@@ -149,16 +146,6 @@ const ScatterSeriesGroup = memo(function ScatterSeriesGroup({
             onClick={(event) => onPointClick(event, model)}
           >
             <circle cx={cx} cy={cy} r={hitRadius} fill="transparent" />
-            {active && (
-              <circle
-                cx={cx}
-                cy={cy}
-                r={10}
-                fill="none"
-                stroke={color}
-                strokeWidth={2}
-              />
-            )}
             <circle
               cx={cx}
               cy={cy}
@@ -181,81 +168,79 @@ const ScatterLabelItem = memo(function ScatterLabelItem({
   width,
   right,
   labelSpacing,
-  x,
-  y,
   metric,
   frontierDim,
   isActiveLabel,
-  isPinned,
-  onHighlight,
+  resting,
+  pinned,
+  onHover,
   onTogglePin,
 }: {
   series: LabelEntry;
   width: number;
   right: number;
   labelSpacing: number;
-  x: ScatterGeometry['x'];
-  y: ScatterGeometry['y'];
   metric: Metric;
   frontierDim: boolean;
   isActiveLabel: boolean;
-  isPinned: boolean;
-  onHighlight: (family: string | null) => void;
-  onTogglePin: (model: ScatterRow) => void;
+  resting: boolean;
+  pinned: Interactions['pinned'];
+  onHover: (model: ScatterRow | null) => void;
+  onTogglePin: Interactions['togglePin'];
 }) {
-  const name = shortName(series.end);
-  const apiSuffix = metric === 'cost' && series.end.taskPricing?.basis === 'api-fallback';
+  const name = shortName(series.model);
+  const apiSuffix = metric === 'cost' && series.model.taskPricing?.basis === 'api-fallback';
   // Fit the name, plus its "(API)" suffix, inside the gutter. A truncated name keeps a full-name tooltip.
-  const compact = !series.end.codingAgent && labelSpacing < 18;
+  const compact = !series.model.codingAgent && labelSpacing < 18;
   const nameLimit = Math.max(6, Math.floor((width - right - 57 - (apiSuffix ? 32 : 0)) / (compact ? 6.6 : 7.6)));
   const labelName = name.length > nameLimit
     ? `${name.slice(0, nameLimit - 1).trimEnd()}…`
     : name;
-  const color = modelColor(series.end);
+  const color = modelColor(series.model);
+  const target = pinned ?? series.model;
+  const rowHeight = Math.min(labelSpacing, 32);
   return (
     <g
-      data-label-family={series.family}
+      data-label-family={series.model.family}
       data-label-active={isActiveLabel ? 'true' : undefined}
-      className="cursor-pointer focus-visible:opacity-100 focus-visible:[&>rect:nth-child(2)]:stroke-accent focus-visible:[&>rect:nth-child(2)]:stroke-[3]"
+      className="cursor-pointer focus-visible:opacity-100 focus-visible:[&>rect:first-child]:stroke-accent focus-visible:[&>rect:first-child]:stroke-[3]"
       opacity={frontierDim ? 0.2 : 1}
       role="button"
       tabindex={0}
-      aria-label={`Select ${series.end.codingAgent?.configuration ?? series.end.name}`}
-      onMouseEnter={() => onHighlight(series.family)}
-      onMouseLeave={() => onHighlight(null)}
-      aria-pressed={isPinned}
-      {...pinHandlers(series.end, onTogglePin)}
+      aria-label={`Select ${series.model.codingAgent?.configuration ?? series.model.name}`}
+      onMouseEnter={() => onHover(series.model)}
+      onMouseLeave={() => onHover(null)}
+      onFocus={() => onHover(series.model)}
+      onBlur={() => onHover(null)}
+      aria-pressed={Boolean(pinned)}
+      {...pinHandlers(target, onTogglePin)}
     >
-      <path
-        d={`M${x(series.end.value) + 8},${y(series.end.score)} L${right + 20},${series.y}`}
-        stroke={color}
-        strokeWidth="0.8"
-        style={{ opacity: 'var(--leader-opacity)' }}
-        fill="none"
-      />
       <rect
-        x={right + 24}
-        y={series.y - 12}
-        width={width - right - 24}
-        height={series.end.codingAgent ? 36 : 24}
-        fill="transparent"
+        x={right + 6}
+        y={series.y - rowHeight / 2}
+        width={width - right - 8}
+        height={rowHeight}
+        rx={6}
+        fill={isActiveLabel || resting ? legendTint(series.model, isActiveLabel) : 'transparent'}
+        className={isActiveLabel || resting ? undefined : '[g:hover>&]:fill-hover'}
       />
+      <circle cx={right + 16} cy={series.y} r={4} fill={color} />
       {/* Dense rows shrink the logo with the text, so neighbouring logos never touch. */}
-      <SvgLogo model={series.end} x={right + (compact ? 30 : 27)} y={series.y - (compact ? 6 : 8)} size={compact ? 12 : 18} />
+      <SvgLogo model={series.model} x={right + (compact ? 30 : 27)} y={series.y - (compact ? 6 : 9)} size={compact ? 12 : 18} />
       <text
         x={right + 53}
-        y={series.y + 4}
-        fontSize={series.end.codingAgent || compact ? 12 : 14}
+        y={series.y + 4.5}
+        fontSize={series.model.codingAgent || compact ? 12 : 14}
         fontWeight="550"
         // Mix toward the text colour so light series still pass 4.5:1 as label text.
-        style={{ fill: `color-mix(in srgb, ${color} 78%, var(--fg))` }}
+        style={{ fill: isActiveLabel || resting ? 'var(--fg)' : `color-mix(in srgb, ${color} 65%, var(--fg))` }}
       >
         {labelName !== name && <title>{name}</title>}
         {labelName}{apiSuffix && <tspan fontSize={11}> (API)</tspan>}
       </text>
-      {series.end.codingAgent && (
+      {series.model.codingAgent && (
         <text x={right + 53} y={series.y + 18} fontSize="10" fill="var(--fg-2)">
-          {series.end.codingAgent.name}, {series.end.effortLabel}
+          {series.model.codingAgent.name}, {series.model.effortLabel}
         </text>
       )}
     </g>
@@ -306,16 +291,30 @@ export const Scatter = memo(function Scatter({
     path,
   } = geometry;
 
-  const { activeModel, pinned, hover, togglePin, highlight } = interactions;
+  const { activeModel, pinned, hover, togglePin } = interactions;
   const activeFamily = activeModel?.family ?? interactions.highlighted;
-  const guide = activeModel
+  const marked = activeModel ?? (activeFamily ? null : geometry.legend[0]);
+  const guide = marked
     ? {
-        x: x(activeModel[metric]!),
-        y: y(activeModel[scoreMetric]!),
-        color: modelColor(activeModel),
+        x: x(marked[metric]!),
+        y: y(marked[scoreMetric]!),
+        color: modelColor(marked),
       }
     : null;
 
+  // Leave adjacent dots visible when reasoning levels are tightly clustered.
+  const crowded = guide && points.some((point) => point.row.id !== marked?.id &&
+    Math.hypot(point.x - guide.x, point.y - guide.y) < 18);
+  const radius = crowded ? 7 : 10;
+  // Prefer the clear side of the guide, then try above the ring near the plot edge.
+  const level = marked && reasoningLevel(marked);
+  const half = level ? captionWidth(level) / 2 : 0;
+  const caption = guide && level && [
+    { x: guide.x - half - 16, y: guide.y - 10 },
+    { x: guide.x + half + 16, y: guide.y - 10 },
+    { x: Math.max(left + half, Math.min(right - half, guide.x)), y: guide.y - 22 },
+  ].find((pos) => pos.x - half >= left && pos.x + half <= right && pos.y >= 8 &&
+    !points.some((point) => Math.abs(point.x - pos.x) < half + 6 && Math.abs(point.y - pos.y) < 12));
   const frontierPath = useMemo(() => path(frontier), [path, frontier]);
   const seriesPaths = useMemo(() => series.map((entry) => path(entry.rows)), [path, series]);
 
@@ -440,7 +439,8 @@ export const Scatter = memo(function Scatter({
         <g
           stroke={guide.color}
           strokeWidth={1}
-          strokeDasharray="6 4"
+          strokeDasharray="5 4"
+          opacity={activeModel ? 1 : 0.48}
           pointerEvents="none"
           aria-hidden="true"
         >
@@ -464,7 +464,6 @@ export const Scatter = memo(function Scatter({
               frontierIds={frontierIds}
               onFrontierFamily={frontierFamilies.has(entry.family)}
               isActiveSeries={isActiveSeries}
-              activePointId={isActiveSeries ? (activeModel?.id ?? null) : null}
               pinnedPointId={pinned?.family === entry.family ? pinned.id : null}
               onPointMove={handlePointMove}
               onPointLeave={handlePointLeave}
@@ -476,22 +475,32 @@ export const Scatter = memo(function Scatter({
           );
         })}
       </g>
+      {guide && (
+        <g transform={`translate(${guide.x},${guide.y})`} pointerEvents="none" aria-hidden="true">
+          <circle r={radius + (crowded ? 1.5 : 2.5)} fill="var(--panel)" />
+          <circle r={radius} fill="none" stroke={guide.color} strokeWidth={2} />
+          <circle r={crowded ? 4 : 5} fill={guide.color} />
+          {caption && (
+            <text x={caption.x - guide.x} y={caption.y - guide.y + 4} textAnchor="middle" fontSize={12} fontWeight={600}
+              fill="var(--fg)" stroke="var(--panel)" strokeWidth={4} paintOrder="stroke">{level}</text>
+          )}
+        </g>
+      )}
       {scatterLabelGutter(width, settings.labels) > 0 && (
         <g className={activeFamily ? 'scatter-labels-dimmed' : undefined}>
           {labels.map((entry) => (
             <ScatterLabelItem
-              key={entry.id}
+              key={entry.model.id}
               series={entry}
               width={width}
               right={right}
               labelSpacing={labelSpacing}
-              x={x}
-              y={y}
               metric={metric}
-              frontierDim={settings.frontier && !(entry.end.codingAgent ? frontierIds.has(entry.end.id) : frontierFamilies.has(entry.family))}
-              isActiveLabel={activeFamily === entry.family}
-              isPinned={pinned?.id === entry.end.id}
-              onHighlight={highlight}
+              frontierDim={settings.frontier && !(entry.model.codingAgent ? frontierIds.has(entry.model.id) : frontierFamilies.has(entry.model.family))}
+              isActiveLabel={activeFamily === entry.model.family}
+              resting={!activeFamily && marked?.id === entry.model.id}
+              pinned={pinned?.family === entry.model.family ? pinned : null}
+              onHover={scheduleHover}
               onTogglePin={togglePin}
             />
           ))}

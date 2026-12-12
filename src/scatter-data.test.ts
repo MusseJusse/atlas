@@ -37,10 +37,9 @@ it('excludes zero and missing log measurements while preserving positive coordin
   const points = scatterRows(rows, 'cost', false);
   expect(points.map((row) => row.id)).toEqual(['paid']);
   const domain = scatterDomain(points, 'cost', false);
-  expect(domain).toEqual([1.4, 2.16]);
+  expect(domain).toEqual([1.4, 2 / 0.7]);
   const x = logScale(domain, [46, 356]);
-  expect(x(points[0]!.cost!)).toBeGreaterThan(46);
-  expect(x(points[0]!.cost!)).toBeLessThan(356);
+  expect(x(points[0]!.cost!)).toBeCloseTo((46 + 356) / 2);
   expect(scatterRows([rows[0]!], 'cost', false)).toEqual([]);
 });
 

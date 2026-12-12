@@ -3,7 +3,7 @@ import { PricingDetails, taskCostLabel } from './PricingDetails';
 import { X } from 'lucide-react';
 import { Logo } from '../Logo';
 import type { Model } from '../models';
-import { modelColor, shortName } from '../model-presentation';
+import { modelColor, reasoningLevel, shortName } from '../model-presentation';
 import { format, formatModelValue } from '../formatModel';
 import { metrics, type Metric } from '../chart-definitions';
 import { formatUtcDate } from '../formatDate';
@@ -14,19 +14,21 @@ export function ConfigurationDetails({
   metric,
   pinned,
   onClose,
-  closeLabel = 'Clear selected configuration',
+  scatter = false,
   summary,
 }: {
   model: Model;
   metric: Metric;
   pinned: boolean;
   onClose: () => void;
-  closeLabel?: string;
+  scatter?: boolean;
   /** The page's headline finding for this configuration, shown before the measurements. */
   summary?: ReactNode;
 }) {
-  // Keep the active chart metric and two supporting values without duplicate rows.
-  const displayMetrics = [...new Set<Metric>(['intelligence', metric, 'cost', 'tokensTotal'])].slice(0, model.taskPricing?.basis === 'subscription' ? 2 : 3);
+  // The scatter dialog also exposes the measurements omitted from narrow readouts.
+  const displayMetrics: Metric[] = scatter
+    ? ['intelligence', 'cost', 'tokens', 'time', 'tokensTotal']
+    : [...new Set<Metric>(['intelligence', metric, 'cost', 'tokensTotal'])].slice(0, model.taskPricing?.basis === 'subscription' ? 2 : 3);
   const measurements = model.codingAgent
     ? [['Coding Agent Index v2.0', format(model.codingScore ?? null, 'intelligence')], ['Cost per task', format(model.cost, 'cost')]]
     : model.cyber
@@ -43,14 +45,14 @@ export function ConfigurationDetails({
           <button
             className="-my-3 -mr-3 flex size-11 shrink-0 items-center justify-center rounded-md text-fg-2 hover:bg-hover hover:text-accent"
             onClick={onClose}
-            aria-label={closeLabel}
+            aria-label={scatter ? 'Close configuration details' : 'Clear selected configuration'}
           >
             <X size={15} aria-hidden="true" />
           </button>
         )}
       </div>
       <div className="mt-1 flex items-baseline justify-between gap-3 text-[12px] text-fg-2">
-        <span>{model.codingAgent?.configuration ?? model.cyber?.configuration ?? (model.effort === 'none' ? 'No reasoning' : `Reasoning: ${model.effortLabel.toLowerCase()}`)}</span>
+        <span>{model.codingAgent?.configuration ?? model.cyber?.configuration ?? (model.effort === 'none' ? 'No reasoning' : `Reasoning: ${reasoningLevel(model).toLowerCase()}`)}</span>
         {!pinned && <span className="text-fg-3">Select to pin</span>}
       </div>
       {summary}

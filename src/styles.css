@@ -39,7 +39,6 @@
     --line-2: var(--lightningcss-light, #b6c9bb) var(--lightningcss-dark, #456370);
     /* Keep the grid quieter than the model paths. */
     --grid: var(--lightningcss-light, #dce5db) var(--lightningcss-dark, #203842);
-    --leader-opacity: var(--lightningcss-light, 0.45) var(--lightningcss-dark, 0.62);
     --surface: var(--lightningcss-light, #f0f3e9) var(--lightningcss-dark, #132d37);
     --accent: var(--lightningcss-light, #11664f) var(--lightningcss-dark, #65e7d2);
     --accent-soft: var(--lightningcss-light, #d8ece0) var(--lightningcss-dark, #17463f);
@@ -232,7 +231,7 @@
 
 /* Keep other paths visible for comparison when a model is highlighted. */
 .scatter-dimmed > g[data-series-family] {
-  opacity: 0.38;
+  opacity: 0.58;
 }
 .scatter-dimmed > g[data-series-family] > g[data-point] {
   opacity: 1;
@@ -242,7 +241,7 @@
   opacity: 1;
 }
 .scatter-labels-dimmed > g[data-label-family] {
-  opacity: 0.55;
+  opacity: 0.75;
 }
 .scatter-labels-dimmed > g[data-label-active='true'],
 .scatter-labels-dimmed > g[data-label-family]:focus-visible {
@@ -469,6 +468,7 @@
   gap: 0.3em;
   font-size: clamp(29px, 3.15vw, 56px);
 }
+.axis-title > span { transform: translateY(0.09em); }
 .axis-title summary {
   gap: 0.1em;
   padding: 0;
@@ -486,10 +486,18 @@
   .axis-title { font-size: 3.55vw; }
 }
 @media (width <= 600px) {
-  .summit { justify-content: flex-start; padding-top: 4px; --scene-height: clamp(122px, 33vw, 170px); }
+  .summit {
+    justify-content: flex-start;
+    padding-top: 9px;
+    /* Leave room for the plot and its readout on short phones. */
+    --scene-height: clamp(122px, 58svh - 232px, clamp(154px, 42vw, 204px));
+  }
+  .summit p { max-width: 100%; margin-top: 1px; }
   .summit::before {
     width: 100%;
-    top: 30px;
+    top: 72px;
+    background-size: 100% max(100%, 22vw);
+    background-position: center 16%;
     mask-image: linear-gradient(to bottom, transparent, black 32%);
   }
   .axis-title { position: relative; font-size: min(6.55vw, 30px); gap: 0.26em; }
@@ -502,7 +510,7 @@
 .scatter-readout {
   display: grid;
   flex: none;
-  grid-template-columns: minmax(180px, 1.5fr) 4fr 88px;
+  grid-template-columns: minmax(244px, 1.5fr) 4fr 88px;
   gap: 16px;
   align-items: center;
   padding: 16px 8px 16px 24px;

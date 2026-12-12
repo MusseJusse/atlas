@@ -146,9 +146,9 @@ test('the model picker opens from its button or the slash key and closes outside
   await expect(picker).toBeVisible();
   await expect(picker.getByRole('searchbox', { name: 'Search models' })).toBeFocused();
   await picker.getByRole('button', { name: /Gemini 4 Neon/ }).click();
-  await expect(page.locator('button[aria-controls="model-filters"]:visible')).toContainText('8 models');
+  await expect(page.locator('button[aria-controls="model-filters"]:visible')).toContainText('8 selected');
   // The click that closes the picker must not also flip the control under it.
-  const frontier = page.getByRole('button', { name: 'Frontier', exact: true });
+  const frontier = page.getByRole('button', { name: 'Show frontier', exact: true });
   const box = (await frontier.boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await expect(picker).toHaveCount(0);
@@ -753,6 +753,8 @@ test('phone scatter picker can pin a specific level and inspect it without losin
   await page.goto('/?chart=time-intelligence&selected=gpt-6-2-sol');
   const picker = page.getByRole('combobox', { name: 'Inspect configuration' });
   await picker.selectOption('gpt-6-2-sol-low');
+  const legend = page.getByRole('button', { name: 'GPT-6.2 Sol', exact: true });
+  await expect(legend).toHaveAttribute('aria-pressed', 'true');
   const pin = page.locator('[data-point="gpt-6-2-sol-low"]');
   await expect(pin).toHaveAttribute('aria-pressed', 'true');
   const readout = page.getByRole('complementary', { name: 'Selected configuration' });
@@ -766,4 +768,9 @@ test('phone scatter picker can pin a specific level and inspect it without losin
   await readout.getByRole('button', { name: 'Clear selected configuration' }).click();
   await expect(picker).toBeFocused();
   await expect(pin).toHaveAttribute('aria-pressed', 'false');
+  await expect(legend).toHaveAttribute('aria-pressed', 'false');
+  await picker.selectOption('gpt-6-2-sol-low');
+  await legend.click();
+  await expect(pin).toHaveAttribute('aria-pressed', 'false');
+  await expect(legend).toHaveAttribute('aria-pressed', 'false');
 });

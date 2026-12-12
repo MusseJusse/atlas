@@ -43,8 +43,8 @@ const colors: Record<string, [string, string]> = {
   'claude-opus-5-5': ['#ae407d', '#ef91c6'],
   'claude-fable-5-1': ['#c44b21', '#ff916d'],
   'claude-fable-5-2': ['#c44b21', '#ff916d'],
-  'claude-sonnet-5-5': ['#357732', '#91cf68'],
-  'claude-haiku-5-5': ['#89583e', '#d7a486'],
+  'claude-sonnet-5-5': ['#557615', '#aacf56'],
+  'claude-haiku-5-5': ['#00778e', '#62c8e0'],
   'gemini-4-neon': ['#2269b8', '#6eb9ff'],
   'gemini-4-carbon': ['#2c8b4f', '#52bd7a'],
   'gemini-4-hydrogen': ['#3d9e62', '#3b9a5f'],
@@ -76,6 +76,17 @@ export function modelColor(model: Model) {
   const [light, dark] = colors[model.family] ?? labColors[model.lab] ?? ['#637082', '#a4adb9'];
   return `light-dark(${light}, ${dark})`;
 }
+/** The resting leader gets a quieter tint than a selected configuration. */
+export function legendTint(model: Model, active: boolean) {
+  return `color-mix(in srgb, ${modelColor(model)} ${active ? 16 : 9}%, var(--panel))`;
+}
+
+export function reasoningLevel(model: Model) {
+  if (model.effort === 'none') return 'No reasoning';
+  const level = model.effortLabel;
+  return level === 'xhigh' ? 'Extra high' : level.charAt(0).toUpperCase() + level.slice(1);
+}
+
 /** Drops the "Claude " prefix that chart labels never show. Takes any named record, such as a changelog entry. */
 export function shortName({ name }: { name: string }) {
   // "Claude 4.5 Haiku" keeps its prefix, so a short name never starts with a number that reads as a value.

@@ -9,8 +9,6 @@ import { useMediaQuery } from './useMediaQuery';
 
 const allFamilyIds = families.map((family) => family.family);
 
-/** Closed, or open with focus on Done ('list') or in the search field ('search'). */
-export type PickerOpen = false | 'list' | 'search';
 const INITIAL_CATALOG_LIMIT = 40;
 const CATALOG_STEP = 80;
 
@@ -64,8 +62,8 @@ export const Sidebar = memo(function Sidebar({
 }: {
   settings: Settings;
   update: (patch: Partial<Settings>) => void;
-  open: PickerOpen;
-  setOpen: (open: PickerOpen) => void;
+  open: boolean;
+  setOpen: (open: boolean) => void;
   frontier: Set<string>;
   onHighlight: (id: string | null) => void;
 }) {
@@ -93,7 +91,7 @@ export const Sidebar = memo(function Sidebar({
       if (event.key === '/' && !typing && !otherDialog && !event.metaKey && !event.ctrlKey && !event.altKey) {
         event.preventDefault();
         if (open) input.current?.focus();
-        else setOpen('search');
+        else setOpen(true);
       }
       if (event.key === 'Escape' && open) {
         setOpen(false);
@@ -117,16 +115,14 @@ export const Sidebar = memo(function Sidebar({
     window.addEventListener('keydown', keyboard);
     return () => window.removeEventListener('keydown', keyboard);
   }, [open, setOpen]);
-  const opened = open !== false;
-  const startInSearch = open === 'search';
   // A layout effect, so focus moves to the picker's field before the sheet paints.
   useLayoutEffect(() => {
-    if (!opened) return;
+    if (!open) return;
     // Focus returns where it was. From inside a menu, that's the menu's button, since the menu closes below.
     const previous = document.activeElement?.closest('details[open]')?.querySelector('summary') ?? document.activeElement;
     // Menus left open would otherwise stay open behind the picker.
     for (const menu of document.querySelectorAll('details[open]')) if (menu instanceof HTMLDetailsElement) menu.open = false;
-    (startInSearch ? input.current : panel.current?.querySelector<HTMLElement>('.sheet-done'))?.focus({ preventScroll: true });
+    input.current?.focus({ preventScroll: true });
     // Fixed layers keep their height when the iOS keyboard opens, so pad the sheet by the hidden part.
     const viewport = window.visualViewport;
     const fitKeyboard = () => {
@@ -147,16 +143,14 @@ export const Sidebar = memo(function Sidebar({
       setSearch('');
       onHighlight(null);
       // Chart points and bars are SVG, so restore focus to those too. A point whose model was just removed,
-      // a trigger hidden by crossing the phone breakpoint, or a click that never focused anything (Safari)
-      // falls back to whichever picker button is showing.
+      // or a click that never focused anything (Safari), falls back to the search button.
       // The phone search button parks focus on a hidden field to raise the keyboard, so that one never counts.
       const restorable = (previous instanceof HTMLElement || previous instanceof SVGElement) && previous !== document.body
         && previous.checkVisibility() && !previous.hasAttribute('aria-hidden');
-      const trigger = [...document.querySelectorAll<HTMLElement>('[aria-controls="model-filters"]')].find((element) => element.checkVisibility());
+      const trigger = document.querySelector<HTMLElement>('[aria-controls="model-filters"]');
       (restorable ? previous : trigger)?.focus();
     };
-    // Only opening and closing move focus, so how it opened is read once and left out of the dependencies.
-  }, [opened, onHighlight]);
+  }, [open, onHighlight]);
 
   const selectedSet = useMemo(() => new Set(settings.selected), [settings.selected]);
   const deferredSelectedSet = useMemo(() => new Set(deferredSelected), [deferredSelected]);
@@ -227,7 +221,7 @@ export const Sidebar = memo(function Sidebar({
   useLayoutEffect(() => {
     panel.current?.scrollTo(0, 0);
     catalog.current?.scrollTo(0, 0);
-  }, [opened, query]);
+  }, [open, query]);
 
   useEffect(() => {
     if (!open || !hasMoreRows || typeof IntersectionObserver === 'undefined') return;
@@ -291,7 +285,7 @@ export const Sidebar = memo(function Sidebar({
                   <RotateCcw size={14} aria-hidden="true" />
                 </button>
                 <button
-                  className="sheet-done inline-flex h-9 items-center justify-center -mr-2.5 rounded-md px-2.5 text-[14px] font-[550] text-accent hover:bg-hover mobile:h-10 mobile:text-[15px] phone:h-11"
+                  className="inline-flex h-9 items-center justify-center -mr-2.5 rounded-md px-2.5 text-[14px] font-[550] text-accent hover:bg-hover mobile:h-10 mobile:text-[15px] phone:h-11"
                   onClick={() => setOpen(false)}
                 >
                   Done

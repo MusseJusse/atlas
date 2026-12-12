@@ -11,7 +11,7 @@ import {
 import { resolveChartInteraction } from './chart-interactions';
 import { useHydrated } from './useHydrated';
 import type { Model } from './models';
-import { modelColor, shortName } from './model-presentation';
+import { legendTint, modelColor, shortName } from './model-presentation';
 import { scoreLabels, metrics, resolveView, type View } from './chart-definitions';
 import { chartDescending, type Settings } from './state';
 import { Logo } from './Logo';
@@ -30,7 +30,6 @@ import {
   scatterGeometry,
   scatterLabelGutter,
   separateBarWidth,
-  type ScatterRow,
 } from './charts/geometry';
 import type { Interactions } from './charts/interactions';
 
@@ -188,10 +187,7 @@ export const Chart = memo(function Chart({
   const inspector = useRef<HTMLElement>(null);
   const pinOrigin = useRef<HTMLElement | SVGElement | null>(null);
   // The resting readout shows the highest plotted score, without pinning or dimming any series.
-  const leader = useMemo(() => prepared.scatter
-    ? prepared.rows.reduce<ScatterRow | null>((best, row) => !best || row.score > best.score ? row : best, null)
-    : null, [prepared]);
-  const readout = activeModel ?? leader;
+  const readout = activeModel ?? scatterGeo?.legend[0];
 
   useEffect(() => {
     // The readout follows every point in tab order and can be below the fold.
@@ -209,18 +205,6 @@ export const Chart = memo(function Chart({
   // Narrow plots drop direct labels, so the legend follows the measured plot width.
   // Before measuring, the viewport breakpoint reserves its height in the initial HTML.
   const showLegend = scatter && settings.labels && (!ready || scatterLabelGutter(width, true) === 0);
-  const legend = useMemo(() => {
-    if (!showLegend) return [];
-    const legendKey = (row: (typeof validRows)[number]) => (row.codingAgent ? row.id : row.family);
-    const source = prepared.scatter ? prepared.rows.toSorted((a, b) => b.score - a.score) : validRows;
-    const entries = new Map<string, (typeof validRows)[number]>();
-    for (const row of source) {
-      const key = legendKey(row);
-      if (!entries.has(key)) entries.set(key, row);
-    }
-    return [...entries.values()];
-  }, [showLegend, prepared, validRows]);
-
   const seriesCount = scatterGeo ? scatterGeo.series.length : barGeo ? barGeo.positioned.length : validRows.length;
 
   function closeOnBackground(event: MouseEvent<SVGSVGElement>) {
@@ -255,7 +239,7 @@ export const Chart = memo(function Chart({
       }}
     >
       <div
-        className={`relative min-h-0 flex-1 phone:h-[clamp(285px,42svh,430px)] phone:flex-none ${!scatter && (!ready || validRows.length > 0) ? 'phone:pointer-events-none phone:invisible phone:absolute phone:h-px phone:w-full' : ''}`}
+        className={`relative min-h-0 flex-1 phone:h-[clamp(212px,min(42svh,100svh-348px),430px)] phone:flex-none ${!scatter && (!ready || validRows.length > 0) ? 'phone:pointer-events-none phone:invisible phone:absolute phone:h-px phone:w-full' : ''}`}
         ref={ref}
       >
         {ready &&
@@ -377,15 +361,15 @@ export const Chart = memo(function Chart({
         </div>
       )}
       {showLegend && (
-        <div className={`${ready ? 'grid' : 'hidden plot-mobile:grid'} grid-cols-2 gap-x-3 gap-y-0.5 pt-2.5`}>
-          {legend.map((model) => (
+        <div className={`${ready ? 'grid' : 'hidden plot-mobile:grid'} grid-cols-2 gap-x-2 pt-2`}>
+          {scatterGeo?.legend.map((model) => (
             <button
-              className="-mx-1.5 flex min-h-8 min-w-0 items-center gap-[7px] phone:min-h-11 rounded-md px-1.5 text-left text-[13px] leading-tight font-[550] text-fg aria-pressed:bg-accent-soft aria-pressed:text-accent"
+              className="flex min-h-8 min-w-0 items-center gap-1.5 phone:min-h-11 rounded-md px-2 text-left text-[13px] max-[350px]:text-[12px] leading-tight font-[550] text-fg hover:bg-hover"
+              style={{ background: readout?.family === model.family ? legendTint(model, Boolean(activeModel)) : undefined }}
               key={model.codingAgent ? model.id : model.family}
               aria-label={model.codingAgent?.configuration}
-              // Pressed only when this entry's own configuration is pinned, so pressing it again always unpins.
-              aria-pressed={interactions.pinned?.id === model.id}
-              onClick={() => interactions.togglePin(model)}
+              aria-pressed={pinned?.family === model.family}
+              onClick={() => handleTogglePin(pinned?.family === model.family ? pinned : model)}
             >
               <Logo model={model} />
               {/* Labs share logos, so the swatch is what matches a row to its line. */}

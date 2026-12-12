@@ -44,7 +44,7 @@ export function scatterGeometry(
   const left = mobile ? 46 : 64;
   const right = width - (scatterLabelGutter(width, labelsEnabled) || 24);
   const top = 30;
-  const bottom = Math.max(130, height - 60);
+  const bottom = Math.max(130, height - (mobile ? 46 : 60));
   const domain = scatterDomain(rows, metric, linear);
   const x = linear
     ? linearScale(domain, [left, right], { nice: true })
@@ -72,33 +72,24 @@ export function scatterGeometry(
     }
     list.push(row);
   }
+  // Rank the picker and both legends by each family's best score. Break ties on the horizontal axis.
+  const compare = (a: ScatterRow, b: ScatterRow) => b.score - a.score || a.value - b.value;
   const series = [...grouped].map(([id, list]) => ({
     id,
     family: list[0]!.family,
+    best: list.reduce((best, row) => compare(row, best) < 0 ? row : best),
     rows: list.length > 1 ? list.toSorted((a, b) => a.effortOrder - b.effortOrder) : list,
-  }));
+  })).sort((a, b) => compare(a.best, b.best));
   const points = rows.map((row) => ({ row, x: x(row.value), y: y(row.score) }));
-  const labelPositions = series
-    .map((entry) => ({ ...entry, end: entry.rows.at(-1)! }))
-    .sort((a, b) => y(a.end.score) - y(b.end.score));
+  const legend = series.map((entry) => entry.best);
   const agentLabels = rows.some((row) => row.codingAgent);
   // Labels never pack tighter than a readable row: 40px for two-line agent labels, 14px for model labels,
   // which drop to 12px below 18px rows. Denser selections label every nth series; every point stays interactive.
   const labelCapacity = Math.max(1, Math.floor((bottom - top) / (agentLabels ? 40 : 14)) + 1);
-  const labelStep = Math.ceil(labelPositions.length / labelCapacity);
-  const visibleLabels = labelPositions.filter((_, index) => index % Math.max(1, labelStep) === 0);
-  const labelSpacing = Math.min(agentLabels ? 40 : 24, (bottom - top) / Math.max(1, visibleLabels.length - 1));
-  let lastY = top - labelSpacing;
-  const labels = visibleLabels.map((entry) => {
-    lastY = Math.max(y(entry.end.score), lastY + labelSpacing);
-    return { ...entry, y: lastY };
-  });
-  let nextY = bottom + labelSpacing;
-  for (let i = labels.length - 1; i >= 0; i--) {
-    const label = labels[i]!;
-    label.y = Math.min(label.y, nextY - labelSpacing);
-    nextY = label.y;
-  }
+  const labelStep = Math.max(1, Math.ceil(legend.length / labelCapacity));
+  const visibleLabels = legend.filter((_, index) => index % labelStep === 0);
+  const labelSpacing = Math.min(agentLabels ? 40 : 34, (bottom - top) / Math.max(1, visibleLabels.length - 1));
+  const labels = visibleLabels.map((model, index) => ({ model, y: top + index * labelSpacing }));
   const tickSteps = (targets: number[]) => x.ticks(mobile ? 4 : 10).filter((value) => {
     if (linear) return true;
     const significant = value / 10 ** Math.floor(Math.log10(value));
@@ -137,6 +128,7 @@ export function scatterGeometry(
     frontierFamilies,
     series,
     points,
+    legend,
     labels,
     labelSpacing,
     logTicks,
