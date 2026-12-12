@@ -1,23 +1,6 @@
-import type { Model } from './data/schema';
+import { metrics, type Metric } from './formatModel';
 
-type Measurement = {
-  [Key in keyof Model]-?: NonNullable<Model[Key]> extends number ? Key : never;
-}[keyof Model];
-
-export const metrics = {
-  cost: { label: 'Cost per task', unit: 'USD', higherIsBetter: false },
-  intelligence: { label: 'Intelligence index', unit: 'Intelligence index', higherIsBetter: true },
-  time: { label: 'Time per task', unit: 'Output generation time', higherIsBetter: false },
-  tokens: { label: 'Tokens per task', unit: 'output tokens', higherIsBetter: false },
-  tokensTotal: { label: 'Total tokens', unit: 'Output tokens, full index run', higherIsBetter: false },
-  costTotal: { label: 'Total cost', unit: 'USD, full index run', higherIsBetter: false },
-  speed: { label: 'Output speed', unit: 'output tokens/s', higherIsBetter: true },
-} as const satisfies Partial<Record<Measurement, {
-  label: string;
-  unit: string;
-  higherIsBetter: boolean;
-}>>;
-export type Metric = keyof typeof metrics;
+export { metrics, type Metric };
 
 export type ScoreMetric = 'intelligence' | 'codingScore' | 'cyberScore';
 export const scoreLabels = {

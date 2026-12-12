@@ -77,7 +77,7 @@ export function ChoiceMenu<Id extends string>({
     <details
       ref={menu}
       data-choice-menu="true"
-      className={`group relative ${full ? 'w-full' : 'shrink-0 phone:min-w-0 phone:shrink'}`}
+      className={full ? 'choice choice-full' : 'choice'}
       onToggle={(event) => setOpen(event.currentTarget.open)}
       onClickCapture={(event) => {
         if (!menu.current?.open && event.target instanceof Element && event.target.closest('summary')) warm?.();
@@ -102,8 +102,8 @@ export function ChoiceMenu<Id extends string>({
         onTouchStart={warm}
       >
         {/* Two menus share a phone row, so a long label truncates instead of wrapping the row. */}
-        {full ? <span className="flex min-w-0 flex-1 items-center gap-1.5">{children ?? label}</span> : children ?? <span className="truncate">{label}</span>}
-        <ChevronDown size={14} aria-hidden="true" className="shrink-0 text-fg-2 group-open:rotate-180 group-open:text-accent" />
+        {full ? <span className="choice-lbl-full">{children ?? label}</span> : children ?? <span className="choice-lbl">{label}</span>}
+        <ChevronDown size={14} aria-hidden="true" className="choice-chev" />
       </summary>
       {open && Panel && (
         <Panel

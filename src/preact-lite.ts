@@ -1,34 +1,35 @@
 import { createElement, options, type ComponentType } from 'preact';
 import type { FC } from 'react';
 
-const svgPropMap: Record<string, string> = {
-  strokeWidth: 'stroke-width',
-  strokeLinecap: 'stroke-linecap',
-  strokeLinejoin: 'stroke-linejoin',
-  strokeDasharray: 'stroke-dasharray',
-  strokeOpacity: 'stroke-opacity',
-  fillOpacity: 'fill-opacity',
-  textAnchor: 'text-anchor',
-  pointerEvents: 'pointer-events',
-  fontSize: 'font-size',
-  fontWeight: 'font-weight',
-  dominantBaseline: 'dominant-baseline',
-  clipPath: 'clip-path',
-  fillRule: 'fill-rule',
-  clipRule: 'clip-rule',
-};
-
+const svgAttr = /^(?:stroke|fill|text|font|clip|dominant|pointer)[A-Z]/;
+const upper = /[A-Z]/g;
 const unitless = /^(?:opacity|zIndex|flex|flexGrow|flexShrink|fontWeight|lineHeight|order|zoom|fillOpacity|strokeOpacity)$/;
+const nonTextInput = /^(?:checkbox|radio|file)$/;
 
 const prevVnode = options.vnode;
 options.vnode = (vnode) => {
   if (typeof vnode.type === 'string' && vnode.props) {
+    const type = vnode.type;
     const props = vnode.props as Record<string, unknown>;
+    if ((type === 'input' || type === 'textarea') && props.onChange && !props.onInput && !nonTextInput.test(String(props.type ?? ''))) {
+      props.onInput = props.onChange;
+      delete props.onChange;
+    }
+    if (props.onFocus && !props.onFocusIn) {
+      props.onFocusIn = props.onFocus;
+      delete props.onFocus;
+    }
+    if (props.onBlur && !props.onFocusOut) {
+      props.onFocusOut = props.onBlur;
+      delete props.onBlur;
+    }
     for (const key in props) {
-      const mapped = svgPropMap[key];
-      if (mapped !== undefined && !(mapped in props)) {
-        props[mapped] = props[key];
-        delete props[key];
+      if (svgAttr.test(key)) {
+        const mapped = key.replace(upper, '-$&').toLowerCase();
+        if (!(mapped in props)) {
+          props[mapped] = props[key];
+          delete props[key];
+        }
       }
     }
     const style = props.style;
@@ -58,4 +59,31 @@ export function memo<P extends object>(Comp: FC<P>): FC<P> {
   }
   (Memoed as unknown as { prototype: { isReactComponent: boolean } }).prototype.isReactComponent = true;
   return Memoed as unknown as FC<P>;
+}
+
+const runTransition = (callback: () => void) => {
+  callback();
+};
+
+export function useDeferredValue<T>(value: T): T {
+  return value;
+}
+
+export function useTransition(): [boolean, (callback: () => void) => void] {
+  return [false, runTransition];
+}
+
+export function flushSync<R>(callback: () => R): R {
+  let flush: (() => void) | undefined;
+  const prev = options.debounceRendering;
+  options.debounceRendering = (cb) => {
+    flush = cb;
+  };
+  try {
+    const result = callback();
+    if (flush) flush();
+    return result;
+  } finally {
+    options.debounceRendering = prev;
+  }
 }

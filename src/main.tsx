@@ -1,7 +1,7 @@
 import { hydrate, render } from 'preact';
 import './preact-lite';
 import { App } from './App';
-import { preloadBenchmarkSearch, preloadPage } from './routes';
+import { preloadPage } from './routes';
 import './styles.css';
 
 const root = document.getElementById('root');
@@ -27,24 +27,15 @@ try {
 }
 
 const initialPage = new URLSearchParams(location.search).get('page');
-const initialPreload = preloadPage(initialPage) ?? (initialPage === null ? preloadBenchmarkSearch(location.search) : null);
+const canHydrate = initialPage === null && !location.search && defaultTheme && root.hasChildNodes();
 
-if (initialPreload) {
-  // Load the requested secondary route or deep-linked chart/data chunks before mounting
-  // so it renders directly without flashing the prerendered default view.
-  void initialPreload
-    .catch(() => {})
-    .finally(() => {
-      // Remove prerendered Benchmarks markup before revealing #root so slow frames never flash the wrong shell.
+void (preloadPage(initialPage, location.search) ?? Promise.resolve())
+  .catch(() => {})
+  .finally(() => {
+    delete document.documentElement.dataset.routePending;
+    if (canHydrate) hydrate(app, root);
+    else {
       root.replaceChildren();
-      delete document.documentElement.dataset.routePending;
       render(app, root);
-    });
-} else {
-  delete document.documentElement.dataset.routePending;
-  if (root.hasChildNodes() && !location.search && defaultTheme) hydrate(app, root);
-  else {
-    root.replaceChildren();
-    render(app, root);
-  }
-}
+    }
+  });

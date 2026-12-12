@@ -112,7 +112,7 @@ const ScatterSeriesGroup = memo(function ScatterSeriesGroup({
     <g
       data-series-family={series.family}
       data-series-active={isActiveSeries ? 'true' : undefined}
-      className="[&:has(:focus-visible)]:opacity-100"
+      className="scatter-series"
     >
       <path
         d={pathD}
@@ -134,7 +134,7 @@ const ScatterSeriesGroup = memo(function ScatterSeriesGroup({
             tabindex={0}
             aria-label={`${model.codingAgent?.configuration ?? `${model.name}, ${model.effortLabel}`}, ${metric === 'cost' ? taskCostLabel(model) : metrics[metric].label} ${format(model[metric] ?? null, metric)}, ${scoreLabels[scoreMetric]} ${format(model.score, 'intelligence')}`}
             aria-pressed={pinnedPointId === model.id}
-            className="cursor-pointer focus-visible:[&>circle:last-child]:stroke-accent focus-visible:[&>circle:last-child]:stroke-[3] mobile:focus-visible:[outline:none]"
+            className="scatter-pt"
             opacity={frontierEnabled && !onFrontier && !isActiveSeries ? 0.15 : 1}
             data-point={model.id}
             onMouseMove={(event) => onPointMove(event, model)}
@@ -212,7 +212,7 @@ const ScatterLabelItem = memo(function ScatterLabelItem({
     <g
       data-label-family={series.family}
       data-label-active={isActiveLabel ? 'true' : undefined}
-      className="cursor-pointer focus-visible:opacity-100 focus-visible:[&>rect:nth-child(2)]:stroke-accent focus-visible:[&>rect:nth-child(2)]:stroke-[3]"
+      className="scatter-lbl"
       opacity={frontierDim ? 0.2 : 1}
       role="button"
       tabindex={0}

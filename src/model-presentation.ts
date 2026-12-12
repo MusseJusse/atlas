@@ -1,15 +1,10 @@
 import type { Model } from './data/schema.ts';
+import { defaultSelected } from './default-selected.ts';
+
+export { defaultSelected };
 
 export const frontierFamilies = [
-  'gpt-6-3-astra',
-  'gpt-6-2-sol',
-  'gpt-6-1-terra',
-  'gpt-6-luna',
-  'claude-haiku-5-5',
-  'claude-sonnet-5-5',
-  'claude-opus-5-5',
-  'claude-fable-5-2',
-  'gemini-4-neon',
+  ...defaultSelected,
   'gemini-4-carbon',
   'gemini-4-hydrogen',
   'grok-4-7',
@@ -23,14 +18,6 @@ export const notableFamilies = [
   'inkling-2-mini',
   'amazon-ergo',
 ];
-// These Frontier models load unselected.
-const defaultOff = new Set([
-  'gemini-4-carbon',
-  'gemini-4-hydrogen',
-  'grok-4-7',
-  'muse-wonder-full',
-]);
-export const defaultSelected = frontierFamilies.filter((id) => !defaultOff.has(id));
 // Each lab's ramp gives its flagship the most contrast: darkest in light mode, lightest in dark mode.
 // The OpenAI graphite stops short of white in dark mode so it doesn't outweigh other labs.
 const colors: Record<string, [string, string]> = {
@@ -66,8 +53,4 @@ export function modelColor(model: Model) {
   const [light, dark] = modelColorPair(model);
   return `light-dark(${light}, ${dark})`;
 }
-/** Drops the "Claude " prefix that chart labels never show. Takes any named record, such as a changelog entry. */
-export function shortName({ name }: { name: string }) {
-  // "Claude 4.5 Haiku" keeps its prefix, so a short name never starts with a number that reads as a value.
-  return name.replace(/^Claude (?=[A-Za-z])/, '');
-}
+export { shortName } from './formatModel.ts';

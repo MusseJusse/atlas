@@ -10,6 +10,30 @@ export default defineConfig({
   oxc: { jsx },
   build: {
     modulePreload: { polyfill: false },
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              name: 'core',
+              test: /(?:rolldown\/runtime|node_modules\/preact|src\/(?:SiteHeader|Brand|Icons|formatModel|formatDate|segments|useHydrated|usePage|preact-lite|default-selected|routes)\.[tj]sx?$)/,
+            },
+            {
+              name: 'controls',
+              test: /src\/(?:ChoiceMenu|Selection|useMediaQuery|Logo|pricing-store|model-presentation|charts\/interactions)\.[tj]sx?$/,
+            },
+            {
+              name: 'benchmarks',
+              test: /(?:virtual:benchmarks-core|src\/(?:Benchmarks|Charts|catalog-store|state|scales|chart-definitions|charts\/(?:Scatter|scatter-geometry|lazy-views))\.[tj]sx?$)/,
+            },
+            {
+              name: 'card',
+              test: /src\/charts\/(?:ConfigurationDetails|card-placement|PricingDetails)\.[tj]sx?$/,
+            },
+          ],
+        },
+      },
+    },
   },
   // Pre-bundle Preact so the app and the Prefresh runtime share one instance in dev.
   optimizeDeps: { include: ['preact'] },

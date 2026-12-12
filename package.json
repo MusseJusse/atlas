@@ -20,7 +20,6 @@
   },
   "packageManager": "pnpm@12.4.1",
   "dependencies": {
-    "d3-array": "^3.2.4",
     "preact": "^11.2.0",
     "react": "npm:@preact/compat@^18.3.2",
     "react-dom": "npm:@preact/compat@^18.3.2"
@@ -29,7 +28,6 @@
     "@playwright/test": "^1.64.1",
     "@prefresh/vite": "^4.0.1",
     "@tailwindcss/vite": "^4.3.3",
-    "@types/d3-array": "^3.2.2",
     "@types/d3-scale": "^4.0.9",
     "@types/node": "^26.6.5",
     "@types/react": "^19.3.0",

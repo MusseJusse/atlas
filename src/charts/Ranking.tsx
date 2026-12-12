@@ -1,4 +1,6 @@
-import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import type { CSSProperties, RefObject } from 'react';
+import { memo } from '../preact-lite';
 import { ChevronDown } from '../Icons';
 import './chart-extras.css';
 import { Logo } from '../Logo';

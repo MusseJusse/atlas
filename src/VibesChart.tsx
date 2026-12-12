@@ -1,5 +1,11 @@
-import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, type MutableRefObject } from 'react';
-import { ChevronLeft, ChevronRight, RotateCcw } from './IconsExtra';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'preact/hooks';
+import type { MutableRefObject } from 'react';
+import { memo } from './preact-lite';
+import { Icon, type IconProps } from './Icons';
+
+const ChevronLeft = (p: IconProps) => <Icon {...p}><path d="m15 18-6-6 6-6" /></Icon>;
+const ChevronRight = (p: IconProps) => <Icon {...p}><path d="m9 18 6-6-6-6" /></Icon>;
+const RotateCcw = (p: IconProps) => <Icon {...p}><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5" /></Icon>;
 import { axisDefinitions, type ResolvedVibeModel, type VibeLabelPlacement } from './data/vibes';
 import { format } from './formatModel';
 import { modelColor, shortName } from './model-presentation';

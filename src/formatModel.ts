@@ -1,5 +1,29 @@
-import type { Model } from './data/schema';
-import type { Metric } from './chart-definitions';
+import type { Model } from './data/schema.ts';
+
+type Measurement = {
+  [Key in keyof Model]-?: NonNullable<Model[Key]> extends number ? Key : never;
+}[keyof Model];
+
+export const metrics = {
+  cost: { label: 'Cost per task', unit: 'USD', higherIsBetter: false },
+  intelligence: { label: 'Intelligence index', unit: 'Intelligence index', higherIsBetter: true },
+  time: { label: 'Time per task', unit: 'Output generation time', higherIsBetter: false },
+  tokens: { label: 'Tokens per task', unit: 'output tokens', higherIsBetter: false },
+  tokensTotal: { label: 'Total tokens', unit: 'Output tokens, full index run', higherIsBetter: false },
+  costTotal: { label: 'Total cost', unit: 'USD, full index run', higherIsBetter: false },
+  speed: { label: 'Output speed', unit: 'output tokens/s', higherIsBetter: true },
+} as const satisfies Partial<Record<Measurement, {
+  label: string;
+  unit: string;
+  higherIsBetter: boolean;
+}>>;
+export type Metric = keyof typeof metrics;
+
+/** Drops the "Claude " prefix that chart labels never show. Takes any named record, such as a changelog entry. */
+export function shortName({ name }: { name: string }) {
+  // "Claude 4.5 Haiku" keeps its prefix, so a short name never starts with a number that reads as a value.
+  return name.replace(/^Claude (?=[A-Za-z])/, '');
+}
 
 // Intl construction dominates repeated chart formatting. There are only a few precision pairs.
 const numberFormats = new Map<number, Intl.NumberFormat>();

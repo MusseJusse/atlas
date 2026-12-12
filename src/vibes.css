@@ -3,8 +3,6 @@
 @import 'tailwindcss/utilities.css' layer(utilities) source(none);
 @source './Vibes.tsx';
 @source './VibesChart.tsx';
-@source './charts/ConfigurationDetails.tsx';
-@source './charts/PricingDetails.tsx';
 
 .configuration-details {
   position: absolute;

@@ -113,8 +113,8 @@ export function firstPaint(): Plugin {
         });
         let markup: string;
         try {
-          const { App } = await server.ssrLoadModule('/src/App.tsx') as typeof import('../src/App');
-          markup = renderToString(createElement(App));
+          const { Benchmarks } = await server.ssrLoadModule('/src/Benchmarks.tsx') as typeof import('../src/Benchmarks');
+          markup = renderToString(createElement(Benchmarks));
         } finally {
           await server.close();
         }

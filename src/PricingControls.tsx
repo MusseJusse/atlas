@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId } from 'preact/hooks';
 import type { Settings } from './state';
 import { subscriptionProviders, subscriptionSource } from './data/subscriptions';
 import { formatUtcDate } from './formatDate';

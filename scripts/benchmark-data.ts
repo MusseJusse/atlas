@@ -48,7 +48,10 @@ function dictionary<Row, Field extends keyof Row>(rows: readonly Row[], fields: 
  * a family's effort rows, so each distinct tuple is stored once. Most ids are `family` or
  * `family-effort`, so those are stored as 0 or 1 instead of the string.
  */
-function encodeSnapshot(models: readonly SnapshotModel[]) {
+function encodeSnapshot(
+  models: readonly SnapshotModel[],
+  measures: readonly (typeof measureFields)[number][] = measureFields,
+) {
   const labs = dictionary(models, labFields);
   const families = dictionary(
     models.map((model, row) => ({
@@ -63,12 +66,15 @@ function encodeSnapshot(models: readonly SnapshotModel[]) {
   const ids = models.map((model) =>
     model.id === model.family ? 0 : model.id === `${model.family}-${model.effort}` ? 1 : model.id,
   );
-  const rows = [families.index, efforts.index, ids, ...measureFields.map((field) => models.map((model) => model[field]))];
+  const rows = [families.index, efforts.index, ids, ...measures.map((field) => models.map((model) => model[field]))];
   return [labs.columns, families.columns, efforts.columns, rows] as const;
 }
 
 /** Module source that rebuilds `Snapshot['models']` from `encodeSnapshot` output in one pass. */
-function snapshotModule(snapshot: BenchmarkSnapshot) {
+function snapshotModule(
+  snapshot: BenchmarkSnapshot,
+  measures: readonly (typeof measureFields)[number][] = measureFields,
+) {
   const fieldAt = (fields: readonly string[], table: string, row: string) =>
     fields.map((field, column) => `${field}:${table}[${column}][${row}]`);
   const props = [
@@ -77,9 +83,9 @@ function snapshotModule(snapshot: BenchmarkSnapshot) {
     ...flagFields.map((field, column) => `${field}:f[${familyFields.length + column}][a]===1`),
     ...fieldAt(labFields, 'l', 'k'),
     ...fieldAt(effortFields, 'e', 'b'),
-    ...measureFields.map((field, column) => `${field}:r[${column + 3}][i]`),
+    ...measures.map((field, column) => `${field}:r[${column + 3}][i]`),
   ];
-  return `const [l, f, e, r] = JSON.parse(${JSON.stringify(JSON.stringify(encodeSnapshot(snapshot.models)))});
+  return `const [l, f, e, r] = JSON.parse(${JSON.stringify(JSON.stringify(encodeSnapshot(snapshot.models, measures)))});
 const n = r[0].length;
 const models = new Array(n);
 for (let i = 0; i < n; i++) {
@@ -93,6 +99,21 @@ export default {
 };`;
 }
 
+function roundArchivePair(
+  before: string | number | boolean | null,
+  after: string | number | boolean | null,
+): [string | number | boolean | null, string | number | boolean | null] {
+  if (typeof before !== 'number' && typeof after !== 'number') return [before, after];
+  const r = (v: string | number | boolean | null, p: number) =>
+    typeof v === 'number' && !Number.isInteger(v) ? Number(v.toPrecision(p)) : v;
+  for (let p = 5; p <= 8; p++) {
+    const rb = r(before, p);
+    const ra = r(after, p);
+    if (rb !== ra || before === after) return [rb, ra];
+  }
+  return [before, after];
+}
+
 function encodeUpdatedArchive(history: ChangeHistory) {
   const strings: string[] = [];
   const indexOf = new Map<string, number>();
@@ -104,28 +125,96 @@ function encodeUpdatedArchive(history: ChangeHistory) {
     indexOf.set(value, id);
     return id;
   };
+  const models: [number, number, number][] = [];
+  const modelOf = new Map<string, number>();
+  const internModel = (id: string, name: string, effortLabel: string) => {
+    const key = `${id}\0${name}\0${effortLabel}`;
+    const existing = modelOf.get(key);
+    if (existing !== undefined) return existing;
+    const idx = models.length;
+    models.push([intern(id), intern(name), intern(effortLabel)]);
+    modelOf.set(key, idx);
+    return idx;
+  };
   const encodeValue = (value: string | number | boolean | null) =>
     typeof value === 'string' ? [intern(value)] : value;
 
-  const batches: [string, [number, number, number, [number, unknown, unknown][]][]][] = [];
+  const batches: [string, number][] = [];
+  const mCol: number[] = [];
+  const fCount: number[] = [];
+  const fCol: number[] = [];
+  const bCol: unknown[] = [];
+  const aCol: unknown[] = [];
   for (const batch of history.updates) {
     const updated = batch.changes.filter((change) => change.kind === 'updated');
     if (updated.length === 0) continue;
-    batches.push([
-      batch.checkedAt,
-      updated.map((change) => [
-        intern(change.id),
-        intern(change.name),
-        intern(change.effortLabel),
-        change.fields.map((field) => [
-          intern(field.field),
-          encodeValue(field.before),
-          encodeValue(field.after),
-        ]),
-      ]),
-    ]);
+    batches.push([batch.checkedAt, updated.length]);
+    for (const change of updated) {
+      mCol.push(internModel(change.id, change.name, change.effortLabel));
+      fCount.push(change.fields.length);
+      for (const field of change.fields) {
+        fCol.push(intern(field.field));
+        const [rb, ra] = roundArchivePair(field.before, field.after);
+        bCol.push(encodeValue(rb));
+        aCol.push(encodeValue(ra));
+      }
+    }
   }
-  return { s: strings, b: batches };
+  return { s: strings, m: models, t: batches, r: [mCol, fCount, fCol, bCol, aCol] };
+}
+
+function summaryChangelogModule(history: ChangeHistory) {
+  const strings: string[] = [];
+  const indexOf = new Map<string, number>();
+  const intern = (value: string) => {
+    const existing = indexOf.get(value);
+    if (existing !== undefined) return existing;
+    const index = strings.length;
+    strings.push(value);
+    indexOf.set(value, index);
+    return index;
+  };
+  const updates = history.updates.map((batch) => {
+    let added = 0;
+    let updated = 0;
+    let removed = 0;
+    const changes: unknown[] = [];
+    for (const change of batch.changes) {
+      if (change.kind === 'added') {
+        added++;
+        const tuple: unknown[] = [change.id, intern(change.name), intern(change.effortLabel)];
+        if (change.fields.length) tuple.push(0, change.fields);
+        changes.push(tuple);
+      } else if (change.kind === 'removed') {
+        removed++;
+        const tuple: unknown[] = [change.id, intern(change.name), intern(change.effortLabel), 1];
+        if (change.fields.length) tuple.push(change.fields);
+        changes.push(tuple);
+      } else {
+        updated++;
+      }
+    }
+    return [batch.checkedAt, batch.previousFetchedAt, batch.fetchedAt, added, updated, removed, changes];
+  });
+  return `const [s, u] = JSON.parse(${JSON.stringify(JSON.stringify([strings, updates]))});
+export default {
+  source: ${JSON.stringify(history.source)},
+  baselineFetchedAt: ${JSON.stringify(history.baselineFetchedAt)},
+  archiveSplit: true,
+  updates: u.map(([c, p, f, a, d, r, g]) => ({
+    checkedAt: c,
+    previousFetchedAt: p,
+    fetchedAt: f,
+    counts: { added: a, updated: d, removed: r },
+    changes: g.map((x) => ({
+      id: x[0],
+      name: s[x[1]],
+      effortLabel: s[x[2]],
+      kind: x[3] === 1 ? 'removed' : 'added',
+      fields: x[4] || [],
+    })),
+  })),
+};`;
 }
 
 /** Bundle validated data as compact JSON literals that parse fast, and split the changelog archive into its own asset. */
@@ -184,36 +273,7 @@ export function benchmarkData(): Plugin {
       if (id === historyId) {
         this.addWatchFile(fileURLToPath(historySource));
         const history = historySchema.parse(JSON.parse(await readFile(historySource, 'utf8')));
-        const summary = {
-          source: history.source,
-          baselineFetchedAt: history.baselineFetchedAt,
-          archiveSplit: true,
-          updates: history.updates.map((batch) => {
-            let added = 0;
-            let updated = 0;
-            let removed = 0;
-            const changes = [];
-            for (const change of batch.changes) {
-              if (change.kind === 'added') {
-                added++;
-                changes.push(change);
-              } else if (change.kind === 'removed') {
-                removed++;
-                changes.push(change);
-              } else {
-                updated++;
-              }
-            }
-            return {
-              checkedAt: batch.checkedAt,
-              previousFetchedAt: batch.previousFetchedAt,
-              fetchedAt: batch.fetchedAt,
-              counts: { added, updated, removed },
-              changes,
-            };
-          }),
-        };
-        return `export default JSON.parse(${JSON.stringify(JSON.stringify(summary))});`;
+        return summaryChangelogModule(history);
       }
       if (id === historyArchiveUrlId) {
         this.addWatchFile(fileURLToPath(historySource));
@@ -228,23 +288,24 @@ export function benchmarkData(): Plugin {
         }
         return `export default "/@changelog-archive.json";`;
       }
+      const roundModel = (m: SnapshotModel): SnapshotModel => {
+        const round = (v: number | null) => (v === null || Number.isInteger(v) ? v : Number(v.toPrecision(6)));
+        return {
+          ...m,
+          intelligence: round(m.intelligence),
+          cost: round(m.cost),
+          costTotal: round(m.costTotal),
+          tokens: round(m.tokens),
+          tokensTotal: round(m.tokensTotal),
+          speed: round(m.speed),
+          time: round(m.time),
+        };
+      };
       if (id === coreModuleId) {
         this.addWatchFile(fileURLToPath(source));
         const snap = await loadSnapshot();
         const defaultSet = new Set(defaultSelected);
-        const round = (v: number | null) => (v === null || Number.isInteger(v) ? v : Number(v.toPrecision(6)));
-        const coreModels = snap.models
-          .filter((model) => defaultSet.has(model.family))
-          .map((m) => ({
-            ...m,
-            intelligence: round(m.intelligence),
-            cost: round(m.cost),
-            costTotal: round(m.costTotal),
-            tokens: round(m.tokens),
-            tokensTotal: round(m.tokensTotal),
-            speed: round(m.speed),
-            time: round(m.time),
-          }));
+        const coreModels = snap.models.filter((model) => defaultSet.has(model.family)).map(roundModel);
         return snapshotModule({ ...snap, models: coreModels });
       }
       if (id === efficiencyModuleId) {
@@ -253,7 +314,10 @@ export function benchmarkData(): Plugin {
         const recordIds = new Set(
           efficiencySeries(snap.models).flatMap((line) => line.points.map((point) => point.model.id)),
         );
-        return snapshotModule({ ...snap, models: snap.models.filter((model) => recordIds.has(model.id)) });
+        return snapshotModule(
+          { ...snap, models: snap.models.filter((model) => recordIds.has(model.id)).map(roundModel) },
+          ['intelligence', 'cost'],
+        );
       }
       if (id === vibesModuleId) {
         this.addWatchFile(fileURLToPath(source));
@@ -261,7 +325,7 @@ export function benchmarkData(): Plugin {
         const vibeSet = new Set(vibeModels.map((entry) => entry.family));
         return snapshotModule({
           ...snap,
-          models: snap.models.filter((model) => vibeSet.has(model.family) && model.effort === 'high'),
+          models: snap.models.filter((model) => vibeSet.has(model.family) && model.effort === 'high').map(roundModel),
         });
       }
       if (id !== moduleId) return;

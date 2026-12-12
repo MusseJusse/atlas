@@ -210,28 +210,26 @@ export const Chart = memo(function Chart({
   return (
     <div
       ref={container}
-      className="relative flex min-h-0 min-w-0 flex-1 flex-col"
+      className="chart-wrap"
       onPointerEnter={!inspector ? () => void loadInspector().then(setInspector).catch(() => {}) : undefined}
       onKeyDown={(event) => {
         if (event.key === 'Escape') clearSelection();
       }}
     >
       <div
-        className={`relative min-h-0 flex-1 phone:aspect-[1/1.2] phone:flex-none ${!scatter && (!ready || validRows.length > 0) ? 'phone:pointer-events-none phone:invisible phone:absolute phone:h-px phone:w-full phone:aspect-auto' : ''}`}
+        className={!scatter && (!ready || validRows.length > 0) ? 'chart-stage chart-stage-bar' : 'chart-stage'}
         ref={ref}
       >
         {ready &&
           (validRows.length === 0 ? (
-            <div className="flex h-full flex-col items-center justify-center gap-2.5">
-              <strong className="text-[17px] font-medium">No models to display</strong>
-              <span className="m-0 text-[12px] text-fg-2">
-                Select a model with measurements for this view.
-              </span>
+            <div className="chart-empty">
+              <strong>No models to display</strong>
+              <span>Select a model with measurements for this view.</span>
             </div>
           ) : prepared.scatter && scatterGeo ? (
-            <div className="absolute inset-0 overflow-hidden focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent">
+            <div className="chart-frame">
               <svg
-                className="absolute inset-0 block size-full font-sans [&_g[role=button]:focus]:[outline:none]"
+                className="chart-svg"
                 style={{ width }}
                 viewBox={`0 0 ${width} ${height}`}
                 role="group"
@@ -306,7 +304,7 @@ export const Chart = memo(function Chart({
         />
       )}
       {ready && validRows.length > 0 && !scatter && phone && RankingComponent && (
-        <div className="hidden phone:block">
+        <div className="phone-only">
           {!prepared.scatter && <RankingComponent rows={prepared.rows} metric={view.metric} grouped={settings.grouped}
             descending={chartDescending(view.metric, true, settings.descending)} interactions={interactions}
             logarithmic={false} />}

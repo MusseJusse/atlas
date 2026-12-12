@@ -3,9 +3,8 @@ import { PricingDetails, taskCostLabel } from './PricingDetails';
 import { X } from '../IconsExtra';
 import { Logo } from '../Logo';
 import type { Model } from '../models';
-import { modelColor, shortName } from '../model-presentation';
-import { format, formatModelValue } from '../formatModel';
-import { metrics, type Metric } from '../chart-definitions';
+import { modelColor } from '../model-presentation';
+import { format, formatModelValue, metrics, shortName, type Metric } from '../formatModel';
 import { formatUtcDate } from '../formatDate';
 
 /** The same compact selection overlay on desktop and mobile. */

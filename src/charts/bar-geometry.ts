@@ -3,7 +3,7 @@ import { barGroups } from './bar-groups';
 import type { Model } from '../data/schema';
 import { formatModelValue } from '../formatModel';
 import { shortName } from '../model-presentation';
-import { durationTicks } from './ranking-geometry';
+import { durationTicks } from '../scales';
 import type { Metric } from '../chart-definitions';
 import type { MeasuredRow } from './scatter-geometry';
 

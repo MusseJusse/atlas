@@ -1,5 +1,6 @@
 import { PricingDetails } from './PricingDetails';
-import { memo, useMemo } from 'react';
+import { useMemo } from 'preact/hooks';
+import { memo } from '../preact-lite';
 import { Logo } from '../Logo';
 import { modelColor, shortName } from '../model-presentation';
 import { format, formatModelValue } from '../formatModel';

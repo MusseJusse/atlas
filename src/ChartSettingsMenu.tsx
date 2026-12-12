@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
+import type { ReactNode, RefObject } from 'react';
 import { PricingControls } from './PricingControls';
 import { Selection } from './Selection';
 import { segment, segments } from './segments';

@@ -1,4 +1,6 @@
-import { memo, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import type { CSSProperties } from 'react';
+import { memo, useDeferredValue } from './preact-lite';
 import { Check, ChevronDown, Search } from './Icons';
 import { RotateCcw, X } from './IconsExtra';
 import { defaults, type Settings } from './state';

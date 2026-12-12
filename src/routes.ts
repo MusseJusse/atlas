@@ -1,20 +1,38 @@
 import type { ComponentType } from 'react';
-import { views } from './chart-definitions';
-import { isFullCatalogLoaded, loadFullCatalog, needsFullCatalog } from './catalog-store';
-import { isSubscriptionsLoaded, loadSubscriptions } from './pricing-store';
-import { getLoadedBarPlot, getLoadedRanking, loadBarPlot, loadRanking } from './charts/lazy-views';
+import { defaultSelected } from './default-selected';
 
+const defaultSelectedSet = new Set<string>(defaultSelected);
+const barViewIds = new Set(['intelligence', 'cost-task', 'tokens-ranking', 'tokens-total', 'time-task']);
+
+let benchmarksComponent: ComponentType | null = null;
 let changelogComponent: ComponentType | null = null;
 let efficiencyComponent: ComponentType | null = null;
 let vibesComponent: ComponentType | null = null;
 let sidebarModule: typeof import('./Sidebar') | null = null;
 let chartSettingsModule: typeof import('./ChartSettingsMenu') | null = null;
 
+let benchmarksPromise: Promise<{ Benchmarks: ComponentType }> | null = null;
 let changelogPromise: Promise<{ Changelog: ComponentType }> | null = null;
 let efficiencyPromise: Promise<{ Efficiency: ComponentType }> | null = null;
 let vibesPromise: Promise<{ Vibes: ComponentType }> | null = null;
 let sidebarPromise: Promise<typeof import('./Sidebar')> | null = null;
 let chartSettingsPromise: Promise<typeof import('./ChartSettingsMenu')> | null = null;
+
+export const loadBenchmarks = () => {
+  if (!benchmarksPromise) {
+    benchmarksPromise = import('./Benchmarks').then(
+      (mod) => {
+        benchmarksComponent = mod.Benchmarks;
+        return mod;
+      },
+      (error) => {
+        benchmarksPromise = null;
+        throw error;
+      },
+    );
+  }
+  return benchmarksPromise;
+};
 
 export const loadChangelog = () => {
   if (!changelogPromise) {
@@ -110,20 +128,7 @@ export function getLoadedPage(page: string | null): ComponentType | null {
   if (page === 'changelog') return changelogComponent;
   if (page === 'efficiency') return efficiencyComponent;
   if (page === 'vibes') return vibesComponent;
-  return null;
-}
-
-export function preloadPage(page: string | null): Promise<unknown> | null {
-  if (page === 'changelog') return loadChangelog();
-  if (page === 'efficiency') return loadEfficiency();
-  if (page === 'vibes') return loadVibes();
-  return null;
-}
-
-export function preloadSection(href: string) {
-  if (href === '?page=changelog') void loadChangelog().catch(() => {});
-  else if (href === '?page=efficiency') void loadEfficiency().catch(() => {});
-  else if (href === '?page=vibes') void loadVibes().catch(() => {});
+  return benchmarksComponent;
 }
 
 /** Preload only the extra data or chart chunks required by a Benchmarks query string. Returns null for default `/`. */
@@ -132,19 +137,35 @@ export function preloadBenchmarkSearch(search: string): Promise<unknown> | null 
   const params = new URLSearchParams(search);
   const tasks: Promise<unknown>[] = [];
   const selected = params.get('selected');
-  if (selected !== null && !isFullCatalogLoaded() && needsFullCatalog(selected.split(','))) {
-    tasks.push(loadFullCatalog());
+  if (selected !== null && selected.split(',').some((id) => id !== '' && !defaultSelectedSet.has(id))) {
+    tasks.push(import('./models'));
   }
-  if ((params.get('pricing') === 'subscription' || params.has('plan')) && !isSubscriptionsLoaded()) {
-    tasks.push(loadSubscriptions());
+  if (params.get('pricing') === 'subscription' || params.has('plan')) {
+    tasks.push(import('./data/subscriptions'));
   }
   const chartParam = params.get('chart');
   const resolvedId = chartParam === 'tokens-task' && params.get('scatter') === 'false' ? 'tokens-ranking' : chartParam;
-  const view = views.find((v) => v.id === resolvedId) ?? views[0];
-  if (view.mode === 'bars') {
+  if (resolvedId && barViewIds.has(resolvedId)) {
     const phone = typeof matchMedia === 'function' && matchMedia('(max-width: 600px)').matches;
-    if (phone && !getLoadedRanking()) tasks.push(loadRanking());
-    else if (!phone && !getLoadedBarPlot()) tasks.push(loadBarPlot());
+    tasks.push(import('./charts/lazy-views').then<unknown>((m) => (phone ? m.loadRanking() : m.loadBarPlot())));
   }
   return tasks.length ? Promise.all(tasks) : null;
+}
+
+export function preloadPage(page: string | null, search = ''): Promise<unknown> | null {
+  if (page === 'changelog') return changelogComponent ? null : loadChangelog();
+  if (page === 'efficiency') return efficiencyComponent ? null : loadEfficiency();
+  if (page === 'vibes') return vibesComponent ? null : loadVibes();
+  const tasks: Promise<unknown>[] = [];
+  if (!benchmarksComponent) tasks.push(loadBenchmarks());
+  const searchPreload = preloadBenchmarkSearch(search);
+  if (searchPreload) tasks.push(searchPreload);
+  return tasks.length ? Promise.all(tasks) : null;
+}
+
+export function preloadSection(href: string) {
+  if (href === '/') void loadBenchmarks().catch(() => {});
+  else if (href === '?page=changelog') void loadChangelog().catch(() => {});
+  else if (href === '?page=efficiency') void loadEfficiency().catch(() => {});
+  else if (href === '?page=vibes') void loadVibes().catch(() => {});
 }

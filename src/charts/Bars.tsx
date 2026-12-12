@@ -1,4 +1,5 @@
-import { memo, useId, useMemo } from 'react';
+import { useId, useMemo } from 'preact/hooks';
+import { memo } from '../preact-lite';
 import { taskCostLabel } from '../pricing-store';
 import { SvgLogo } from '../Logo';
 import { modelColor, modelColorPair, shortName } from '../model-presentation';

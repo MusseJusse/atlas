@@ -3,7 +3,7 @@ import { scatterDomain, scatterRows } from '../scatter-data';
 import { paretoFrontier } from '../catalog-store';
 import type { Model } from '../data/schema';
 import { format } from '../formatModel';
-import { durationTicks } from './ranking-geometry';
+import { durationTicks } from '../scales';
 import type { Metric, ScoreMetric } from '../chart-definitions';
 
 export type MeasuredRow = Model & { value: number };
