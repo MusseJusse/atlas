@@ -1,9 +1,9 @@
 {
-  "capturedAt": "2026-12-11T20:17:17.750Z",
-  "sourceGeneratedAt": "2026-12-11T19:30:15.521Z",
+  "capturedAt": "2026-12-12T14:18:04.039Z",
+  "sourceGeneratedAt": "2026-12-12T14:08:35.319Z",
   "source": "https://mypriors.com/api/snapshot?view=core",
-  "sourceHash": "e92aba43fccfc5ed25250f2b27012aef9e5b383b5c8c53782722519bd96a7e3b",
-  "benchmarkSourceHash": "0dab26fd1c67a3f7db36e3091efbfd6231d9a59a197e9e34c156283e3eb9cf8a",
+  "sourceHash": "150fcac7d47176db5ee04a9087505cf75579c2b02e2d81613af87f9b2d88d572",
+  "benchmarkSourceHash": "244eb38d48d84da55af867d1a52b2085eab2191158effb80333cf6d60bbd9855",
   "methodology": "https://github.com/Fei2411/real-api-pricing/blob/main/CONVENTIONS.md",
   "models": [
     {
@@ -1982,6 +1982,13 @@
           "kind": "reset",
           "scope": "all",
           "source": "https://x.com/thsottiaux/status/2128395632465576043",
+          "providerConfirmed": true
+        },
+        {
+          "at": "2026-12-12T04:09:55.719Z",
+          "kind": "reset",
+          "scope": "all",
+          "source": "https://x.com/thsottiaux/status/2131602423676641488",
           "providerConfirmed": true
         }
       ]
