@@ -47,7 +47,7 @@ export function ScatterReadout({ model, geometry, phone, metric, idle, pinned, o
   const effort = model.effort === 'none' ? level : `${level} reasoning`;
   return (
     <>
-      <label className="relative flex min-h-11 min-w-0 items-center gap-2.5 rounded-md -ml-2 pl-2 phone:gap-2 hover:bg-hover focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent">
+      <label className="relative flex min-h-11 min-w-0 items-center gap-2.5 rounded-md -ml-2 pl-2 phone:gap-2 hover:not-focus-within:bg-hover has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent">
         <Logo model={model} size={24} />
         <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: modelColor(model) }} />
         <span className="min-w-0">
@@ -55,15 +55,15 @@ export function ScatterReadout({ model, geometry, phone, metric, idle, pinned, o
             <strong className="truncate text-[16px] font-semibold tracking-tight text-fg mobile:text-[14px]">{shortName(model)}</strong>
             {idle && <span className="shrink-0">· Top score</span>}
           </span>
-          <span className="flex items-center gap-1 text-fg-2">
+          <span className="flex items-center gap-1 font-medium text-accent">
             <span className="truncate">{effort}</span>
-            <ChevronDown size={16} strokeWidth={hasNearby ? 3 : 2} aria-hidden="true" className="shrink-0 text-accent" />
+            <ChevronDown size={16} strokeWidth={hasNearby ? 3 : 2} aria-hidden="true" className="shrink-0" />
           </span>
         </span>
         <select
           aria-label="Inspect configuration"
           title="Choose a model and reasoning level"
-          className="absolute inset-0 size-full cursor-pointer appearance-none text-base opacity-0"
+          className="absolute inset-0 size-full cursor-pointer appearance-none text-base opacity-0 [-webkit-tap-highlight-color:transparent]"
           value={pinned ? model.id : ''}
           onChange={(event) => onChoose(event.currentTarget.value, event.currentTarget)}
         >
