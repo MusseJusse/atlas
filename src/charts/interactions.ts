@@ -1,6 +1,8 @@
 import type { KeyboardEvent } from 'react';
 import type { Model } from '../models';
 
+export const hitRadius = 18;
+
 export type Interactions = {
   activeModel: Model | null;
   pinned: Model | null;
@@ -29,8 +31,19 @@ export function pinHandlers<Row>(
   };
 }
 
+type Point = { x: number; y: number };
+
+/** A tap can land in both hit circles when their centers are up to two radii apart. */
+export function overlappingTargets<T extends Point>(points: readonly T[], selected: T) {
+  return points
+    .map((point) => ({ point, distance: Math.hypot(point.x - selected.x, point.y - selected.y) }))
+    .filter(({ distance }) => distance <= 2 * hitRadius)
+    .sort((a, b) => a.distance - b.distance)
+    .map(({ point }) => point);
+}
+
 /** Resolve overlapping hit areas by distance; later entries win exact ties. */
-export function nearestPoint<Row extends { x: number; y: number }>(
+export function nearestPoint<Row extends Point>(
   points: readonly Row[],
   x: number,
   y: number,

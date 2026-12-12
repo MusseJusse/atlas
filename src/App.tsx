@@ -180,6 +180,7 @@ function Benchmarks() {
     () => (chartSubscription && chartResolved.scatter && deferredSettings.frontier ? chartRows.filter((row) => row.taskPricing?.basis === 'subscription') : chartRows),
     [chartSubscription, chartResolved.scatter, deferredSettings.frontier, chartRows],
   );
+  const shown = useMemo(() => new Set(plotted.map((row) => row.family)).size, [plotted]);
   const pricingContext = useMemo(
     () => (chartSubscription ? pricingDisclosure(plotted, deferredSettings.countResets) : undefined),
     [chartSubscription, plotted, deferredSettings.countResets],
@@ -299,7 +300,7 @@ function Benchmarks() {
             >
               <Search size={16} aria-hidden="true" className="shrink-0" />
               <span className="flex-1 truncate">Search models</span>
-              <span className="ml-4 shrink-0 text-[13px] font-[550] text-fg tabular-nums mobile:ml-0">{settings.selected.length} selected</span>
+              <span className="ml-4 shrink-0 text-[13px] font-[550] text-fg tabular-nums mobile:ml-0">{shown} shown</span>
               <kbd aria-hidden="true" className="flex size-5 items-center justify-center rounded-[4px] border border-line font-sans text-[11px] text-fg-3 mobile:hidden">/</kbd>
             </button>
             <div className="flex flex-1 items-center gap-4 phone:hidden">
@@ -347,7 +348,7 @@ function Benchmarks() {
           />
         </section>
       </main>
-      <footer className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-[var(--gutter)] py-4 short:py-2 text-[12px] max-[350px]:text-[11px] max-[350px]:gap-x-2 leading-5 text-fg-3 phone:border-t phone:border-line phone:pb-[calc(16px+env(safe-area-inset-bottom))]">
+      <footer className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-[var(--gutter)] py-4 short:py-2 text-[12px] max-[350px]:flex-col max-[350px]:items-start leading-5 text-fg-3 phone:border-t phone:border-line phone:pb-[calc(16px+env(safe-area-inset-bottom))]">
         <span>
           {view.metric === 'cost' && !subscription ? 'API prices from ' : 'Data from '}
           <a

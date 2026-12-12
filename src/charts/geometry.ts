@@ -41,8 +41,8 @@ export function scatterGeometry(
   frontierEnabled = true,
 ) {
   const mobile = width < 600;
-  const left = mobile ? 46 : 64;
-  const right = width - (scatterLabelGutter(width, labelsEnabled) || 24);
+  const left = mobile ? 34 : 64;
+  const right = width - (scatterLabelGutter(width, labelsEnabled) || (mobile ? 18 : 24));
   const top = 30;
   const bottom = Math.max(130, height - (mobile ? 46 : 60));
   const domain = scatterDomain(rows, metric, linear);

@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { models } from '../models';
-import { nearestPoint, pinHandlers } from './interactions';
+import { hitRadius, nearestPoint, overlappingTargets, pinHandlers } from './interactions';
 
 it('runs the same pin action for mouse, Enter and Space', () => {
   const model = models[0]!;
@@ -46,4 +46,13 @@ it('resolves exact overlaps consistently and ignores points beyond the hit radiu
   expect(nearestPoint(points, 18, 5, 13)).toBe(points[1]);
   expect(nearestPoint(points, 18.1, 5, 13)).toBeNull();
   expect(nearestPoint([], 5, 5, 13)).toBeNull();
+});
+
+it('offers both targets after a tap between dots more than one radius apart', () => {
+  const first = { x: 0, y: 0 };
+  const second = { x: 32, y: 0 };
+  const outside = { x: 37, y: 0 };
+  const points = [outside, second, first];
+  expect(nearestPoint(points, 15, 0, hitRadius)).toBe(first);
+  expect(overlappingTargets(points, first)).toEqual([first, second]);
 });

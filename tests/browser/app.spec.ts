@@ -146,7 +146,7 @@ test('the model picker opens from its button or the slash key and closes outside
   await expect(picker).toBeVisible();
   await expect(picker.getByRole('searchbox', { name: 'Search models' })).toBeFocused();
   await picker.getByRole('button', { name: /Gemini 4 Neon/ }).click();
-  await expect(page.locator('button[aria-controls="model-filters"]:visible')).toContainText('8 selected');
+  await expect(page.locator('button[aria-controls="model-filters"]:visible')).toContainText('8 shown');
   // The click that closes the picker must not also flip the control under it.
   const frontier = page.getByRole('button', { name: 'Show frontier', exact: true });
   const box = (await frontier.boundingBox())!;
@@ -187,7 +187,7 @@ test('phones search models from a field and change chart settings in a sheet', a
   await expect(picker.getByRole('group', { name: 'Model selection' })).toHaveCount(0);
   await picker.getByRole('button', { name: /Gemini 4 Carbon/ }).click();
   await picker.getByRole('button', { name: 'Done', exact: true }).click();
-  await expect(field).toContainText('10 selected');
+  await expect(field).toContainText('10 shown');
   await expect(field).toBeFocused();
 
   await page.getByRole('button', { name: 'Chart settings' }).filter({ visible: true }).click();
@@ -773,4 +773,22 @@ test('phone scatter picker can pin a specific level and inspect it without losin
   await legend.click();
   await expect(pin).toHaveAttribute('aria-pressed', 'false');
   await expect(legend).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('a phone tap on a tightly clustered dot offers both configurations without duplicating options', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 550 });
+  await page.goto('/');
+  const picker = page.getByRole('combobox', { name: 'Inspect configuration' });
+  const point = page.locator('[data-point="claude-opus-5-5-low"] circle:last-child');
+  const center = await point.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  });
+  await page.mouse.click(center.x, center.y);
+  const nearby = picker.locator('optgroup[label="Nearby points"]');
+  await expect(nearby.locator('option[value="claude-opus-5-5-low"]')).toHaveCount(1);
+  await expect(nearby.locator('option[value="claude-haiku-5-5-xhigh"]')).toHaveCount(1);
+  await picker.selectOption('claude-haiku-5-5-xhigh');
+  await expect(picker).toHaveValue('claude-haiku-5-5-xhigh');
+  await expect(picker.locator('option')).toHaveCount(await page.locator('[data-point]').count());
 });

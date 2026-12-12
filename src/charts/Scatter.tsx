@@ -5,11 +5,8 @@ import { legendTint, modelColor, reasoningLevel, shortName } from '../model-pres
 import { format } from '../formatModel';
 import { scoreLabels, metrics, type Metric, type ScoreMetric } from '../chart-definitions';
 import type { Settings } from '../state';
-import { nearestPoint, pinHandlers, type Interactions } from './interactions';
+import { hitRadius, nearestPoint, pinHandlers, type Interactions } from './interactions';
 import { captionWidth, scatterGeometry, scatterLabelGutter, type ScatterGeometry, type ScatterRow } from './geometry';
-
-// The nearest center wins when transparent hit targets overlap.
-const hitRadius = 18;
 
 const ScatterGrid = memo(function ScatterGrid({
   left,
@@ -34,13 +31,13 @@ const ScatterGrid = memo(function ScatterGrid({
   frontierEnabled: boolean;
   frontierPath: string;
 }) {
-  const yTicks = useMemo(() => y.ticks(6), [y]);
+  const yTicks = useMemo(() => y.ticks(bottom - top < 200 ? 3 : 6), [y, bottom, top]);
   return (
     <g pointerEvents="none">
       {yTicks.map((tick) => (
         <g key={tick} transform={`translate(0,${y(tick)})`}>
           <line x1={left} x2={right} stroke="var(--grid)" />
-          <text x={left - 17} y={4} textAnchor="end" fill="var(--fg-3)" fontSize="12">
+          <text x={left - 12} y={4} textAnchor="end" fill="var(--fg-3)" fontSize="12">
             {tick}
           </text>
         </g>
@@ -121,6 +118,7 @@ const ScatterSeriesGroup = memo(function ScatterSeriesGroup({
         stroke={strokeColor}
         pointerEvents="none"
         strokeWidth="2.25"
+        className="phone:stroke-[1.8]"
         opacity={frontierEnabled ? (onFrontierFamily ? 0.25 : 0.08) : 0.9}
       />
       {series.rows.map((model) => {
@@ -150,6 +148,7 @@ const ScatterSeriesGroup = memo(function ScatterSeriesGroup({
               cx={cx}
               cy={cy}
               r={onFrontier && frontierEnabled ? 6 : 5}
+              className={onFrontier && frontierEnabled ? undefined : 'phone:[r:4px] phone:stroke-[1.4]'}
               fill={color}
               stroke={onFrontier && frontierEnabled ? 'var(--accent)' : 'var(--panel)'}
               strokeWidth={onFrontier && frontierEnabled ? 1.5 : 1.8}
@@ -303,16 +302,17 @@ export const Scatter = memo(function Scatter({
 
   // Leave adjacent dots visible when reasoning levels are tightly clustered.
   const crowded = guide && points.some((point) => point.row.id !== marked?.id &&
-    Math.hypot(point.x - guide.x, point.y - guide.y) < 18);
+    Math.hypot(point.x - guide.x, point.y - guide.y) <= hitRadius);
   const radius = crowded ? 6.5 : 10;
   // Keep the level above its own marker, or beside it when another point is in the way.
   const level = marked && reasoningLevel(marked);
   const half = level ? captionWidth(level) / 2 : 0;
+  const captionRight = scatterLabelGutter(width, settings.labels) ? right : width - 2;
   const caption = guide && level && [
-    { x: Math.max(left + half, Math.min(right - half, guide.x)), y: guide.y - 22 },
+    { x: Math.max(left + half, Math.min(captionRight - half, guide.x)), y: guide.y - 22 },
     { x: guide.x - half - 16, y: guide.y - 10 },
     { x: guide.x + half + 16, y: guide.y - 10 },
-  ].find((pos) => pos.x - half >= left && pos.x + half <= right && pos.y >= 8 &&
+  ].find((pos) => pos.x - half >= left && pos.x + half <= captionRight && pos.y >= 8 &&
     !points.some((point) => Math.abs(point.x - pos.x) < half + 6 && Math.abs(point.y - pos.y) < 12));
   const frontierPath = useMemo(() => path(frontier), [path, frontier]);
   const seriesPaths = useMemo(() => series.map((entry) => path(entry.rows)), [path, series]);

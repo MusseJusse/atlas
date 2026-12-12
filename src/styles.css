@@ -446,8 +446,8 @@
   justify-content: center;
   margin-inline: calc(-1 * var(--gutter));
   padding-inline: var(--gutter);
-  --scene-height: clamp(108px, min(16dvh, 13.75vw), 200px);
-  min-height: var(--scene-height);
+  --summit-height: clamp(108px, min(16dvh, 13.75vw), 200px);
+  min-height: var(--summit-height);
   background-color: var(--panel);
   border-bottom: 1px solid var(--line);
 }
@@ -456,7 +456,7 @@
   position: absolute;
   inset: 0 0 0 auto;
   z-index: -1;
-  width: calc(4 * var(--scene-height));
+  width: calc(4 * var(--summit-height));
   background: url('./assets/summit.svg') right center / 100% 100% no-repeat;
   mask-image: linear-gradient(to right, transparent, black 47%);
 }
@@ -481,17 +481,19 @@
 .axis-title [role='group'] { max-height: 60dvh; overflow-y: auto; }
 @media (width <= 900px) {
   .summit::before { width: 49%; }
-  .summit { --scene-height: clamp(92px, 12.25vw, 112px); }
+  .summit { --summit-height: clamp(92px, 12.25vw, 112px); }
   .summit p { max-width: 53%; font-size: 12px; line-height: 1.4; }
   .axis-title { font-size: 3.55vw; }
 }
 @media (width <= 600px) {
-  .summit {
-    justify-content: flex-start;
-    padding-top: 9px;
-    /* Leave room for the plot and its readout on short phones. */
-    --scene-height: clamp(122px, 58svh - 232px, clamp(154px, 42vw, 204px));
+  .chart-section {
+    --summit-height: clamp(122px, 58svh - 232px, clamp(154px, 42vw, 204px));
   }
+  .benchmark-plot {
+    /* Reserve the header, search row and readout in the first screen. */
+    height: clamp(220px, 100svh - 226px - var(--summit-height), min(46svh, 430px));
+  }
+  .summit { justify-content: flex-start; padding-top: 9px; --summit-height: inherit; }
   .summit p { max-width: 100%; margin-top: 1px; }
   .summit::before {
     width: 100%;
@@ -504,6 +506,12 @@
   .axis-title details { position: static; }
   .axis-title details:last-child [role='group'] { right: 0; left: auto; }
   .axis-title summary svg { width: 0.65em; height: 0.65em; }
+}
+
+@media (width <= 600px) and (height <= 600px) {
+  .chart-section { --summit-height: 74px; }
+  .summit { justify-content: center; padding-top: 0; }
+  .summit::before { display: none; }
 }
 
 /* Reserve the same space for a resting score, a hover and a pin. */

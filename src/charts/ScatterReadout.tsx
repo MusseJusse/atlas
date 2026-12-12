@@ -6,12 +6,14 @@ import { Logo } from '../Logo';
 import { modelColor, reasoningLevel, shortName } from '../model-presentation';
 import type { Model } from '../models';
 import { ConfigurationDetails } from './ConfigurationDetails';
+import { overlappingTargets } from './interactions';
 import type { ScatterGeometry } from './geometry';
 
 /** Also offers a touch and keyboard alternative to picking a point in a dense cluster. */
-export function ScatterReadout({ model, series, metric, idle, pinned, onChoose, onClose }: {
+export function ScatterReadout({ model, geometry, phone, metric, idle, pinned, onChoose, onClose }: {
   model: Model;
-  series: ScatterGeometry['series'];
+  geometry: ScatterGeometry;
+  phone: boolean;
   metric: Metric;
   idle: boolean;
   pinned: boolean;
@@ -19,15 +21,26 @@ export function ScatterReadout({ model, series, metric, idle, pinned, onChoose, 
   onClose: () => void;
 }) {
   const details = useRef<HTMLDialogElement>(null);
-  // A hover changes the readout on every point, but never changes the options.
-  const options = useMemo(() => series.map(({ id, rows }) => (
-    <optgroup key={id} label={rows[0]!.name}>
-      {rows.map((row) => <option key={row.id} value={row.id}>{row.name}, {reasoningLevel(row)}</option>)}
-    </optgroup>
-  )), [series]);
+  // On phones, put overlapping dots together so a near miss is easy to correct.
+  const selectedId = phone && pinned ? model.id : null;
+  const options = useMemo(() => {
+    const { points, series } = geometry;
+    const selected = selectedId && points.find(({ row }) => row.id === selectedId);
+    const nearby = selected ? overlappingTargets(points, selected) : [];
+    const cluster = new Set(nearby.length > 1 ? nearby.map(({ row }) => row) : []);
+    const groups = series.map(({ id, rows }) => ({
+      id, label: rows[0]!.name, rows: rows.filter((row) => !cluster.has(row)),
+    }));
+    if (cluster.size) groups.unshift({ id: 'nearby', label: 'Nearby points', rows: [...cluster] });
+    return groups.map(({ id, label, rows }) => rows.length ? (
+      <optgroup key={id} label={label}>
+        {rows.map((row) => <option key={row.id} value={row.id}>{row.name}, {reasoningLevel(row)}</option>)}
+      </optgroup>
+    ) : null);
+  }, [geometry, selectedId]);
   const price = model.taskPricing?.basis === 'subscription' ? 'Est. cost' : model.taskPricing ? 'API fallback' : 'Cost per task';
   const value = (key: Metric) => model[key] == null
-    ? <span className="text-[13px] font-medium tracking-normal text-fg-2" title="Not measured">N/A</span>
+    ? <span className="text-[12px] font-medium tracking-normal text-fg-2">Not measured</span>
     : formatModelValue(model, key);
   const level = reasoningLevel(model);
   const effort = model.effort === 'none' ? level : `${level} reasoning`;
@@ -43,13 +56,13 @@ export function ScatterReadout({ model, series, metric, idle, pinned, onChoose, 
           </span>
           <span className="flex items-center gap-1 text-fg-2">
             <span className="truncate">{effort}</span>
-            <ChevronDown size={14} aria-hidden="true" className="shrink-0" />
+            <ChevronDown size={16} aria-hidden="true" className="shrink-0 text-accent" />
           </span>
         </span>
         <select
           aria-label="Inspect configuration"
           title="Choose a model and reasoning level"
-          className="absolute inset-0 size-full cursor-pointer text-base opacity-0"
+          className="absolute inset-0 size-full cursor-pointer appearance-none text-base opacity-0"
           value={pinned ? model.id : ''}
           onChange={(event) => onChoose(event.currentTarget.value, event.currentTarget)}
         >

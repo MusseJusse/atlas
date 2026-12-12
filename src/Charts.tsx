@@ -48,7 +48,11 @@ function useSize(enabled: boolean) {
         previous.width === width && previous.height === height ? previous : { width, height },
       );
     };
-    const measure = () => resize(element.clientWidth, element.clientHeight);
+    // Match ResizeObserver precision. clientWidth rounds up on fractional gutters.
+    const measure = () => {
+      const { width, height } = element.getBoundingClientRect();
+      resize(width, height);
+    };
     measure();
     // Fonts can finish after React starts. Recheck chart dimensions without delaying controls.
     document.fonts.addEventListener('loadingdone', measure);
@@ -239,7 +243,7 @@ export const Chart = memo(function Chart({
       }}
     >
       <div
-        className={`relative min-h-0 flex-1 phone:h-[clamp(198px,min(42svh,100svh-348px),430px)] phone:flex-none ${!scatter && (!ready || validRows.length > 0) ? 'phone:pointer-events-none phone:invisible phone:absolute phone:h-px phone:w-full' : ''}`}
+        className={`relative min-h-0 flex-1 benchmark-plot phone:flex-none ${!scatter && (!ready || validRows.length > 0) ? 'phone:pointer-events-none phone:invisible phone:absolute phone:h-px phone:w-full' : ''}`}
         ref={ref}
       >
         {ready &&
@@ -341,7 +345,8 @@ export const Chart = memo(function Chart({
           <ScatterReadout
             model={readout}
             metric={view.metric}
-            series={scatterGeo.series}
+            geometry={scatterGeo}
+            phone={phone}
             idle={!activeModel}
             pinned={Boolean(pinned)}
             onChoose={(id, trigger) => {

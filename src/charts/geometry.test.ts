@@ -32,8 +32,8 @@ it.each([false, true])('keeps scatter coordinates, frontier and family paths on 
   const original = structuredClone(rows);
   for (const width of [390, 960]) {
     const geometry = scatterGeometry(rows, 'cost', width, 640, true, linear);
-    const left = width < 600 ? 46 : 64;
-    const right = width - (width < 600 ? 24 : 235);
+    const left = width < 600 ? 34 : 64;
+    const right = width - (width < 600 ? 18 : 235);
     const domain = scatterDomain(rows, 'cost', linear);
     const reference = linear ? linearScale(domain, [left, right], { nice: true }) : logScale(domain, [left, right]);
     for (const row of rows) expect(geometry.x(row.value)).toBe(reference(row.value));
