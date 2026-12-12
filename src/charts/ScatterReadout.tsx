@@ -37,14 +37,18 @@ export function ScatterReadout({ model, series, metric, idle, pinned, onChoose, 
         <Logo model={model} size={24} />
         <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: modelColor(model) }} />
         <span className="min-w-0">
-          <span className="flex items-center gap-1">
+          <span className="flex items-baseline gap-1.5">
             <strong className="truncate text-[16px] font-semibold tracking-tight text-fg mobile:text-[14px]">{shortName(model)}</strong>
-            <ChevronDown size={15} aria-hidden="true" className="shrink-0" />
+            {idle && <span className="shrink-0">· Top score</span>}
           </span>
-          <span className="block truncate tracking-[-0.01em]">{idle && 'Top score · '}{effort}</span>
+          <span className="flex items-center gap-1 text-fg-2">
+            <span className="truncate">{effort}</span>
+            <ChevronDown size={14} aria-hidden="true" className="shrink-0" />
+          </span>
         </span>
         <select
           aria-label="Inspect configuration"
+          title="Choose a model and reasoning level"
           className="absolute inset-0 size-full cursor-pointer text-base opacity-0"
           value={pinned ? model.id : ''}
           onChange={(event) => onChoose(event.currentTarget.value, event.currentTarget)}

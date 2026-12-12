@@ -224,16 +224,15 @@ const ScatterLabelItem = memo(function ScatterLabelItem({
         fill={isActiveLabel || resting ? legendTint(series.model, isActiveLabel) : 'transparent'}
         className={isActiveLabel || resting ? undefined : '[g:hover>&]:fill-hover'}
       />
-      <circle cx={right + 16} cy={series.y} r={4} fill={color} />
       {/* Dense rows shrink the logo with the text, so neighbouring logos never touch. */}
-      <SvgLogo model={series.model} x={right + (compact ? 30 : 27)} y={series.y - (compact ? 6 : 9)} size={compact ? 12 : 18} />
+      <SvgLogo model={series.model} x={right + (compact ? 17 : 14)} y={series.y - (compact ? 6 : 9)} size={compact ? 12 : 18} />
+      <circle cx={right + 42} cy={series.y} r={4} fill={color} />
       <text
         x={right + 53}
         y={series.y + 4.5}
         fontSize={series.model.codingAgent || compact ? 12 : 14}
         fontWeight="550"
-        // Mix toward the text colour so light series still pass 4.5:1 as label text.
-        style={{ fill: isActiveLabel || resting ? 'var(--fg)' : `color-mix(in srgb, ${color} 65%, var(--fg))` }}
+        fill="var(--fg)"
       >
         {labelName !== name && <title>{name}</title>}
         {labelName}{apiSuffix && <tspan fontSize={11}> (API)</tspan>}
@@ -305,14 +304,14 @@ export const Scatter = memo(function Scatter({
   // Leave adjacent dots visible when reasoning levels are tightly clustered.
   const crowded = guide && points.some((point) => point.row.id !== marked?.id &&
     Math.hypot(point.x - guide.x, point.y - guide.y) < 18);
-  const radius = crowded ? 7 : 10;
-  // Prefer the clear side of the guide, then try above the ring near the plot edge.
+  const radius = crowded ? 6.5 : 10;
+  // Keep the level above its own marker, or beside it when another point is in the way.
   const level = marked && reasoningLevel(marked);
   const half = level ? captionWidth(level) / 2 : 0;
   const caption = guide && level && [
+    { x: Math.max(left + half, Math.min(right - half, guide.x)), y: guide.y - 22 },
     { x: guide.x - half - 16, y: guide.y - 10 },
     { x: guide.x + half + 16, y: guide.y - 10 },
-    { x: Math.max(left + half, Math.min(right - half, guide.x)), y: guide.y - 22 },
   ].find((pos) => pos.x - half >= left && pos.x + half <= right && pos.y >= 8 &&
     !points.some((point) => Math.abs(point.x - pos.x) < half + 6 && Math.abs(point.y - pos.y) < 12));
   const frontierPath = useMemo(() => path(frontier), [path, frontier]);
@@ -477,9 +476,9 @@ export const Scatter = memo(function Scatter({
       </g>
       {guide && (
         <g transform={`translate(${guide.x},${guide.y})`} pointerEvents="none" aria-hidden="true">
-          <circle r={radius + (crowded ? 1.5 : 2.5)} fill="var(--panel)" />
+          <circle r={radius + (crowded ? 2 : 2.5)} fill="var(--panel)" />
           <circle r={radius} fill="none" stroke={guide.color} strokeWidth={2} />
-          <circle r={crowded ? 4 : 5} fill={guide.color} />
+          <circle r={crowded ? 3.5 : 5} fill={guide.color} />
           {caption && (
             <text x={caption.x - guide.x} y={caption.y - guide.y + 4} textAnchor="middle" fontSize={12} fontWeight={600}
               fill="var(--fg)" stroke="var(--panel)" strokeWidth={4} paintOrder="stroke">{level}</text>

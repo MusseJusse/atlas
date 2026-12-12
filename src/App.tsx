@@ -347,7 +347,7 @@ function Benchmarks() {
           />
         </section>
       </main>
-      <footer className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-[var(--gutter)] py-4 short:py-2 text-[12px] leading-5 text-fg-3 phone:border-t phone:border-line phone:pb-[calc(16px+env(safe-area-inset-bottom))]">
+      <footer className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-[var(--gutter)] py-4 short:py-2 text-[12px] max-[350px]:text-[11px] max-[350px]:gap-x-2 leading-5 text-fg-3 phone:border-t phone:border-line phone:pb-[calc(16px+env(safe-area-inset-bottom))]">
         <span>
           {view.metric === 'cost' && !subscription ? 'API prices from ' : 'Data from '}
           <a
@@ -361,6 +361,7 @@ function Benchmarks() {
         </span>
         <span title={`Snapshot captured ${fetchedAt}`}>
           <span className="phone:hidden">Snapshot captured </span>
+          <span className="hidden phone:inline">Captured </span>
           <time dateTime={fetchedAt}>
             {formatUtcDate(fetchedAt, 'short')}
           </time>
