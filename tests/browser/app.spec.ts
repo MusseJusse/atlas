@@ -775,20 +775,29 @@ test('phone scatter picker can pin a specific level and inspect it without losin
   await expect(legend).toHaveAttribute('aria-pressed', 'false');
 });
 
-test('a phone tap on a tightly clustered dot offers both configurations without duplicating options', async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 550 });
-  await page.goto('/');
-  const picker = page.getByRole('combobox', { name: 'Inspect configuration' });
-  const point = page.locator('[data-point="claude-opus-5-5-low"] circle:last-child');
-  const center = await point.evaluate((el) => {
-    const box = el.getBoundingClientRect();
-    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+test.describe('nearby points', () => {
+  test.use({ hasTouch: true, viewport: { width: 375, height: 550 } });
+
+  test('a near miss can be corrected in the phone picker without duplicating options', async ({ page }) => {
+    await page.goto('/');
+    const picker = page.getByRole('combobox', { name: 'Inspect configuration' });
+    await expect(picker).toBeVisible();
+    const center = (id: string) => page.locator(`[data-point="${id}"] circle:last-child`).evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    });
+    const first = 'gpt-6-luna-medium';
+    const second = 'gpt-6-1-terra-low';
+    const a = await center(first);
+    const b = await center(second);
+    // The two tap targets overlap, but neither center sits inside the other target.
+    await page.touchscreen.tap(Math.round(a.x + (b.x - a.x) * 0.46), Math.round(a.y + (b.y - a.y) * 0.46));
+    await expect(picker).toHaveValue(first);
+    const nearby = picker.locator('optgroup[label="Nearby points"] option');
+    await expect(nearby.first()).toHaveAttribute('value', first);
+    await expect(picker.locator(`optgroup[label="Nearby points"] option[value="${second}"]`)).toHaveCount(1);
+    await picker.selectOption(second);
+    await expect(picker).toHaveValue(second);
+    await expect(picker.locator('option')).toHaveCount(await page.locator('[data-point]').count());
   });
-  await page.mouse.click(center.x, center.y);
-  const nearby = picker.locator('optgroup[label="Nearby points"]');
-  await expect(nearby.locator('option[value="claude-opus-5-5-low"]')).toHaveCount(1);
-  await expect(nearby.locator('option[value="claude-haiku-5-5-xhigh"]')).toHaveCount(1);
-  await picker.selectOption('claude-haiku-5-5-xhigh');
-  await expect(picker).toHaveValue('claude-haiku-5-5-xhigh');
-  await expect(picker.locator('option')).toHaveCount(await page.locator('[data-point]').count());
 });

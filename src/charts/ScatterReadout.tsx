@@ -23,7 +23,7 @@ export function ScatterReadout({ model, geometry, phone, metric, idle, pinned, o
   const details = useRef<HTMLDialogElement>(null);
   // On phones, put overlapping dots together so a near miss is easy to correct.
   const selectedId = phone && pinned ? model.id : null;
-  const options = useMemo(() => {
+  const { options, hasNearby } = useMemo(() => {
     const { points, series } = geometry;
     const selected = selectedId && points.find(({ row }) => row.id === selectedId);
     const nearby = selected ? overlappingTargets(points, selected) : [];
@@ -32,11 +32,12 @@ export function ScatterReadout({ model, geometry, phone, metric, idle, pinned, o
       id, label: rows[0]!.name, rows: rows.filter((row) => !cluster.has(row)),
     }));
     if (cluster.size) groups.unshift({ id: 'nearby', label: 'Nearby points', rows: [...cluster] });
-    return groups.map(({ id, label, rows }) => rows.length ? (
+    const options = groups.map(({ id, label, rows }) => rows.length ? (
       <optgroup key={id} label={label}>
         {rows.map((row) => <option key={row.id} value={row.id}>{row.name}, {reasoningLevel(row)}</option>)}
       </optgroup>
     ) : null);
+    return { options, hasNearby: cluster.size > 0 };
   }, [geometry, selectedId]);
   const price = model.taskPricing?.basis === 'subscription' ? 'Est. cost' : model.taskPricing ? 'API fallback' : 'Cost per task';
   const value = (key: Metric) => model[key] == null
@@ -56,7 +57,7 @@ export function ScatterReadout({ model, geometry, phone, metric, idle, pinned, o
           </span>
           <span className="flex items-center gap-1 text-fg-2">
             <span className="truncate">{effort}</span>
-            <ChevronDown size={16} aria-hidden="true" className="shrink-0 text-accent" />
+            <ChevronDown size={16} strokeWidth={hasNearby ? 3 : 2} aria-hidden="true" className="shrink-0 text-accent" />
           </span>
         </span>
         <select
