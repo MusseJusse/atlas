@@ -12,8 +12,7 @@ const sections = [
 ] as const satisfies readonly { id: Section; label: string; href: string }[];
 
 // The current section's bar sits on the header rule, marking where you are on the site.
-const item =
-  'relative flex h-full items-center text-[14px] font-[500] max-[420px]:text-[13px] max-[360px]:text-[12px] text-fg-2 hover:text-fg aria-[current=page]:text-fg aria-[current=page]:after:absolute aria-[current=page]:after:inset-x-0 aria-[current=page]:after:-bottom-px aria-[current=page]:after:h-0.5 aria-[current=page]:after:bg-accent';
+const item = 'nav-link';
 
 /** One header for every page, so navigation stays in the same place. */
 export function SiteHeader({

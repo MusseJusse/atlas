@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it, vi } from 'vitest';
 import { Efficiency } from './Efficiency';
 
-vi.mock('virtual:benchmarks', async () => {
+vi.mock('virtual:benchmarks-efficiency', async () => {
   const { default: baseline } = await import('./data/benchmarks.json');
   const record = (id: string, released: string, intelligence: number, cost: number) => ({
     ...baseline.models[0], id, name: id, effortLabel: 'High', released, intelligence, cost,

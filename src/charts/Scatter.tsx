@@ -1,12 +1,14 @@
-import { memo, useCallback, useEffect, useMemo, useRef, type MouseEvent } from 'react';
-import { taskCostLabel } from './PricingDetails';
+import { useCallback, useEffect, useMemo, useRef } from 'preact/hooks';
+import type { MouseEvent } from 'react';
+import { memo } from '../preact-lite';
+import { taskCostLabel } from '../pricing-store';
 import { SvgLogo } from '../Logo';
 import { modelColor, shortName } from '../model-presentation';
 import { format } from '../formatModel';
 import { scoreLabels, metrics, type Metric, type ScoreMetric } from '../chart-definitions';
 import type { Settings } from '../state';
 import { nearestPoint, pinHandlers, type Interactions } from './interactions';
-import { scatterGeometry, scatterLabelGutter, type ScatterGeometry, type ScatterRow } from './geometry';
+import { scatterGeometry, scatterLabelGutter, type ScatterGeometry, type ScatterRow } from './scatter-geometry';
 
 const ScatterGrid = memo(function ScatterGrid({
   left,

@@ -1,10 +1,8 @@
-import { useSyncExternalStore } from 'react';
-
-const subscribe = () => () => {};
-const clientSnapshot = () => true;
-const serverSnapshot = () => false;
+import { useEffect, useState } from 'preact/hooks';
 
 /** Keep chart markup consistent until hydration can measure the actual viewport. */
 export function useHydrated() {
-  return useSyncExternalStore(subscribe, clientSnapshot, serverSnapshot);
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => setHydrated(true), []);
+  return hydrated;
 }

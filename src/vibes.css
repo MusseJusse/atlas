@@ -1,0 +1,42 @@
+@import 'tailwindcss/theme.css' layer(theme);
+@import './tailwind-config.css';
+@import 'tailwindcss/utilities.css' layer(utilities) source(none);
+@source './Vibes.tsx';
+@source './VibesChart.tsx';
+@source './charts/ConfigurationDetails.tsx';
+@source './charts/PricingDetails.tsx';
+
+.configuration-details {
+  position: absolute;
+  z-index: 2;
+  width: 248px;
+  max-width: calc(100% - 70px);
+  max-height: calc(100% - 104px);
+  overflow-y: auto;
+  border: 0;
+  border-radius: 10px;
+  background: var(--panel);
+  box-shadow: var(--shadow-pop);
+  padding: 16px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-2) var(--panel);
+}
+@media (width <= 900px) {
+  .configuration-details {
+    width: 200px;
+    padding: 12px;
+  }
+  .vibes-workspace :where(button, a, input, select, [tabindex]) {
+    scroll-margin-top: calc(var(--header-height) + 8px);
+    scroll-margin-bottom: 8px;
+  }
+}
+.configuration-details[data-placement='below'] {
+  position: static;
+  width: 100%;
+  max-width: none;
+  max-height: none;
+  margin-top: 12px;
+  border: 1px solid var(--line);
+  box-shadow: none;
+}

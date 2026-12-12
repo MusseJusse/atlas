@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, type MutableRefObject } from 'react';
-import { ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
+import { ChevronLeft, ChevronRight, RotateCcw } from './IconsExtra';
 import { axisDefinitions, type ResolvedVibeModel, type VibeLabelPlacement } from './data/vibes';
 import { format } from './formatModel';
 import { modelColor, shortName } from './model-presentation';

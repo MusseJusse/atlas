@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useState } from 'preact/hooks';
 
 /**
  * Track whether a horizontal scroller has more content past either edge.

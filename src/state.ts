@@ -1,7 +1,7 @@
-import { families } from './models';
+import { getFamilyIds } from './catalog-store';
 import { defaultSelected } from './model-presentation';
 import { metrics, views, type Metric, type ViewId } from './chart-definitions';
-import { readSubscriptionPlans, type PricingSettings } from './data/subscriptions';
+import { readSubscriptionPlansFromStore, type PricingSettings } from './pricing-store';
 import { effortGroup, efforts } from './data/efforts';
 
 export type Settings = PricingSettings & {
@@ -42,12 +42,12 @@ export function readSettings(search: string): Settings {
   return {
     selected: selected === null
       ? defaults.selected
-      : readIds(selected, families.map((family) => family.family)),
+      : readIds(selected, getFamilyIds()),
     excluded: excluded === null
       ? defaults.excluded
       : readIds(excluded.split(',').map(effortGroup).join(','), efforts),
     pricingMode: params.get('pricing') === 'subscription' ? 'subscription' : 'api',
-    subscriptionPlans: readSubscriptionPlans(params.getAll('plan')),
+    subscriptionPlans: readSubscriptionPlansFromStore(params.getAll('plan')),
     countResets: params.get('resets') === 'true',
     frontier: params.get('frontier') === 'true',
     labels: params.get('labels') !== 'false',
@@ -78,7 +78,7 @@ export function writeSettings(settings: Settings, view: ViewId) {
   if (settings.excluded.join(',') !== defaults.excluded.join(','))
     params.set('excluded', settings.excluded.join(','));
   if (settings.pricingMode === 'subscription') params.set('pricing', 'subscription');
-  for (const [provider, plan] of Object.entries(readSubscriptionPlans(Object.entries(settings.subscriptionPlans).map(([provider, plan]) => `${provider}:${plan}`))).sort(([a], [b]) => a.localeCompare(b)))
+  for (const [provider, plan] of Object.entries(readSubscriptionPlansFromStore(Object.entries(settings.subscriptionPlans).map(([provider, plan]) => `${provider}:${plan}`))).sort(([a], [b]) => a.localeCompare(b)))
     params.append('plan', `${provider}:${plan}`);
   if (settings.countResets) params.set('resets', 'true');
   if (settings.frontier) params.set('frontier', 'true');

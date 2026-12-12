@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { Code2, Coins, Monitor, PenLine, SearchCode } from 'lucide-react';
-import snapshot from 'virtual:benchmarks';
+import { Code2, Coins, Monitor, PenLine, SearchCode } from './IconsExtra';
+import snapshot from 'virtual:benchmarks-vibes';
 import { ConfigurationDetails } from './charts/ConfigurationDetails';
 import { ChoiceMenu } from './ChoiceMenu';
 import { placeCard } from './charts/card-placement';
@@ -12,8 +12,10 @@ import { useMediaQuery } from './useMediaQuery';
 import { VibesChart, type VibesLayoutSnapshot } from './VibesChart';
 import { axisDefinitions, reasoningGuidance, resolveVibes, type UseCaseIcon } from './data/vibes';
 import { modelColor, shortName } from './model-presentation';
+import './extra-colors';
 import { segment, segments } from './segments';
 import type { Model } from './models';
+import './vibes.css';
 
 type VibeSelection = {
   family: string;

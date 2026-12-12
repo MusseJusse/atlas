@@ -1,12 +1,13 @@
 import { memo, useCallback, useState, type CSSProperties } from 'react';
-import snapshot from 'virtual:benchmarks';
-import { ChevronDown } from 'lucide-react';
+import snapshot from 'virtual:benchmarks-efficiency';
+import { ChevronDown } from './Icons';
 import { SiteHeader } from './SiteHeader';
 import { usePage } from './usePage';
 import { costMultiplier, efficiencySeries, elapsedTimeSinceFirstRecord, type EfficiencyLine } from './efficiency-data';
 import { formatUtcDate } from './formatDate';
 import { format } from './formatModel';
 import { shortName } from './model-presentation';
+import './efficiency.css';
 
 const source = 'https://artificialanalysis.ai/trends#efficiency';
 const lines = efficiencySeries(snapshot.models);

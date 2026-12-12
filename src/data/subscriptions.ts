@@ -1,6 +1,7 @@
 import snapshot from 'virtual:subscriptions';
 import type { Model } from './schema';
 import type { SubscriptionModel, SubscriptionPlan, SubscriptionSnapshot } from './subscription-schema';
+import { registerSubscriptions } from '../pricing-store';
 
 export const subscriptionSource = snapshot;
 export type PricingSettings = {
@@ -120,3 +121,10 @@ export function pricingDisclosure(rows: Model[], countResets: boolean) {
     `${countResets ? 'Includes confirmed bonus resets where available' : 'Excludes bonus resets'}. ${rows.some((row) => row.taskPricing?.basis === 'api-fallback') ? 'Includes API fallback.' : 'Subscription estimates only.'}`,
   ];
 }
+
+registerSubscriptions({
+  capturedAt: snapshot.capturedAt,
+  readSubscriptionPlans,
+  subscriptionRows,
+  pricingDisclosure,
+});

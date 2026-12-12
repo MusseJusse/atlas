@@ -16,7 +16,7 @@ const monochrome = new Set(['openai', 'anthropic', 'xai', 'zai']);
 export function Logo({ model, size = 15 }: { model: Model; size?: number }) {
   return logos.has(model.lab) ? (
     <img
-      className={`shrink-0 object-contain align-middle group-[:not([aria-pressed=true])]:opacity-40 group-aria-pressed:opacity-100 group-hover:opacity-100 ${monochrome.has(model.lab) ? '[filter:var(--logo-filter)]' : ''}`}
+      className={`shrink-0 object-contain align-middle group-[:not([aria-pressed=true])]:opacity-40 group-aria-pressed:opacity-100 group-hover:opacity-100 ${monochrome.has(model.lab) ? 'logo-mono' : ''}`}
       src={`/logos/${model.lab}.svg`}
       width={size}
       height={size}
@@ -46,7 +46,7 @@ export function SvgLogo({
 }) {
   return logos.has(model.lab) ? (
     <image
-      className={monochrome.has(model.lab) ? '[filter:var(--logo-filter)]' : undefined}
+      className={monochrome.has(model.lab) ? 'logo-mono' : undefined}
       href={`/logos/${model.lab}.svg`}
       x={x}
       y={y}

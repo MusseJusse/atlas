@@ -1,29 +1,45 @@
-import { lazy, Suspense, type ReactNode, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Search, Settings2 } from 'lucide-react';
-import { PricingControls } from './PricingControls';
-import { pricingDisclosure, subscriptionRows, usesSubscriptionPricing } from './data/subscriptions';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import './preact-lite';
+import { Search, Settings2 } from './Icons';
+import {
+  getPricingVersion,
+  loadSubscriptions,
+  pricingDisclosureFromStore,
+  subscribePricing,
+  subscriptionRowsFromStore,
+  usesSubscriptionPricing,
+} from './pricing-store';
 import { Chart } from './Charts';
 import { visibleChartRows } from './chart-rows';
-import { Sidebar, type PickerOpen } from './Sidebar';
+import type { PickerOpen } from './Sidebar';
+import type { ChartOptionsProps } from './ChartSettingsMenu';
 import { Selection } from './Selection';
 import { ChoiceMenu, type ChoiceOption } from './ChoiceMenu';
 import { useMediaQuery } from './useMediaQuery';
-import { fetchedAt, paretoFrontier, visibleModels } from './models';
+import {
+  fetchedAt,
+  getCatalogVersion,
+  paretoFrontier,
+  subscribeCatalog,
+  visibleModelsFromStore,
+} from './catalog-store';
 import { metrics, resolveView, scoreLabels, viewDescriptions, views, type ViewId } from './chart-definitions';
 import { chartDescending, readSettings, readView, writeSettings, type Settings } from './state';
 import { formatUtcDate } from './formatDate';
 import { SiteHeader } from './SiteHeader';
 import { markNavigation, usePage } from './usePage';
 import { segment, segments } from './segments';
-import { getLoadedPage, loadChangelog, loadEfficiency, loadVibes, preloadPage } from './routes';
+import {
+  getLoadedChartSettings,
+  getLoadedPage,
+  getLoadedSidebar,
+  loadChartSettings,
+  loadSidebar,
+  preloadBenchmarkSearch,
+  preloadPage,
+} from './routes';
 
-// The desktop menu and the phone sheet share these, and phones get larger rows.
 const menuItem = 'inline-flex min-h-10 w-full items-center gap-2.5 rounded-md px-2 text-[13px] text-fg hover:bg-hover phone:min-h-11 phone:text-[15px]';
-const menuLabel = 'px-2 pb-1 text-[13px] font-[600] text-fg phone:text-[15px]';
-
-const LazyChangelog = lazy(() => loadChangelog().then(({ Changelog }) => ({ default: Changelog })));
-const LazyEfficiency = lazy(() => loadEfficiency().then(({ Efficiency }) => ({ default: Efficiency })));
-const LazyVibes = lazy(() => loadVibes().then(({ Vibes }) => ({ default: Vibes })));
 
 function currentPage() {
   return typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('page');
@@ -31,6 +47,7 @@ function currentPage() {
 
 export function App() {
   const [page, setPage] = useState(currentPage);
+  const [, setRouteTick] = useState(0);
   // The page on screen. During a pending Back/Forward the URL already names the next page.
   const pageRef = useRef(page);
   pageRef.current = page;
@@ -44,21 +61,28 @@ export function App() {
   }, [page]);
 
   useEffect(() => {
+    if (!page || getLoadedPage(page)) return;
+    let active = true;
+    void preloadPage(page)?.then(() => { if (active) setRouteTick((t) => t + 1); }).catch(() => {});
+    return () => { active = false; };
+  }, [page]);
+
+  useEffect(() => {
     // Preact has no transitions, so a navigation waits for a cold page chunk before committing.
     // Otherwise Suspense swaps the current page for its fallback while the chunk loads. Only the
     // latest navigation commits, so an abandoned click leaves no URL, scroll or focus change behind.
     let navigation = 0;
-    const whenLoaded = (next: string | null, commit: () => void) => {
+    const whenLoaded = (next: string | null, search: string, commit: () => void) => {
       const id = ++navigation;
       const run = () => {
         if (id === navigation) commit();
       };
-      const loading = getLoadedPage(next) ? null : preloadPage(next);
+      const loading = getLoadedPage(next) ? null : preloadPage(next) ?? (next === null ? preloadBenchmarkSearch(search) : null);
       if (loading) void loading.catch(() => {}).finally(run);
       else run();
     };
     // Read the URL again on commit, since the current page may replace its query while waiting.
-    const pop = () => whenLoaded(currentPage(), () => setPage(currentPage()));
+    const pop = () => whenLoaded(currentPage(), location.search, () => setPage(currentPage()));
     const click = (event: MouseEvent) => {
       if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       const target = event.target instanceof Element ? event.target.closest('a') : null;
@@ -67,8 +91,9 @@ export function App() {
       if (href !== '/' && href !== '?page=efficiency' && href !== '?page=vibes' && href !== '?page=changelog') return;
       event.preventDefault();
       const url = target.href;
-      const nextPage = new URL(url).searchParams.get('page');
-      whenLoaded(nextPage, () => {
+      const parsed = new URL(url);
+      const nextPage = parsed.searchParams.get('page');
+      whenLoaded(nextPage, parsed.search, () => {
         const samePage = pageRef.current === nextPage;
         // Only a click that swaps pages marks navigation, since the new page's mount consumes the mark.
         if (url === location.href) {
@@ -91,39 +116,21 @@ export function App() {
     };
     window.addEventListener('popstate', pop);
     document.addEventListener('click', click);
-    // Warm lightweight secondary sections during idle time without competing with first paint or input.
-    const warm = () => {
-      void loadEfficiency().catch(() => {});
-      void loadVibes().catch(() => {});
-      void loadChangelog().catch(() => {});
-    };
-    const idleId = typeof window.requestIdleCallback === 'function'
-      ? window.requestIdleCallback(warm, { timeout: 2500 })
-      : null;
-    const timer = idleId === null ? window.setTimeout(warm, 1500) : null;
     return () => {
       window.removeEventListener('popstate', pop);
       document.removeEventListener('click', click);
-      if (idleId !== null && typeof window.cancelIdleCallback === 'function') window.cancelIdleCallback(idleId);
-      if (timer !== null) window.clearTimeout(timer);
     };
   }, []);
   const LoadedPage = getLoadedPage(page);
   if (LoadedPage) return <LoadedPage />;
-  const LazyPage = page === 'changelog' ? LazyChangelog : page === 'efficiency' ? LazyEfficiency : page === 'vibes' ? LazyVibes : null;
-  return LazyPage ? (
-    <Suspense
-      fallback={
-        <p className="p-7 text-[14px] text-fg-2" role="status">
-          Loading {page}…
-        </p>
-      }
-    >
-      <LazyPage />
-    </Suspense>
-  ) : (
-    <Benchmarks />
-  );
+  if (page === 'changelog' || page === 'efficiency' || page === 'vibes') {
+    return (
+      <p className="p-7 text-[14px] text-fg-2" role="status">
+        Loading {page}…
+      </p>
+    );
+  }
+  return <Benchmarks />;
 }
 
 const scatterViews = views.filter((view) => view.mode === 'scatter');
@@ -144,6 +151,9 @@ function Benchmarks() {
   const [settings, setSettings] = useState(() => readSettings(search));
   const [active, setActive] = useState(() => readView(search));
   const [pickerOpen, setPickerOpen] = useState<PickerOpen>(false);
+  const [sidebarMod, setSidebarMod] = useState(getLoadedSidebar);
+  const [catalogVersion, setCatalogVersion] = useState(getCatalogVersion);
+  const [pricingVersion, setPricingVersion] = useState(getPricingVersion);
   const keyboardProxy = useRef<HTMLInputElement>(null);
   const [highlighted, setHighlighted] = useState<string | null>(null);
   const phone = useMediaQuery('(max-width: 600px)');
@@ -151,9 +161,45 @@ function Benchmarks() {
     (patch: Partial<Settings>) => setSettings((current) => ({ ...current, ...patch })),
     [],
   );
-  // Defer heavy chart row derivation & SVG reconciliation so controls and picker checkboxes paint on the first frame.
-  const deferredSettings = useDeferredValue(settings);
-  const deferredActive = useDeferredValue(active);
+
+  useEffect(() => subscribeCatalog(() => setCatalogVersion(getCatalogVersion())), []);
+  useEffect(() => subscribePricing(() => setPricingVersion(getPricingVersion())), []);
+
+  useEffect(() => {
+    if (pickerOpen === false || sidebarMod) return;
+    let activeLoad = true;
+    void loadSidebar().then((mod) => { if (activeLoad) setSidebarMod(mod); });
+    return () => { activeLoad = false; };
+  }, [pickerOpen, sidebarMod]);
+
+  useEffect(() => {
+    if (settings.pricingMode !== 'subscription') return;
+    void loadSubscriptions();
+  }, [settings.pricingMode]);
+
+  // Open the model picker with `/` even before the lazy Sidebar chunk has loaded.
+  useEffect(() => {
+    if (pickerOpen !== false && sidebarMod) return;
+    function keyboard(event: KeyboardEvent) {
+      const typing =
+        event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement
+        || event.target instanceof HTMLSelectElement || (event.target instanceof HTMLElement && event.target.isContentEditable);
+      const otherDialog = document.querySelector('dialog[open]') !== null;
+      if (event.key === '/' && !typing && !otherDialog && !event.metaKey && !event.ctrlKey && !event.altKey) {
+        event.preventDefault();
+        void loadSidebar().then(setSidebarMod);
+        setPickerOpen('search');
+      }
+      if (event.key === 'Escape' && pickerOpen !== false) {
+        setPickerOpen(false);
+      }
+    }
+    window.addEventListener('keydown', keyboard);
+    return () => window.removeEventListener('keydown', keyboard);
+  }, [pickerOpen, sidebarMod]);
+
+  const deferredSettings = settings;
+  const deferredActive = active;
 
   const view = views.find((view) => view.id === active) ?? views[0]!;
   const { scatter, linear, score } = resolveView(view, settings);
@@ -163,11 +209,13 @@ function Benchmarks() {
   const chartResolved = resolveView(chartView, deferredSettings);
   const chartSubscription = usesSubscriptionPricing(chartView.id, deferredSettings);
   const rows = useMemo(
-    () => visibleModels(deferredSettings.selected, []),
-    [deferredSettings.selected],
+    () => visibleModelsFromStore(deferredSettings.selected, []),
+    [deferredSettings.selected, catalogVersion],
   );
-  const pricedRows = useMemo(() => subscriptionRows(rows, deferredSettings),
-    [rows, deferredSettings.pricingMode, deferredSettings.subscriptionPlans, deferredSettings.countResets]);
+  const pricedRows = useMemo(
+    () => subscriptionRowsFromStore(rows, deferredSettings),
+    [rows, deferredSettings.pricingMode, deferredSettings.subscriptionPlans, deferredSettings.countResets, pricingVersion],
+  );
   const chartRows = useMemo(
     () => visibleChartRows(chartSubscription ? pricedRows : rows, chartView, deferredSettings),
     [chartSubscription, pricedRows, rows, chartView, deferredSettings],
@@ -178,8 +226,8 @@ function Benchmarks() {
     [chartSubscription, chartResolved.scatter, deferredSettings.frontier, chartRows],
   );
   const pricingContext = useMemo(
-    () => (chartSubscription ? pricingDisclosure(plotted, deferredSettings.countResets) : undefined),
-    [chartSubscription, plotted, deferredSettings.countResets],
+    () => (chartSubscription ? pricingDisclosureFromStore(plotted, deferredSettings.countResets) : undefined),
+    [chartSubscription, plotted, deferredSettings.countResets, pricingVersion],
   );
   // Only compute frontier family set when frontier highlighting is actually enabled.
   const frontier = useMemo(
@@ -223,15 +271,24 @@ function Benchmarks() {
     const nextUrl = writeSettings(settings, active);
     const currentUrl = location.search ? `?${location.search.slice(1)}` : '/';
     if (nextUrl !== currentUrl) history.replaceState(null, '', nextUrl);
-  }, [settings, active]);
+  }, [settings, active, pricingVersion]);
   useEffect(() => {
     const pop = () => {
-      setSettings(readSettings(location.search));
-      setActive(readView(location.search));
+      const nextSearch = location.search;
+      const preload = preloadBenchmarkSearch(nextSearch);
+      const apply = () => {
+        setSettings(readSettings(nextSearch));
+        setActive(readView(nextSearch));
+      };
+      if (preload) void preload.catch(() => {}).finally(apply);
+      else apply();
     };
     window.addEventListener('popstate', pop);
     return () => window.removeEventListener('popstate', pop);
   }, []);
+
+  const warmSidebar = !sidebarMod ? () => void loadSidebar().then(setSidebarMod).catch(() => {}) : undefined;
+  const SidebarComponent = sidebarMod?.Sidebar;
 
   return (
     // Short windows, such as a phone held sideways, keep a 640px layout and scroll, so the chart never crushes its captions.
@@ -243,14 +300,22 @@ function Benchmarks() {
         Skip to benchmarks
       </a>
       <SiteHeader current="benchmarks" onCurrent={() => setActive(views[0].id)} />
-      <Sidebar
-        settings={settings}
-        update={update}
-        open={pickerOpen}
-        setOpen={setPickerOpen}
-        frontier={frontier}
-        onHighlight={setHighlighted}
-      />
+      {SidebarComponent ? (
+        <SidebarComponent
+          settings={settings}
+          update={update}
+          open={pickerOpen}
+          setOpen={setPickerOpen}
+          frontier={frontier}
+          onHighlight={setHighlighted}
+        />
+      ) : (
+        <aside id="model-filters" className="hidden" aria-label="Model filters" role="dialog" aria-modal>
+          <h2>
+            Models <span>{settings.selected.length} selected</span>
+          </h2>
+        </aside>
+      )}
       <main
         id="benchmark-workspace"
         tabIndex={-1}
@@ -287,14 +352,19 @@ function Benchmarks() {
             <div className={`flex items-center gap-3 phone:hidden ${scatter ? '' : 'ml-auto'}`}>
               <button
                 className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-line pr-2 pl-3 text-[13px] text-fg-2 hover:border-line-2 hover:bg-hover hover:text-fg aria-expanded:border-accent aria-expanded:text-accent"
-                onClick={() => setPickerOpen('list')}
+                onPointerEnter={warmSidebar}
+                onFocus={warmSidebar}
+                onClick={() => {
+                  warmSidebar?.();
+                  setPickerOpen('list');
+                }}
                 aria-haspopup="dialog"
                 aria-controls="model-filters"
                 aria-expanded={pickerOpen !== false}
                 aria-keyshortcuts="/"
               >
                 <Search size={14} aria-hidden="true" />
-                <span><span className="font-[600] text-fg tabular-nums">{settings.selected.length}</span> {settings.selected.length === 1 ? 'model' : 'models'}</span>
+                <span><span className="font-[600] text-fg">{settings.selected.length}</span> {settings.selected.length === 1 ? 'model' : 'models'}</span>
                 <kbd aria-hidden="true" className="flex size-5 items-center justify-center rounded-[4px] border border-line font-sans text-[11px] text-fg-3 mobile:hidden">/</kbd>
               </button>
               <ChartOptions settings={settings} update={update} descending={descending} pricing={pricing} scatter={scatter} />
@@ -303,10 +373,12 @@ function Benchmarks() {
             <div className="hidden w-full gap-2 phone:flex">
               <button
                 className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-xl bg-surface px-3 text-left text-[15px] text-fg-2 hover:bg-hover aria-expanded:text-accent"
+                onTouchStart={warmSidebar}
                 onClick={() => {
                   // iOS only raises the keyboard for focus inside a tap, and the picker's own field mounts later,
                   // so a hidden field takes focus now and hands it to the picker's field once it opens.
                   keyboardProxy.current?.focus({ preventScroll: true });
+                  warmSidebar?.();
                   setPickerOpen('search');
                 }}
                 aria-haspopup="dialog"
@@ -315,21 +387,12 @@ function Benchmarks() {
               >
                 <Search size={16} aria-hidden="true" className="shrink-0" />
                 <span className="flex-1 truncate">Search models</span>
-                <span className="shrink-0 text-[13px] font-[550] text-fg tabular-nums">{settings.selected.length} selected</span>
+                <span className="shrink-0 text-[13px] font-[550] text-fg">{settings.selected.length} selected</span>
               </button>
               {/* Matches the picker's field, so the keyboard iOS raises for it is already the search keyboard. */}
               <input ref={keyboardProxy} aria-hidden="true" tabIndex={-1} type="search" enterKeyHint="search" autoComplete="off" autoCorrect="off"
                 autoCapitalize="off" spellCheck={false} className="pointer-events-none fixed top-0 left-0 size-px border-0 p-0 text-[16px] opacity-0" />
-              <ChartSettingsSheet phone={phone}>
-                <ChartOptionsItems settings={settings} update={update} descending={descending} pricing={pricing} scatter={scatter} ranking>
-                  {/* The toolbar's Frontier and scale toggles move in here on phones. */}
-                  <FrontierToggle settings={settings} update={update} wide />
-                  <div className="flex min-h-11 w-full items-center justify-between gap-3 px-2 text-[15px]">
-                    Scale
-                    <ScaleToggle label={view.label} linear={linear} setLinear={setLinear} />
-                  </div>
-                </ChartOptionsItems>
-              </ChartSettingsSheet>
+              <ChartSettingsSheet phone={phone} settings={settings} update={update} descending={descending} pricing={pricing} scatter={scatter} linear={linear} setLinear={setLinear} viewLabel={view.label} />
             </div>
           </div>
           {subscription && (
@@ -382,63 +445,30 @@ function Benchmarks() {
   );
 }
 
+function useChartSettingsMod(enabled: boolean) {
+  const [mod, setMod] = useState(getLoadedChartSettings);
+  useEffect(() => {
+    if (!enabled || mod) return;
+    let active = true;
+    void loadChartSettings().then((loaded) => { if (active) setMod(loaded); });
+    return () => { active = false; };
+  }, [enabled, mod]);
+  const warm = !mod ? () => void loadChartSettings().then(setMod).catch(() => {}) : undefined;
+  return [mod, warm] as const;
+}
+
 /** The chart settings menu above 600px. Phones use ChartSettingsSheet. */
 function ChartOptions(props: Omit<ChartOptionsProps, 'ranking'>) {
   const menu = useRef<HTMLDetailsElement>(null);
-  const fittedFromClick = useRef(false);
   const [open, setOpen] = useState(false);
-  const [side, setSide] = useState<'below' | 'above'>('below');
-  const fitMenu = useCallback(() => {
-    const element = menu.current;
-    if (!element) return;
-    // Open toward whichever side of the trigger has more of the visible chart area.
-    // Below 900px the sticky header covers the top of the page, so space above starts below it.
-    const feed = element.closest('section')?.parentElement?.getBoundingClientRect();
-    const stickyBottom = document.querySelector('header')?.getBoundingClientRect().bottom ?? 0;
-    const trigger = element.getBoundingClientRect();
-    const below = Math.min(window.innerHeight, feed?.bottom ?? window.innerHeight) - trigger.bottom - 18;
-    const above = trigger.top - Math.max(0, feed?.top ?? 0, stickyBottom) - 18;
-    const next = below >= 240 || below >= above ? 'below' : 'above';
-    setSide(next);
-    // Cap the height to the chosen side, so every control stays reachable by scrolling the menu.
-    element.style.setProperty('--chart-menu-height', `${Math.max(0, next === 'below' ? below : above)}px`);
-  }, []);
-  useEffect(() => {
-    if (!open) return;
-    const outside = (event: PointerEvent) => {
-      if (event.target instanceof Node && menu.current && !menu.current.contains(event.target))
-        menu.current.open = false;
-    };
-    let raf = 0;
-    const onResize = () => {
-      if (raf) return;
-      raf = requestAnimationFrame(() => {
-        raf = 0;
-        fitMenu();
-      });
-    };
-    document.addEventListener('pointerdown', outside);
-    window.addEventListener('resize', onResize, { passive: true });
-    return () => {
-      document.removeEventListener('pointerdown', outside);
-      window.removeEventListener('resize', onResize);
-      if (raf) cancelAnimationFrame(raf);
-    };
-  }, [open, fitMenu]);
+  const [settingsMod, warm] = useChartSettingsMod(open);
+  const Panel = settingsMod?.ChartOptionsPanel;
   return (
     <details ref={menu} className="group relative shrink-0" onToggle={(event) => {
-      const isOpen = event.currentTarget.open;
-      setOpen(isOpen);
-      if (isOpen && !fittedFromClick.current) fitMenu();
-      fittedFromClick.current = false;
+      setOpen(event.currentTarget.open);
     }} onClickCapture={(event) => {
-      // Summary clicks run before the menu opens, so the first painted frame is already on the right side.
-      if (!menu.current?.open && event.target instanceof Element && event.target.closest('summary')) {
-        fittedFromClick.current = true;
-        fitMenu();
-      }
+      if (!menu.current?.open && event.target instanceof Element && event.target.closest('summary')) warm?.();
     }} onBlur={(event) => {
-      // Close when keyboard focus leaves, as the axis menus do. A null target is a pointer press, which the outside listener handles.
       const next = event.relatedTarget;
       if (menu.current?.open && next instanceof Node && !menu.current.contains(next)) menu.current.open = false;
     }} onKeyDown={(event) => {
@@ -452,87 +482,13 @@ function ChartOptions(props: Omit<ChartOptionsProps, 'ranking'>) {
         className="flex size-9 cursor-pointer list-none items-center justify-center rounded-lg border border-line text-fg-2 group-open:border-accent group-open:text-accent hover:border-line-2 hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden"
         aria-label="Chart settings"
         title="Chart settings"
+        onPointerEnter={warm}
+        onFocus={warm}
       >
         <Settings2 size={17} aria-hidden="true" />
       </summary>
-      <div
-        className={`absolute ${side === 'below' ? 'top-[calc(100%+6px)]' : 'bottom-[calc(100%+6px)]'} right-0 z-20 flex ${props.pricing ? 'w-[344px]' : 'w-[240px]'} max-w-[calc(100vw-64px)] scroll-fade flex-col [outline:none] items-start gap-0.5 overflow-y-auto overscroll-contain rounded-xl p-2 shadow-[var(--shadow-pop)]`}
-        style={{ maxHeight: 'var(--chart-menu-height, 60dvh)' }}
-        aria-label="Chart settings"
-        // Focusable, so pressing a label or text inside keeps focus in the menu and the blur closer leaves it open.
-        tabIndex={-1}
-      >
-        {open && <ChartOptionsItems {...props} ranking={false} />}
-      </div>
+      {open && Panel && <Panel {...props} menuRef={menu} />}
     </details>
-  );
-}
-
-type ChartOptionsProps = {
-  settings: Settings;
-  update: (patch: Partial<Settings>) => void;
-  descending: boolean;
-  pricing: boolean;
-  /** Only the options for the visible chart type are shown. */
-  scatter: boolean;
-  /** Phones show bar charts as rankings, which cannot combine reasoning bars. */
-  ranking: boolean;
-};
-
-/** The chart settings list, shared by the desktop menu and the phone sheet. */
-function ChartOptionsItems({ settings, update, descending, pricing, scatter, ranking, children }: ChartOptionsProps & {
-  /** Extra scatter options, listed above Model labels. */
-  children?: ReactNode;
-}) {
-  return (
-    <>
-      {pricing && <PricingControls settings={settings} update={update} />}
-      {scatter ? (
-        <>
-          <span className={`${menuLabel} ${pricing ? 'pt-3' : 'pt-2'}`}>Scatter chart</span>
-          {children}
-          <button
-            className={menuItem}
-            aria-pressed={settings.labels}
-            onClick={() => update({ labels: !settings.labels })}
-          >
-            <Selection checked={settings.labels} />
-            Model labels
-          </button>
-        </>
-      ) : (
-        <>
-          <span className={`${menuLabel} ${pricing ? 'pt-3' : 'pt-2'}`}>{ranking ? 'Ranking' : 'Bar chart'}</span>
-          <button
-            className={menuItem}
-            aria-pressed={settings.grouped}
-            onClick={() => update({ grouped: !settings.grouped })}
-          >
-            <Selection checked={settings.grouped} />
-            Group by model
-          </button>
-          {!ranking && <button
-            className={`${menuItem} disabled:opacity-50 disabled:hover:bg-transparent`}
-            aria-pressed={settings.combined}
-            disabled={!settings.grouped}
-            title={settings.grouped ? 'Combine reasoning configurations into one bar per model.' : 'Group by model to combine reasoning bars.'}
-            onClick={() => update({ combined: !settings.combined })}
-          >
-            <Selection checked={settings.combined} />
-            Combine reasoning bars
-          </button>}
-          <div className={`${segments} mx-2 mt-2 mb-1 w-[calc(100%-16px)]`} role="group" aria-label={ranking ? 'Ranking order' : 'Bar order'}>
-            {/* Re-selecting the current order must not pin it, or lower-is-better charts lose their default. */}
-            <button className={segment} aria-pressed={descending} onClick={() => { if (!descending) update({ descending: true }); }}>
-              Highest first
-            </button>
-            <button className={segment} aria-pressed={!descending} onClick={() => { if (descending) update({ descending: false }); }}>
-              Lowest first
-            </button>
-          </div>
-        </>
-      )}
-    </>
   );
 }
 
@@ -568,19 +524,26 @@ function ScaleToggle({ label, linear, setLinear }: { label: string; linear: bool
 }
 
 /** A settings button that opens a bottom sheet on phones. The native dialog traps focus and closes on Escape. */
-function ChartSettingsSheet({ phone, children }: { phone: boolean; children: ReactNode }) {
-  const dialog = useRef<HTMLDialogElement>(null);
+function ChartSettingsSheet({
+  phone,
+  settings,
+  update,
+  descending,
+  pricing,
+  scatter,
+  linear,
+  setLinear,
+  viewLabel,
+}: Omit<ChartOptionsProps, 'ranking'> & {
+  phone: boolean;
+  linear: boolean;
+  setLinear: (linear: boolean) => void;
+  viewLabel: string;
+}) {
   const button = useRef<HTMLButtonElement>(null);
-  // Only a press that starts on the backdrop closes the sheet, not a drag out of it.
-  const backdropPress = useRef(false);
   const [open, setOpen] = useState(false);
-  useLayoutEffect(() => {
-    if (open) dialog.current?.showModal();
-  }, [open]);
-  // Past the phone breakpoint the sheet's row is hidden, and a hidden modal would leave the page inert.
-  useEffect(() => {
-    if (!phone) dialog.current?.close();
-  }, [phone]);
+  const [settingsMod, warm] = useChartSettingsMod(open);
+  const Dialog = settingsMod?.ChartSettingsDialog;
   return (
     <>
       <button
@@ -589,33 +552,32 @@ function ChartSettingsSheet({ phone, children }: { phone: boolean; children: Rea
         aria-label="Chart settings"
         aria-haspopup="dialog"
         aria-expanded={open}
-        onClick={() => setOpen(true)}
+        onTouchStart={warm}
+        onClick={() => {
+          warm?.();
+          setOpen(true);
+        }}
       >
         <Settings2 size={18} aria-hidden="true" />
       </button>
-      {open && (
-        <dialog
-          ref={dialog}
-          className="m-0 mt-auto max-h-[85svh] w-full max-w-none overflow-y-auto overscroll-contain rounded-t-2xl border-0 bg-panel p-0 text-fg shadow-[var(--shadow-pop)] backdrop:bg-[rgb(9_14_26/0.4)] motion-safe:animate-[sheet-in_220ms_cubic-bezier(0.2,0.8,0.2,1)] motion-safe:backdrop:animate-[fade-in_220ms_ease-out]"
-          aria-labelledby="chart-settings-title"
-          onClose={() => {
-            setOpen(false);
-            // Safari doesn't focus a tapped button, so the dialog may have nothing to return focus to.
-            // Past the breakpoint that button is hidden, so focus goes to the desktop settings menu instead.
-            (phone ? button.current : document.querySelector<HTMLElement>('summary[aria-label="Chart settings"]'))?.focus();
-          }}
-          // A press on the backdrop lands on the dialog itself, since its content fills the sheet.
-          onPointerDown={(event) => { backdropPress.current = event.target === event.currentTarget; }}
-          onClick={(event) => { if (backdropPress.current && event.target === event.currentTarget) event.currentTarget.close(); }}
+      {open && Dialog && (
+        <Dialog
+          phone={phone}
+          buttonRef={button}
+          settings={settings}
+          update={update}
+          descending={descending}
+          pricing={pricing}
+          scatter={scatter}
+          onClose={() => setOpen(false)}
         >
-          <div className="sticky top-0 z-[1] flex h-14 items-center border-b border-line bg-panel px-4">
-            <h2 id="chart-settings-title" className="flex-1 text-[17px] font-[650]">Chart settings</h2>
-            <button className="-mr-2.5 inline-flex h-11 items-center rounded-md px-2.5 text-[15px] font-[550] text-accent hover:bg-hover" onClick={() => dialog.current?.close()}>
-              Done
-            </button>
+          {/* The toolbar's Frontier and scale toggles move in here on phones. */}
+          <FrontierToggle settings={settings} update={update} wide />
+          <div className="flex min-h-11 w-full items-center justify-between gap-3 px-2 text-[15px]">
+            Scale
+            <ScaleToggle label={viewLabel} linear={linear} setLinear={setLinear} />
           </div>
-          <div className="flex flex-col items-start gap-0.5 px-2 pt-2 pb-[calc(20px+env(safe-area-inset-bottom))]">{children}</div>
-        </dialog>
+        </Dialog>
       )}
     </>
   );

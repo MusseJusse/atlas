@@ -8,6 +8,9 @@ export default defineConfig({
   // `react` and `react-dom` are npm aliases of @preact/compat, so the React source runs on Preact.
   plugins: [benchmarkData(), await prefresh(), tailwindcss(), firstPaint()],
   oxc: { jsx },
+  build: {
+    modulePreload: { polyfill: false },
+  },
   // Pre-bundle Preact so the app and the Prefresh runtime share one instance in dev.
   optimizeDeps: { include: ['preact'] },
   test: { exclude: [...configDefaults.exclude, 'tests/browser/**'] },

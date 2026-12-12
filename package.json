@@ -20,9 +20,7 @@
   },
   "packageManager": "pnpm@12.4.1",
   "dependencies": {
-    "@vercel/analytics": "^2.0.1",
     "d3-array": "^3.2.4",
-    "lucide-react": "^1.58.0",
     "preact": "^11.2.0",
     "react": "npm:@preact/compat@^18.3.2",
     "react-dom": "npm:@preact/compat@^18.3.2"

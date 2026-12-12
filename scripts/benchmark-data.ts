@@ -10,6 +10,9 @@ import {
   type ChangeHistory,
   type SnapshotModel,
 } from '../src/data/schema.ts';
+import { defaultSelected } from '../src/model-presentation.ts';
+import { efficiencySeries } from '../src/efficiency-data.ts';
+import { vibeModels } from '../src/data/vibes.ts';
 
 const labFields = ['lab', 'labName'] as const;
 const familyFields = ['family', 'name', 'released'] as const;
@@ -128,11 +131,18 @@ function encodeUpdatedArchive(history: ChangeHistory) {
 /** Bundle validated data as compact JSON literals that parse fast, and split the changelog archive into its own asset. */
 export function benchmarkData(): Plugin {
   const moduleId = '\0virtual:benchmarks';
+  const coreModuleId = '\0virtual:benchmarks-core';
+  const efficiencyModuleId = '\0virtual:benchmarks-efficiency';
+  const vibesModuleId = '\0virtual:benchmarks-vibes';
   const source = new URL('../src/data/benchmarks.json', import.meta.url);
   const historyId = '\0virtual:changelog';
   const historyArchiveUrlId = '\0virtual:changelog-archive-url';
   const historySource = new URL('../src/data/changelog.json', import.meta.url);
   let isBuild = false;
+
+  async function loadSnapshot() {
+    return snapshotSchema.parse(JSON.parse(await readFile(source, 'utf8')));
+  }
 
   async function loadArchiveJson() {
     const history = historySchema.parse(JSON.parse(await readFile(historySource, 'utf8')));
@@ -158,6 +168,9 @@ export function benchmarkData(): Plugin {
     resolveId(id) {
       if (id === 'virtual:subscriptions') return '\0virtual:subscriptions';
       if (id === 'virtual:benchmarks') return moduleId;
+      if (id === 'virtual:benchmarks-core') return coreModuleId;
+      if (id === 'virtual:benchmarks-efficiency') return efficiencyModuleId;
+      if (id === 'virtual:benchmarks-vibes') return vibesModuleId;
       if (id === 'virtual:changelog') return historyId;
       if (id === 'virtual:changelog-archive-url') return historyArchiveUrlId;
     },
@@ -215,9 +228,45 @@ export function benchmarkData(): Plugin {
         }
         return `export default "/@changelog-archive.json";`;
       }
+      if (id === coreModuleId) {
+        this.addWatchFile(fileURLToPath(source));
+        const snap = await loadSnapshot();
+        const defaultSet = new Set(defaultSelected);
+        const round = (v: number | null) => (v === null || Number.isInteger(v) ? v : Number(v.toPrecision(6)));
+        const coreModels = snap.models
+          .filter((model) => defaultSet.has(model.family))
+          .map((m) => ({
+            ...m,
+            intelligence: round(m.intelligence),
+            cost: round(m.cost),
+            costTotal: round(m.costTotal),
+            tokens: round(m.tokens),
+            tokensTotal: round(m.tokensTotal),
+            speed: round(m.speed),
+            time: round(m.time),
+          }));
+        return snapshotModule({ ...snap, models: coreModels });
+      }
+      if (id === efficiencyModuleId) {
+        this.addWatchFile(fileURLToPath(source));
+        const snap = await loadSnapshot();
+        const recordIds = new Set(
+          efficiencySeries(snap.models).flatMap((line) => line.points.map((point) => point.model.id)),
+        );
+        return snapshotModule({ ...snap, models: snap.models.filter((model) => recordIds.has(model.id)) });
+      }
+      if (id === vibesModuleId) {
+        this.addWatchFile(fileURLToPath(source));
+        const snap = await loadSnapshot();
+        const vibeSet = new Set(vibeModels.map((entry) => entry.family));
+        return snapshotModule({
+          ...snap,
+          models: snap.models.filter((model) => vibeSet.has(model.family) && model.effort === 'high'),
+        });
+      }
       if (id !== moduleId) return;
       this.addWatchFile(fileURLToPath(source));
-      return snapshotModule(snapshotSchema.parse(JSON.parse(await readFile(source, 'utf8'))));
+      return snapshotModule(await loadSnapshot());
     },
   };
 }

@@ -1,7 +1,8 @@
 import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown } from '../Icons';
+import './chart-extras.css';
 import { Logo } from '../Logo';
-import { barGroups } from '../models';
+import { barGroups } from './bar-groups';
 import { modelColor, shortName } from '../model-presentation';
 import { format, formatModelValue } from '../formatModel';
 import { metrics, type Metric } from '../chart-definitions';

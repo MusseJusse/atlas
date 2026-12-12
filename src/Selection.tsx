@@ -1,4 +1,4 @@
-import { Check } from 'lucide-react';
+import { Check } from './Icons';
 
 export function Selection({ checked }: { checked: boolean }) {
   return (

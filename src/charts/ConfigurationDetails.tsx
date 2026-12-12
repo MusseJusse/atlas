@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { PricingDetails, taskCostLabel } from './PricingDetails';
-import { X } from 'lucide-react';
+import { X } from '../IconsExtra';
 import { Logo } from '../Logo';
 import type { Model } from '../models';
 import { modelColor, shortName } from '../model-presentation';

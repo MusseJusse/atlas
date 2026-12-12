@@ -46,3 +46,15 @@ it('rebuilds every bundled model field exactly from the compact encoding', async
     Object.fromEntries(modelFields.map((field) => [field, model[field]])));
   expect(bundled.models).toStrictEqual(expected);
 });
+
+it('emits minimal filtered snapshots for core, efficiency, and vibes bundles', async () => {
+  vi.mocked(readFile).mockResolvedValue(JSON.stringify(snapshot));
+  for (const virtualId of ['virtual:benchmarks-core', 'virtual:benchmarks-efficiency', 'virtual:benchmarks-vibes']) {
+    const result = await bundle(virtualId);
+    if (Array.isArray(result) || !('output' in result)) throw new Error('Expected a single bundle.');
+    const code = result.output.find((entry) => entry.type === 'chunk')!.code;
+    const { default: bundled } = await import(`data:text/javascript,${encodeURIComponent(code)}`);
+    expect(bundled.models.length).toBeGreaterThan(0);
+    expect(bundled.models.length).toBeLessThan(snapshot.models.length / 5);
+  }
+});

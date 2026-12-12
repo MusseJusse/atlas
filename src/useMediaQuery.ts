@@ -1,14 +1,14 @@
-import { useCallback, useSyncExternalStore } from 'react';
+import { useLayoutEffect, useState } from 'preact/hooks';
 
 export function useMediaQuery(query: string) {
-  const subscribe = useCallback(
-    (notify: () => void) => {
-      const media = matchMedia(query);
-      media.addEventListener('change', notify);
-      return () => media.removeEventListener('change', notify);
-    },
-    [query],
-  );
-  const getSnapshot = useCallback(() => matchMedia(query).matches, [query]);
-  return useSyncExternalStore(subscribe, getSnapshot, () => false);
+  const [matches, setMatches] = useState(false);
+  useLayoutEffect(() => {
+    if (typeof matchMedia !== 'function') return;
+    const media = matchMedia(query);
+    const update = () => setMatches(media.matches);
+    update();
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, [query]);
+  return matches;
 }

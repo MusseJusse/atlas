@@ -1,4 +1,4 @@
-import type { Model } from './schema';
+import type { Model } from './schema.ts';
 
 /** `below-right` starts under the dot and runs right, for a dot whose left side is taken. */
 export type VibeLabelPlacement = 'right' | 'left' | 'below' | 'above' | 'below-right';

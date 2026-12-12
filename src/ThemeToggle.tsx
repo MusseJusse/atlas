@@ -1,4 +1,4 @@
-import { Moon, Sun } from 'lucide-react';
+import { Moon, Sun } from './Icons';
 import { useTheme } from './useTheme';
 
 export function ThemeToggle({ className, showTitle = false }: { className: string; showTitle?: boolean }) {

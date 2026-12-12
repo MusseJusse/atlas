@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { flushSync } from 'react-dom';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown } from './Icons';
 import bundledHistory from 'virtual:changelog';
 import archiveUrl from 'virtual:changelog-archive-url';
 import {
@@ -22,6 +22,7 @@ import { useHydrated } from './useHydrated';
 import { shortName } from './model-presentation';
 import { format } from './formatModel';
 import { segment, segments } from './segments';
+import './changelog.css';
 
 const filters = [
   { id: 'all', label: 'All changes' },

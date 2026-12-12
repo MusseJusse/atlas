@@ -35,7 +35,9 @@ it.each([true, false])('shows the existing empty state for range charts, phone=%
   }
 });
 
-it('keeps populated phone ranges without mounting the desktop chart', () => {
+it('keeps populated phone ranges without mounting the desktop chart', async () => {
+  const { loadRanking } = await import('./charts/lazy-views');
+  await loadRanking();
   const markup = renderChart([{ ...models[0]!, intelligence: 42 }], true);
   expect(markup).toContain('aria-expanded="false"');
   expect(markup).not.toContain('svg role="group"');
