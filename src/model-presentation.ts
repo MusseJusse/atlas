@@ -3,14 +3,9 @@ import { defaultSelected } from './default-selected.ts';
 
 export { defaultSelected };
 
-export const frontierFamilies = [
-  ...defaultSelected,
-  'gemini-4-carbon',
-  'gemini-4-hydrogen',
-  'grok-4-7',
-  'muse-wonder-full',
-];
+export const frontierFamilies = defaultSelected;
 export const notableFamilies = [
+  'grok-4-7',
   'glm-5-4',
   'deepseek-v4-1-flash-1017',
   'kimi-k3-1-pro',
