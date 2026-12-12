@@ -13,25 +13,35 @@ export type ChangelogArchive = Record<string, ModelChange[]>;
 
 export type EncodedChangelogArchive = {
   s: string[];
-  b: [string, [number, number, number, [number, unknown, unknown][]][]][];
+  m: [number, number, number][];
+  t: [string, number][];
+  r: [number[], number[], number[], unknown[], unknown[]];
 };
 
 export function decodeChangelogArchive(raw: EncodedChangelogArchive): ChangelogArchive {
-  const s = raw.s;
+  const { s, m, t, r } = raw;
+  const [mCol, fCount, fCol, bCol, aCol] = r;
   const val = (v: unknown) => (Array.isArray(v) ? s[v[0] as number]! : v) as FieldChange['before'];
   const archive: ChangelogArchive = Object.create(null);
-  for (let i = 0; i < raw.b.length; i++) {
-    const [checkedAt, rows] = raw.b[i]!;
-    const out = new Array<ModelChange>(rows.length);
-    for (let j = 0; j < rows.length; j++) {
-      const r = rows[j]!;
-      const fs = r[3];
-      const fields = new Array<FieldChange>(fs.length);
-      for (let k = 0; k < fs.length; k++) {
-        const f = fs[k]!;
-        fields[k] = { field: s[f[0]] as FieldChange['field'], before: val(f[1]), after: val(f[2]) };
+  let rowIdx = 0;
+  let fieldIdx = 0;
+  for (let i = 0; i < t.length; i++) {
+    const [checkedAt, count] = t[i]!;
+    const out = new Array<ModelChange>(count);
+    for (let j = 0; j < count; j++) {
+      const tuple = m[mCol[rowIdx]!]!;
+      const numFields = fCount[rowIdx]!;
+      rowIdx++;
+      const fields = new Array<FieldChange>(numFields);
+      for (let k = 0; k < numFields; k++) {
+        fields[k] = {
+          field: s[fCol[fieldIdx]!] as FieldChange['field'],
+          before: val(bCol[fieldIdx]),
+          after: val(aCol[fieldIdx]),
+        };
+        fieldIdx++;
       }
-      out[j] = { id: s[r[0]]!, name: s[r[1]]!, effortLabel: s[r[2]]!, kind: 'updated', fields };
+      out[j] = { id: s[tuple[0]]!, name: s[tuple[1]]!, effortLabel: s[tuple[2]]!, kind: 'updated', fields };
     }
     archive[checkedAt] = out;
   }

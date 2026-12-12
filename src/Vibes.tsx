@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { Code2, Coins, Monitor, PenLine, SearchCode } from 'lucide-react';
-import snapshot from 'virtual:benchmarks';
-import { ConfigurationDetails } from './charts/ConfigurationDetails';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import type { CSSProperties } from 'react';
+import { Icon, type IconProps } from './Icons';
+import snapshot from 'virtual:benchmarks-vibes';
 import { ChoiceMenu } from './ChoiceMenu';
-import { placeCard } from './charts/card-placement';
 import { formatUtcDate } from './formatDate';
 import { Selection } from './Selection';
 import { SiteHeader } from './SiteHeader';
@@ -12,8 +11,30 @@ import { useMediaQuery } from './useMediaQuery';
 import { VibesChart, type VibesLayoutSnapshot } from './VibesChart';
 import { axisDefinitions, reasoningGuidance, resolveVibes, type UseCaseIcon } from './data/vibes';
 import { modelColor, shortName } from './model-presentation';
+import './extra-colors';
 import { segment, segments } from './segments';
 import type { Model } from './models';
+import './vibes.css';
+
+type VibeCardModule = typeof import('./charts/vibe-card');
+let loadedVibeCard: VibeCardModule | null = null;
+let vibeCardPromise: Promise<VibeCardModule> | null = null;
+function loadVibeCard() {
+  if (loadedVibeCard) return Promise.resolve(loadedVibeCard);
+  if (!vibeCardPromise) {
+    vibeCardPromise = import('./charts/vibe-card').then(
+      (mod) => {
+        loadedVibeCard = mod;
+        return mod;
+      },
+      (error) => {
+        vibeCardPromise = null;
+        throw error;
+      },
+    );
+  }
+  return vibeCardPromise;
+}
 
 type VibeSelection = {
   family: string;
@@ -31,12 +52,12 @@ function shallowStyleEqual(a: CSSProperties, b: CSSProperties) {
   return true;
 }
 
-const iconMap: Record<UseCaseIcon, typeof Code2> = {
-  coding: Code2,
-  copywriting: PenLine,
-  'digging-deep': SearchCode,
-  cheap: Coins,
-  'computer-use': Monitor,
+const iconMap: Record<UseCaseIcon, (p: IconProps) => ReturnType<typeof Icon>> = {
+  coding: (p) => <Icon {...p}><path d="m18 16 4-4-4-4M6 8l-4 4 4 4m8.5-12-5 16" /></Icon>,
+  copywriting: (p) => <Icon {...p}><path d="M13 21h8M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" /></Icon>,
+  'digging-deep': (p) => <Icon {...p}><path d="m13 13.5 2-2.5-2-2.5m8 12.5-4.3-4.3M9 8.5 7 11l2 2.5" /><circle cx="11" cy="11" r="8" /></Icon>,
+  cheap: (p) => <Icon {...p}><path d="M13.744 17.736a6 6 0 1 1-7.48-7.48M15 6h1v4m-9.866 4.768.866-.5 2 3.464" /><circle cx="16" cy="8" r="6" /></Icon>,
+  'computer-use': (p) => <Icon {...p}><rect width="20" height="14" x="2" y="3" rx="2" /><path d="M8 21h8m-4-4v4" /></Icon>,
 };
 
 export function Vibes() {
@@ -46,6 +67,7 @@ export function Vibes() {
   const [pinned, setPinned] = useState<VibeSelection | null>(null);
   const [showBenchmarks, setShowBenchmarks] = useState(false);
   const [showCost, setShowCost] = useState(false);
+  const [cardMod, setCardMod] = useState<VibeCardModule | null>(() => loadedVibeCard);
   const [layoutVersion, setLayoutVersion] = useState(0);
   const [plotSize, setPlotSize] = useState({ width: 960, height: 520 });
   const chartRef = useRef<HTMLDivElement>(null);
@@ -109,6 +131,17 @@ export function Vibes() {
   const [placement, setPlacement] = useState<CSSProperties>(corners['bottom-right']);
 
   useEffect(() => {
+    if (!activeEntry || cardMod) return;
+    let live = true;
+    void loadVibeCard().then((mod) => {
+      if (live) setCardMod(mod);
+    }).catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [activeEntry, cardMod]);
+
+  useEffect(() => {
     // Focus follows a pin from the chart or the picks into its card, which sits after them in tab order.
     // On phones the card is below the fold, so it scrolls into view too.
     const card = detailsBelow ? belowCardRef.current : overlayRef.current;
@@ -116,12 +149,12 @@ export function Vibes() {
     if (detailsBelow) card.scrollIntoView({ block: 'nearest' });
     const from = document.activeElement;
     if ([chartRef, picksRef, pickMenuRef].some((ref) => ref.current?.contains(from))) card.focus({ preventScroll: true });
-  }, [detailsBelow, isPinned, pinned?.family, pinned?.useCaseId]);
+  }, [detailsBelow, isPinned, pinned?.family, pinned?.useCaseId, cardMod]);
 
   useLayoutEffect(() => {
     const card = overlayRef.current;
     const layout = layoutRef.current;
-    if (detailsBelow || !card || !layout || !activeEntry || plotSize.width <= 0 || plotSize.height <= 0) return;
+    if (detailsBelow || !card || !layout || !activeEntry || !cardMod || plotSize.width <= 0 || plotSize.height <= 0) return;
 
     // Reuse projected coordinates and label obstacle boxes from VibesChart instead of querying SVG DOM rects.
     const points = layout.points.map((point) => ({
@@ -129,7 +162,7 @@ export function Vibes() {
       y: point.y,
       selected: point.family === activeEntry.family,
     }));
-    const next = placeCard({
+    const next = cardMod.placeCard({
       blocked: layout.blocked,
       corners: Object.values(corners),
       points,
@@ -139,7 +172,7 @@ export function Vibes() {
       compact: compactCard,
     });
     setPlacement((current) => (shallowStyleEqual(current, next) ? current : next));
-  }, [detailsBelow, activeEntry?.family, activeUseCase?.id, isPinned, showCost, showBenchmarks, plotSize, corners, compactCard, layoutVersion]);
+  }, [detailsBelow, activeEntry?.family, activeUseCase?.id, isPinned, showCost, showBenchmarks, plotSize, corners, compactCard, layoutVersion, cardMod]);
 
   const activeFamilyRef = useRef(activeEntry?.family ?? null);
   activeFamilyRef.current = activeEntry?.family ?? null;
@@ -202,8 +235,9 @@ export function Vibes() {
     setPinned((current) => (current?.useCaseId === id ? null : { family, useCaseId: id }));
   }
 
-  const detailsContent = activeEntry && (
-    <ConfigurationDetails
+  const DetailsCard = cardMod?.ConfigurationDetails;
+  const detailsContent = activeEntry && DetailsCard && (
+    <DetailsCard
       model={activeEntry.model}
       metric="cost"
       pinned={isPinned}
@@ -399,7 +433,7 @@ export function Vibes() {
               onTogglePin={togglePinModel}
               onClear={handleClear}
             />
-            {!detailsBelow && activeEntry && (
+            {!detailsBelow && activeEntry && DetailsCard && (
               <aside
                 ref={overlayRef}
                 className={`configuration-details scroll-fade${isPinned ? '' : ' pointer-events-none'}`}
@@ -432,7 +466,7 @@ export function Vibes() {
           </div>
 
           {/* Narrow phone plots have no free corner, so a pinned card sits below the plot and axis definitions instead of covering points. */}
-          {detailsBelow && isPinned && activeEntry && (
+          {detailsBelow && isPinned && activeEntry && DetailsCard && (
             <aside
               ref={belowCardRef}
               className="configuration-details scroll-mt-[calc(var(--header-height)+12px)]"

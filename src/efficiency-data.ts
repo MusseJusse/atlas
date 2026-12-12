@@ -1,4 +1,4 @@
-import type { Model } from './data/schema';
+import type { Model } from './data/schema.ts';
 
 export const efficiencyThresholds = [10, 20, 30, 40, 50, 60] as const;
 

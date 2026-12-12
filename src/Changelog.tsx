@@ -1,6 +1,6 @@
-import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useTransition } from 'react';
-import { flushSync } from 'react-dom';
-import { ChevronDown } from 'lucide-react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { flushSync, memo, useTransition } from './preact-lite';
+import { ChevronDown } from './Icons';
 import bundledHistory from 'virtual:changelog';
 import archiveUrl from 'virtual:changelog-archive-url';
 import {
@@ -19,9 +19,9 @@ import { formatUtcDate, formatUtcDateTime } from './formatDate';
 import { SiteHeader } from './SiteHeader';
 import { usePage } from './usePage';
 import { useHydrated } from './useHydrated';
-import { shortName } from './model-presentation';
-import { format } from './formatModel';
+import { format, shortName } from './formatModel';
 import { segment, segments } from './segments';
+import './changelog.css';
 
 const filters = [
   { id: 'all', label: 'All changes' },

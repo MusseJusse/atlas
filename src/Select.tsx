@@ -1,5 +1,5 @@
 import type { SelectHTMLAttributes } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown } from './Icons';
 
 /** A native select with the app's border, type, and chevron, so it matches the other controls. */
 export function Select({ className = '', ...props }: SelectHTMLAttributes<HTMLSelectElement>) {

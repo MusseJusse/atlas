@@ -1,0 +1,52 @@
+@theme inline {
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-accent-soft: var(--accent-soft);
+  --color-hover: var(--hover);
+  --color-on-accent: var(--on-accent);
+  --color-fg: var(--fg);
+  --color-fg-2: var(--fg-2);
+  --color-fg-3: var(--fg-3);
+  --color-line: var(--line);
+  --color-line-2: var(--line-2);
+  --color-surface: var(--surface);
+  --color-accent: var(--accent);
+  --color-surface-2: var(--surface-2);
+  --color-track: var(--track);
+  --color-thumb: var(--thumb);
+  --color-control-border: var(--control-border);
+  --color-positive: var(--positive);
+  --color-positive-soft: var(--positive-soft);
+  --color-negative: var(--negative);
+  --color-negative-soft: var(--negative-soft);
+  --font-sans: 'DM Sans UI', sans-serif;
+}
+
+/* Display cut for the wordmark and page titles. */
+@utility display {
+  font-family: 'DM Sans UI', sans-serif;
+  font-weight: 720;
+  letter-spacing: -0.028em;
+}
+
+/* Shadows appear at an edge only while more content scrolls past it, using the surface colour beneath. */
+@utility scroll-fade {
+  --fade-surface: var(--panel);
+  background:
+    linear-gradient(var(--fade-surface) 30%, transparent) top / 100% 24px no-repeat local,
+    linear-gradient(transparent, var(--fade-surface) 70%) bottom / 100% 24px no-repeat local,
+    linear-gradient(var(--scroll-shadow), transparent) top / 100% 8px no-repeat scroll,
+    linear-gradient(transparent, var(--scroll-shadow)) bottom / 100% 8px no-repeat scroll,
+    var(--fade-surface);
+}
+
+/* Workspace breakpoints, including short desktop windows. */
+@custom-variant wide (@media (width >= 1600px));
+@custom-variant short (@media (width > 900px) and (height <= 740px));
+@custom-variant compact (@media (width <= 1150px));
+@custom-variant mobile (@media (width <= 900px));
+@custom-variant phone (@media (width <= 600px));
+/* Declared after phone so its overrides win on the narrowest phones. */
+@custom-variant narrow (@media (width < 360px));
+/* Phone scatter plots are the viewport less 32px, so this matches the 480px plot width that swaps labels for a legend. */
+@custom-variant plot-mobile (@media (width < 512px));

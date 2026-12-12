@@ -1,11 +1,8 @@
 import type { Model } from '../data/schema';
-import { subscriptionSource } from '../data/subscriptions';
+import { getSubscriptionCapturedAt, taskCostLabel } from '../pricing-store';
 import { formatUtcDate } from '../formatDate';
 
-export function taskCostLabel(model: Model) {
-  return model.taskPricing?.basis === 'subscription' ? 'Estimated subscription cost per task'
-    : model.taskPricing?.basis === 'api-fallback' ? 'Cost per task (API fallback)' : 'Cost per task (API)';
-}
+export { taskCostLabel };
 
 /** Allowance dates arrive as a day, a month, or a "start~end" range, and read like other Atlas dates ("8 Sep 2026 to 30 Oct 2026"). */
 export function allowanceDate(raw: string) {
@@ -31,7 +28,7 @@ export function PricingDetails({ model, pinned = true }: { model: Model; pinned?
         {pricing.sameAs && ` Allowance based on ${pricing.sameAs}.`}
       </p>
       <a href="https://mypriors.com/benchmarks/subscription-token-price" target="_blank" rel="noreferrer" tabIndex={pinned ? undefined : -1} className="inline-block py-1 underline underline-offset-4 hover:text-accent">
-        MyPriors prices, {formatUtcDate(subscriptionSource.capturedAt, 'short')}
+        MyPriors prices, {formatUtcDate(getSubscriptionCapturedAt(), 'short')}
       </a>
     </div>
   );

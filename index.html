@@ -6,20 +6,7 @@
     <!-- Phones have no inset card, so the browser bar matches the page surface. Browsers use the first tag that matches. -->
     <meta name="theme-color" content="#fff" data-light="#fff" data-dark="#1b273b" media="(max-width: 600px)" />
     <meta name="theme-color" content="#f1f4fa" data-light="#f1f4fa" data-dark="#131c2b" />
-    <script>
-      try {
-        if (localStorage.getItem('benchmark-theme') === 'dark') {
-          document.documentElement.dataset.theme = 'dark';
-          for (var meta of document.querySelectorAll('meta[name="theme-color"]')) meta.content = meta.dataset.dark;
-        }
-      } catch {
-        // Use the default light theme when storage is unavailable.
-      }
-      var p = new URLSearchParams(location.search).get('page');
-      if (p === 'changelog' || p === 'efficiency' || p === 'vibes') {
-        document.documentElement.dataset.routePending = '1';
-      }
-    </script>
+    <script>try{if(localStorage.getItem('benchmark-theme')==='dark'){document.documentElement.dataset.theme='dark';for(var m of document.querySelectorAll('meta[name="theme-color"]'))m.content=m.dataset.dark}}catch{}var q=new URLSearchParams(location.search),p=q.get('page');if(p==='changelog'||p==='efficiency'||p==='vibes'||q.has('selected')||q.get('pricing')==='subscription'||q.has('plan')||(q.has('chart')&&q.get('chart')!=='cost-intelligence'))document.documentElement.dataset.routePending='1'</script>
     <meta
       name="description"
       content="Compare AI model intelligence, cost per task, token use, and time per task."

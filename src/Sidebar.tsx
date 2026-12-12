@@ -1,11 +1,15 @@
-import { memo, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { Check, ChevronDown, RotateCcw, Search, X } from 'lucide-react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import type { CSSProperties } from 'react';
+import { memo, useDeferredValue } from './preact-lite';
+import { Check, ChevronDown, Search } from './Icons';
+import { RotateCcw, X } from './IconsExtra';
 import { defaults, type Settings } from './state';
 import { efforts, families, type Family } from './models';
 import { modelColor, shortName } from './model-presentation';
 import { Logo } from './Logo';
 import { browseFamilies, curatedSections, searchableFamilies, selectedOtherFamilies } from './sidebar-catalogue';
 import { useMediaQuery } from './useMediaQuery';
+import './sidebar.css';
 
 const allFamilyIds = families.map((family) => family.family);
 
