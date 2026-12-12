@@ -31,21 +31,23 @@ const defaultOff = new Set([
   'muse-wonder-full',
 ]);
 export const defaultSelected = frontierFamilies.filter((id) => !defaultOff.has(id));
-// Use distinct hues for the reasoning paths that share the default plot.
+// Each lab's ramp gives its flagship the most contrast: darkest in light mode, lightest in dark mode.
+// The OpenAI graphite stops short of white in dark mode so it doesn't outweigh other labs.
 const colors: Record<string, [string, string]> = {
-  'gpt-6-3-astra': ['#007962', '#57e7cd'],
-  'gpt-6-2-sol': ['#a66a00', '#ffcf68'],
-  'gpt-6-1-terra': ['#7651bb', '#b89bff'],
+  'gpt-6-3-astra': ['#2c343d', '#c3cbd7'],
+  'gpt-6-2-sol': ['#4b5868', '#a9b4c3'],
+  'gpt-6-1-terra': ['#637184', '#929eb2'],
   'gpt-6-astra': ['#2c343d', '#c3cbd7'],
   'gpt-6-1-sol': ['#4b5868', '#a9b4c3'],
   'gpt-6-1-sol-ultrafast': ['#4b5868', '#a9b4c3'],
-  'gpt-6-luna': ['#677686', '#9faec2'],
-  'claude-opus-5-5': ['#ae407d', '#ef91c6'],
-  'claude-fable-5-1': ['#c44b21', '#ff916d'],
-  'claude-fable-5-2': ['#c44b21', '#ff916d'],
-  'claude-sonnet-5-5': ['#557615', '#aacf56'],
-  'claude-haiku-5-5': ['#00778e', '#62c8e0'],
-  'gemini-4-neon': ['#2269b8', '#6eb9ff'],
+  'gpt-6-luna': ['#7e8b9c', '#7d8a9e'],
+  'claude-opus-5-5': ['#ae5235', '#df9477'],
+  'claude-fable-5-1': ['#903e2b', '#f0b99f'],
+  'claude-fable-5-2': ['#903e2b', '#f0b99f'],
+  'claude-sonnet-5-5': ['#bd6948', '#cc785c'],
+  // Light Haiku is the palest Anthropic step that still keeps mixed label text above 4.5:1.
+  'claude-haiku-5-5': ['#bc7857', '#a87a66'],
+  'gemini-4-neon': ['#1b6e3c', '#7ddb9f'],
   'gemini-4-carbon': ['#2c8b4f', '#52bd7a'],
   'gemini-4-hydrogen': ['#3d9e62', '#3b9a5f'],
   'gemini-4-argon': ['#218347', '#56ca80'],
@@ -63,7 +65,7 @@ const colors: Record<string, [string, string]> = {
 };
 const labColors: Record<string, [string, string]> = {
   openai: ['#2c343d', '#c3cbd7'],
-  anthropic: ['#ae407d', '#ef91c6'],
+  anthropic: ['#ae5235', '#df9477'],
   google: ['#218347', '#56ca80'],
   xai: ['#6d55bd', '#9b94ee'],
   meta: ['#236bbd', '#5ea4ff'],
