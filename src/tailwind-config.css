@@ -31,13 +31,12 @@
 
 /* Shadows appear at an edge only while more content scrolls past it, using the surface colour beneath. */
 @utility scroll-fade {
-  --fade-surface: var(--panel);
   background:
-    linear-gradient(var(--fade-surface) 30%, transparent) top / 100% 24px no-repeat local,
-    linear-gradient(transparent, var(--fade-surface) 70%) bottom / 100% 24px no-repeat local,
+    linear-gradient(var(--fade-surface, var(--panel)) 30%, transparent) top / 100% 24px no-repeat local,
+    linear-gradient(transparent, var(--fade-surface, var(--panel)) 70%) bottom / 100% 24px no-repeat local,
     linear-gradient(var(--scroll-shadow), transparent) top / 100% 8px no-repeat scroll,
     linear-gradient(transparent, var(--scroll-shadow)) bottom / 100% 8px no-repeat scroll,
-    var(--fade-surface);
+    var(--fade-surface, var(--panel));
 }
 
 /* Workspace breakpoints, including short desktop windows. */
