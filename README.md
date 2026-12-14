@@ -45,6 +45,6 @@ pnpm local:status
 - Benchmarks: [Artificial Analysis](https://artificialanalysis.ai/)
 - Subscription estimates: [MyPriors](https://mypriors.com/) / [Real API Pricing](https://github.com/Fei2411/real-api-pricing)
 - Original baseline and model logos: [Slopalytics](https://slopalytics.com/)
-- Font: DM Sans ([SIL OFL](public/fonts/OFL.txt))
+- Font: [IBM Plex Sans](https://github.com/google/fonts/tree/main/ofl/ibmplexsans) 3.201, subset to Atlas UI at weights 400 to 700 ([SIL OFL](public/fonts/OFL.txt))
 
 Not affiliated with Artificial Analysis or Slopalytics.
