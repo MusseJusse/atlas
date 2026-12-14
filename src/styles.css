@@ -159,7 +159,7 @@
     pointer-events: none;
     order: 1; margin-left: auto; align-self: stretch; width: calc(6 * var(--header-height));
     mask-image: linear-gradient(to right, transparent, black 25%);
-    background: url('./assets/coast.svg') right bottom / contain no-repeat;
+    background: url('./assets/coast.svg') right bottom / auto 100% no-repeat;
   }
   :root[data-theme='dark'] .coast { filter: brightness(.68) saturate(.8); }
   .theme-btn { display: grid; width: 40px; height: 40px; flex-shrink: 0; place-items: center; border-radius: 50%; }
@@ -240,7 +240,9 @@
   .tb-axes .menu-btn { font-size: clamp(18px, 2.15vw, 30px); gap: 8px; }
   .tb-axes .choice-chev { width: .8em; height: .8em; color: inherit; }
   .chart-hmenu .menu-btn { font-size: 16px; }
-  .tb-axes .menu-btn:hover, .chart-hmenu .menu-btn:hover { color: var(--accent); }
+  :is(.tb-axes, .chart-hmenu) :is(.menu-btn:hover, details[open] > .menu-btn) {
+    color: var(--accent); background: transparent;
+  }
   .tb-scatter .seg-btn[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); }
   .menu-btn-full { display: flex; min-height: 40px; width: 100%; }
   .menu-btn:hover { background: var(--hover); }

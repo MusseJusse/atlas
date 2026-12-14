@@ -237,6 +237,7 @@ const ScatterLabelItem = memo(function ScatterLabelItem({
           <rect x={position.x - position.width / 2} y={position.y - 11} width={position.width} height={22} fill="var(--panel)" />
           <text x={position.x} y={position.y + 4} fontSize={position.size} textAnchor="middle" fontWeight="650"
             style={{ fill: `color-mix(in srgb, ${color} 68%, var(--fg))` }}>
+            {position.text !== name && <title>{name}</title>}
             {position.text}
           </text>
         </>

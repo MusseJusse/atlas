@@ -55,10 +55,14 @@ export function placeScatterLabels(
     // Prefer an endpoint unless the leader would point into a cluster of markers.
     const crowded = (point: Spot) => markers.some((p) => p !== point && Math.hypot(p.x - point.x, p.y - point.y) < 15);
     const anchors = [points.at(-1)!, ...points.slice(0, -1)].sort((a, b) => Number(crowded(a)) - Number(crowded(b)));
+    let best: Label | undefined;
     search: for (const distance of [28, 46, 64]) {
       for (const anchor of anchors) {
         for (const [dx, dy] of directions) {
-          const cx = anchor.x + dx * (width / 2 + distance * 0.6);
+          // At the plot edge, tuck an upwards or downwards label just inside the margin.
+          const cx = dx === 0
+            ? Math.min(right + 16 - width / 2, Math.max(left + width / 2, anchor.x))
+            : anchor.x + dx * (width / 2 + distance * 0.6);
           const cy = anchor.y + dy * distance;
           if (cx - width / 2 < left || cx + width / 2 > right + 16 || cy < 14 || cy > bottom - 12) continue;
           if (obstacles.some((p) => Math.abs(cx - p.x) < width / 2 + 8 && Math.abs(cy - p.y) < 20)) continue;
@@ -69,13 +73,18 @@ export function placeScatterLabels(
             markers.some((p) => p !== anchor && Math.hypot(x - p.x, y - p.y) < 5) ||
             placed.some((p) => Math.abs(x - p.x) < p.width / 2 + 2 && Math.abs(y - p.y) < 12)
           )) continue;
-          obstacles.push(...leader);
-          labels.set(id, { text, width, size, anchor, x: cx, y: cy });
+          // In a dense plot a crossing may be unavoidable. Keep the shortest fallback.
+          const candidate = { text, width, size, anchor, x: cx, y: cy };
+          best ??= candidate;
+          if (leader.slice(1).some((p) => obstacles.some((q) => Math.hypot(p.x - q.x, p.y - q.y) < 5))) continue;
+          best = candidate;
           break search;
         }
       }
     }
-    if (!labels.has(id)) return null;
+    if (!best) return null;
+    obstacles.push(...between(best.anchor, best, 5));
+    labels.set(id, best);
   }
   return labels;
 }
