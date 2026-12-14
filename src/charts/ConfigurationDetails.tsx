@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import { PricingDetails, taskCostLabel } from './PricingDetails';
 import { X } from '../IconsExtra';
 import { Logo } from '../Logo';
@@ -13,14 +12,11 @@ export function ConfigurationDetails({
   metric,
   pinned,
   onClose,
-  summary,
 }: {
   model: Model;
   metric: Metric;
   pinned: boolean;
   onClose: () => void;
-  /** The page's headline finding for this configuration, shown before the measurements. */
-  summary?: ReactNode;
 }) {
   // Keep the active chart metric and two supporting values without duplicate rows.
   const displayMetrics = [...new Set<Metric>(['intelligence', metric, 'cost', 'tokensTotal'])].slice(0, model.taskPricing?.basis === 'subscription' ? 2 : 3);
@@ -50,7 +46,6 @@ export function ConfigurationDetails({
         <span>{model.codingAgent?.configuration ?? model.cyber?.configuration ?? (model.effort === 'none' ? 'No reasoning' : `Reasoning: ${model.effortLabel.toLowerCase()}`)}</span>
         {!pinned && <span className="text-fg-3">Select to pin</span>}
       </div>
-      {summary}
       {model.taskPricing?.basis === 'subscription' && (
         <p className="mt-2 mb-0 text-[11px] leading-4 text-fg-2">Assumes one model uses the full allowance. Estimated cost, not measured spend.</p>
       )}

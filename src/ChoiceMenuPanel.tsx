@@ -12,22 +12,20 @@ export function ChoiceMenuPanel<Id extends string>({
   choose,
   side,
   align,
-  full,
   close,
 }: {
   menuRef: RefObject<HTMLDetailsElement | null>;
   name: string;
   options: readonly ChoiceOption<Id>[];
-  current: Id | null;
+  current: Id;
   choose: (id: Id) => void;
   side: 'above' | 'below';
   align: 'start' | 'end';
-  full: boolean;
   close: () => void;
 }) {
   useLayoutEffect(() => {
     const element = menuRef.current;
-    if (!element || full) return;
+    if (!element) return;
     const panel = element.querySelector<HTMLElement>('[role="group"]');
     if (!panel) return;
     const fitMenu = () => {
@@ -54,7 +52,7 @@ export function ChoiceMenuPanel<Id extends string>({
       window.removeEventListener('resize', onResize);
       if (raf) cancelAnimationFrame(raf);
     };
-  }, [menuRef, align, full]);
+  }, [menuRef, align]);
 
   useEffect(() => {
     const outside = (event: PointerEvent) => {
@@ -68,7 +66,7 @@ export function ChoiceMenuPanel<Id extends string>({
 
   return (
     <div
-      className={`absolute ${side === 'below' ? 'top-[calc(100%+6px)]' : 'bottom-[calc(100%+6px)]'} ${full ? 'inset-x-0' : `w-[220px] ${align === 'start' ? 'left-0' : 'right-0'}`} z-20 flex flex-col gap-0.5 rounded-xl bg-panel p-1.5 [box-shadow:var(--shadow-pop)] [outline:none]`}
+      className={`absolute ${side === 'below' ? 'top-[calc(100%+6px)]' : 'bottom-[calc(100%+6px)]'} w-[220px] ${align === 'start' ? 'left-0' : 'right-0'} z-20 flex flex-col gap-0.5 rounded-xl bg-panel p-1.5 [box-shadow:var(--shadow-pop)] [outline:none]`}
       role="group"
       aria-label={name}
       tabIndex={-1}
@@ -77,7 +75,7 @@ export function ChoiceMenuPanel<Id extends string>({
         ...(option.divider ? [<span key={`${option.id}-sep`} role="separator" className="mx-1 my-1 h-px bg-line" />] : []),
         <button
           key={option.id}
-          className="group inline-flex min-h-9 w-full items-center gap-2 rounded-md px-2 text-left text-[13px] text-fg hover:bg-hover aria-pressed:font-[560] aria-pressed:text-accent phone:min-h-11 phone:text-[14px]"
+          className="inline-flex min-h-9 w-full items-center gap-2 rounded-md px-2 text-left text-[13px] text-fg hover:bg-hover aria-pressed:font-[560] aria-pressed:text-accent phone:min-h-11 phone:text-[14px]"
           aria-pressed={option.id === current}
           onClick={() => {
             menuRef.current?.querySelector<HTMLElement>('summary')?.focus({ preventScroll: true });
@@ -85,9 +83,8 @@ export function ChoiceMenuPanel<Id extends string>({
             close();
           }}
         >
-          {option.icon ?? <Check size={14} aria-hidden="true" className={option.id === current ? '' : 'invisible'} />}
+          <Check size={14} aria-hidden="true" className={option.id === current ? '' : 'invisible'} />
           {option.label}
-          {option.detail && <span className="ml-auto">{option.detail}</span>}
         </button>,
       ])}
     </div>
