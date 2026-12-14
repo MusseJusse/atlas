@@ -32,7 +32,7 @@
   display: inline-flex; align-items: center; justify-content: center; gap: 9px; border-radius: 8px;
 }
 .compare-name {
-  max-width: 100%; min-width: 0; padding: 4px 6px; font-size: clamp(20px, 2.35vw, 26px); font-weight: 715;
+  max-width: 100%; min-width: 0; padding: 4px 6px; font-size: clamp(20px, 2.35vw, 26px); font-weight: 700;
   color: var(--ink); letter-spacing: -.043em; overflow-wrap: anywhere;
 }
 .compare-name > :first-child, .compare-name svg { flex: none; }
@@ -65,7 +65,7 @@
   display: flex; flex-wrap: wrap; justify-content: center; gap: .28em; margin: 0; padding: 17px 12px;
   text-align: center; text-wrap: balance; font-size: clamp(16px, 1.88vw, 20px); font-weight: 500; letter-spacing: -.028em;
 }
-.compare-summary b { color: var(--ink); font-weight: 730; }
+.compare-summary b { color: var(--ink); font-weight: 700; }
 .compare-row { position: relative; }
 .compare-row::before {
   content: ''; position: absolute; inset: 0 var(--gutter) auto; border-top: 1px solid var(--line); pointer-events: none;
@@ -76,7 +76,7 @@
   width: 100%; position: relative; padding-inline: var(--gutter); min-height: clamp(75px, 7.6vw, 82px);
 }
 .compare-stat { color: var(--fg-2); font-size: clamp(24px, 3.1vw, 32px); font-weight: 480; letter-spacing: -.04em; }
-.compare-stat.best { color: var(--ink); font-weight: 710; }
+.compare-stat.best { color: var(--ink); font-weight: 700; }
 .compare-stat small { display: block; font-size: 12px; line-height: 1.1; letter-spacing: 0; font-weight: 520; }
 .compare-metric { display: grid; justify-items: center; gap: 4px; }
 .compare-metric b, .compare-metric > span { display: inline-flex; align-items: center; gap: 5px; }
@@ -111,7 +111,7 @@
   content: ''; position: absolute; inset-block: -6px; width: 38px; translate: -50% 0; background: var(--fg-2); opacity: .11;
 }
 .compare-x span { position: absolute; top: calc(100% + 12px); translate: -50%; white-space: nowrap; }
-.compare-x[data-selected] span { color: var(--fg); font-weight: 740; }
+.compare-x[data-selected] span { color: var(--fg); font-weight: 700; }
 .compare-plot svg { inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; color: var(--ink); }
 .compare-plot path { vector-effect: non-scaling-stroke; stroke-linejoin: round; }
 .compare-plot button { z-index: 1; translate: -50% -50%; display: grid; place-items: center; width: 28px; height: 28px; }

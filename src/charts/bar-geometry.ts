@@ -9,8 +9,14 @@ import type { MeasuredRow } from './scatter-geometry';
 
 export const barLayout = { left: 64, narrowLeft: 46, right: 18, padding: 16, gap: 4, gapRatio: 0.025, markerWidth: 12 };
 
-// Rough 13px DM Sans advances: narrow punctuation and digits, wide capitals, and an average for the rest.
-const captionGlyph = (char: string) => '.,-1 ilIjt()'.includes(char) ? 4 : 'MWmw'.includes(char) ? 11 : /[A-Z0-9]/.test(char) ? 8.4 : 7;
+// Approximate 13px IBM Plex Sans Medium widths for model names.
+function captionGlyph(char: string) {
+  if ('., ilj()'.includes(char)) return 4;
+  if ('-Ifrt'.includes(char)) return 5;
+  if ('MWmw…'.includes(char)) return 11;
+  return /[A-Z0-9]/.test(char) ? 8.4 : 7;
+}
+
 export const captionWidth = (text: string) => {
   let sum = 0;
   for (let i = 0; i < text.length; i++) sum += captionGlyph(text[i]!);
@@ -190,13 +196,13 @@ function valueLabel(row: MeasuredRow, metric: Metric) {
 }
 
 const valueLabelMetrics = { lineHeight: 17, gap: 1 };
-// Advance widths of 11px DM Sans UI, measured in the browser. Other characters use the widest digit.
-const glyphWidths: Record<string, number> = { '1': 3.7, '.': 2.3, ',': 2.3, '-': 6, '$': 6.5, M: 9.2, k: 5.6, s: 5.6, ' ': 2.6 };
+// 11px IBM Plex Sans advances. Every digit, the dollar sign and the estimate mark are 6.6px wide.
+const glyphWidths: Record<string, number> = { '.': 3, ',': 3, '-': 4.4, M: 9, B: 7.2, k: 5.8, s: 5.4, m: 9.6, h: 6.3, ' ': 2.6 };
 
 /** Estimate a bar value label's rendered width, so labels pack as tightly as they really are. */
 export function valueLabelWidth(text: string) {
   let width = 0;
-  for (let i = 0; i < text.length; i++) width += glyphWidths[text[i]!] ?? 7.4;
+  for (let i = 0; i < text.length; i++) width += glyphWidths[text[i]!] ?? 6.6;
   return width;
 }
 
