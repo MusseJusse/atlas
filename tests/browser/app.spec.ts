@@ -748,16 +748,17 @@ test('changelog keeps Added whole, windows All changes with focus preserved, and
   errors.push(...unexpected);
 });
 
-test('compare keeps each effort with its model when swapping and sharing a matchup', async ({ page }) => {
+test('compare keeps each effort with its model when swapping, sharing, and comparing efforts of one model', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('link', { name: 'Compare', exact: true }).click();
   await page.getByRole('button', { name: /^Right model/ }).click();
-  await page.getByRole('searchbox').fill('Gemini 4 Neon');
-  await page.getByRole('dialog').getByRole('button', { name: /Gemini 4 Neon/ }).click();
+  await page.getByRole('combobox', { name: 'Search models or labs' }).fill('gemini4neon');
+  await page.keyboard.press('Enter');
   await page.getByLabel('Left reasoning effort').selectOption({ value: 'medium' });
   await page.getByRole('button', { name: /Cost per task/ }).click();
   const chart = page.getByRole('group', { name: 'Cost per task by reasoning effort' });
-  await chart.getByRole('button', { name: /Gemini 4 Neon, low/ }).click();
+  await expect(chart.getByText('Log scale')).toBeVisible();
+  await chart.getByRole('button', { name: /Gemini 4 Neon, Low/ }).click();
   await page.getByRole('button', { name: 'Swap models' }).click();
   await expect(page).toHaveURL(/left=gemini-4-neon-low&right=gpt-6-3-astra-medium/);
 
@@ -766,11 +767,20 @@ test('compare keeps each effort with its model when swapping and sharing a match
   await expect(page.getByLabel('Left reasoning effort')).toHaveValue('low');
   await expect(page.getByLabel('Right reasoning effort')).toHaveValue('medium');
   await page.getByRole('button', { name: /Cost per task/ }).click();
-  await expect(chart.getByRole('button', { name: /Gemini 4 Neon, low/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(chart.getByRole('button', { name: /Gemini 4 Neon, Low/ })).toHaveAttribute('aria-pressed', 'true');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
   await page.goto('/?page=compare&left=gpt-5-6-luna&right=gpt-6-luna');
   await expect(page).toHaveURL(/left=gpt-5-6-luna-max&right=gpt-6-luna-max/);
-  await expect(page.getByLabel('Left reasoning effort')).toHaveValue('max');
+  await expect(page.getByLabel('Left reasoning effort')).toHaveCount(0);
   await expect(page.getByLabel('Right reasoning effort')).toHaveValue('max');
+
+  await page.goto('/?page=compare&left=gpt-6-3-astra-medium&right=gpt-6-3-astra-max');
+  await expect(page.getByLabel('Left reasoning effort')).toHaveValue('medium');
+  await expect(page.getByLabel('Right reasoning effort')).toHaveValue('max');
+  await expect(page.getByLabel('Left reasoning effort').locator('option[value="max"]')).toHaveAttribute('disabled', '');
+  await page.getByRole('button', { name: /Time per task/ }).click();
+  const timeChart = page.getByRole('group', { name: 'Time per task by reasoning effort' });
+  await expect(timeChart.locator('svg path')).toHaveCount(1);
+  await expect(timeChart.getByText('Persistent')).toHaveCount(0);
 });
