@@ -1,14 +1,12 @@
 import { expect, it } from 'vitest';
 import { advantage, choices, chooseEffort, costGap, matchesSearch, readPair, variants, writePairUrl } from './comparison';
 
-it('reports savings against the larger value, speedup against the slower model, and score differences in points', () => {
+it('reports savings against the larger value and score differences in points', () => {
   expect(advantage('tokens', 2000, 500)).toEqual({ winner: 1, text: '75% fewer' });
   expect(advantage('tokens', 2000, 1500)).toEqual({ winner: 1, text: '25% fewer' });
   expect(advantage('cost', 0, 2)).toEqual({ winner: 0, text: '100% less' });
   expect(advantage('cost', 1.95, 9.08)).toEqual({ winner: 0, text: '79% less' });
   expect(advantage('cost', 1.95, 3.74)).toEqual({ winner: 0, text: '48% less' });
-  expect(advantage('speed', 150, 50)).toEqual({ winner: 0, text: '200% faster' });
-  expect(advantage('speed', 106.3, 56.9)).toEqual({ winner: 0, text: '87% faster' });
   expect(advantage('time', 246, 920)).toEqual({ winner: 0, text: '73% less' });
   expect(advantage('time', 246, 350)).toEqual({ winner: 0, text: '30% less' });
   expect(advantage('intelligence', 55.0, 56.25)).toEqual({ winner: 1, text: '1.3 pts higher' });
@@ -22,7 +20,7 @@ it('does not round a nonzero price difference to zero or a near-total saving to 
 
 it('does not pick a winner without two distinguishable measurements', () => {
   expect(advantage('cost', null, 0)).toEqual({ winner: null, text: '' });
-  expect(advantage('speed', 50.01, 50.02)).toEqual({ winner: null, text: 'Equal' });
+  expect(advantage('time', 50.01, 50.02)).toEqual({ winner: null, text: 'Equal' });
   expect(advantage('intelligence', 61.01, 61.04)).toEqual({ winner: null, text: 'Equal' });
 });
 

@@ -21,15 +21,7 @@ const labels: Record<ComparisonMetric, string> = {
   tokens: 'Tokens per task',
   cost: 'Cost per task',
   intelligence: 'Intelligence',
-  speed: 'Output speed',
   time: 'Time per task',
-};
-const units: Record<ComparisonMetric, string> = {
-  tokens: '',
-  speed: 'tok/s',
-  cost: '',
-  intelligence: '',
-  time: '',
 };
 const logMetrics = new Set<ComparisonMetric>(['tokens', 'cost', 'time']);
 const logTimeTicks = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 14400];
@@ -274,7 +266,7 @@ function EffortChart({ pair, metric, choose }: ChartProps) {
               <i />
               <b>{shortName(inspected.row)}</b>
               {effortLabel(inspected.row)}
-              <strong>{modelMeasurement(inspected.row, metric)}{units[metric] && ` ${units[metric]}`}</strong>
+              <strong>{modelMeasurement(inspected.row, metric)}</strong>
             </span>
           ) : names.map((name, index) => (
             <span key={index} className={`side-${index}`}><i />{name}</span>
@@ -310,7 +302,7 @@ function EffortChart({ pair, metric, choose }: ChartProps) {
                 const selected = sameFamily ? (isLeft || isRight) : row.id === pair[index]!.id;
                 const pointSide = sameFamily ? (isRight && !isLeft ? 1 : 0) : index;
                 const formatted = modelMeasurement(row, metric);
-                const label = `${row.name}, ${effortLabel(row)}, ${formatted}${units[metric] ? ` ${units[metric]}` : ''}`;
+                const label = `${row.name}, ${effortLabel(row)}, ${formatted}`;
                 return (
                   <button key={row.id}
                     className={sameFamily ? (isLeft && isRight ? 'side-both' : isRight ? 'side-1' : 'side-0') : undefined}
@@ -390,10 +382,7 @@ export function Compare() {
             const stat = (model: Model, index: number) => (
               <span className={`compare-stat side-${index}${winner === index ? ' best' : ''}`}>
                 <span className="sr-only">{model.name} {effortLabel(model)} </span>
-                {model[metric] === null ? <small>Not measured</small> : <>
-                  {modelMeasurement(model, metric)}
-                  {units[metric] && <small>{units[metric]}</small>}
-                </>}
+                {model[metric] === null ? <small>Not measured</small> : modelMeasurement(model, metric)}
               </span>
             );
             return (

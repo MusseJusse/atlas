@@ -3,7 +3,7 @@ import type { Model } from './data/schema';
 import { defaultSelected } from './default-selected';
 import { format, formatModelValue, metrics } from './formatModel';
 
-export const comparisonMetrics = ['intelligence', 'cost', 'time', 'tokens', 'speed'] as const;
+export const comparisonMetrics = ['intelligence', 'cost', 'time', 'tokens'] as const;
 export type ComparisonMetric = typeof comparisonMetrics[number];
 export type Pair = readonly [Model, Model];
 
@@ -140,16 +140,12 @@ export function advantage(metric: ComparisonMetric, left: number | null, right: 
   if (left === null || right === null) return { winner: null, text: '' };
   if (measurement(left, metric) === measurement(right, metric)) return { winner: null, text: 'Equal' };
 
-  const higher = metrics[metric].higherIsBetter;
-  const winner: 0 | 1 = (left > right) === higher ? 0 : 1;
+  const winner: 0 | 1 = (left > right) === metrics[metric].higherIsBetter ? 0 : 1;
   if (metric === 'intelligence') return { winner, text: `${scoreGap(left, right)} pts higher` };
 
-  // Savings use the larger bill, duration or token count. Speedup uses the slower model.
-  const baseline = higher ? Math.min(left, right) : Math.max(left, right);
-  if (baseline === 0) return { winner, text: 'Faster' };
-  const percent = Math.abs(left - right) / baseline * 100;
-  const suffix = metric === 'tokens' ? 'fewer' : metric === 'speed' ? 'faster' : 'less';
-  if (!higher && Math.min(left, right) > 0 && percent >= 99.5) return { winner, text: `>99% ${suffix}` };
+  const percent = Math.abs(left - right) / Math.max(left, right) * 100;
+  const suffix = metric === 'tokens' ? 'fewer' : 'less';
+  if (Math.min(left, right) > 0 && percent >= 99.5) return { winner, text: `>99% ${suffix}` };
   const delta = percent < 0.1 ? '<0.1' : percent.toFixed(percent < 10 ? 1 : 0);
   return { winner, text: `${delta}% ${suffix}` };
 }
