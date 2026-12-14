@@ -14,11 +14,16 @@ const source = 'https://artificialanalysis.ai/trends#efficiency';
 const lines = efficiencySeries(snapshot.models);
 
 // Every row shares one log cost axis, so a longer arrow is a bigger price drop.
+const candidateTicks = [0.001, 0.003, 0.01, 0.03, 0.1, 0.3, 1, 3, 10, 30, 100, 300] as const;
 const values = lines.flatMap((line) => line.points.map((point) => point.value));
-const low = Math.log10(Math.min(...values) * 0.7);
-const high = Math.log10(Math.max(...values) * 1.4);
+const minValue = values.length ? Math.min(...values) : 0.1;
+const maxValue = values.length ? Math.max(...values) : 10;
+// Include the nearest tick at or below the cheapest record so low-end dots stay calibrated on the axis.
+const lowerTick = candidateTicks.findLast((tick) => tick <= minValue) ?? minValue;
+const low = Math.log10(Math.min(minValue * 0.7, lowerTick * 0.75));
+const high = Math.log10(maxValue * 1.4);
 const position = (value: number) => `${((Math.log10(value) - low) / (high - low)) * 100}%`;
-const ticks = [0.01, 0.03, 0.1, 0.3, 1, 3, 10, 30, 100].filter((tick) => Math.log10(tick) > low && Math.log10(tick) < high);
+const ticks = candidateTicks.filter((tick) => Math.log10(tick) > low && Math.log10(tick) < high);
 
 const multOneDecimal = new Intl.NumberFormat('en', { maximumFractionDigits: 1 });
 const multWhole = new Intl.NumberFormat('en', { maximumFractionDigits: 0 });
@@ -51,17 +56,10 @@ const preparedLines = lines.map((line) => {
   const now = latest(line);
   const multiplier = costMultiplier(line, now);
   const elapsed = elapsedTimeSinceFirstRecord(line, now);
-  const betweenRaw = line.points.slice(1, -1);
-  // Precompute rank by value so overlapping dots step 8px apart without O(K^2) scans during render.
-  const sortedValues = betweenRaw.map((point) => point.value).sort((a, b) => a - b);
-  const between = betweenRaw.map((point) => {
-    let cheaperCount = 0;
-    while (cheaperCount < sortedValues.length && sortedValues[cheaperCount]! < point.value) cheaperCount++;
-    return {
-      id: point.model.id,
-      left: `max(${position(point.value)}, calc(${position(now.value)} + ${24 + 8 * cheaperCount}px))`,
-    };
-  });
+  const between = line.points.slice(1, -1).map((point) => ({
+    id: point.model.id,
+    left: position(point.value),
+  }));
   return {
     line,
     empty: false as const,
@@ -88,18 +86,18 @@ export function Efficiency() {
   }, []);
 
   return (
-    // The sheet is as tall as its rows, scrolling only when the window is shorter; the footer follows it.
-    <div className="grid h-dvh grid-rows-[var(--header-height)_minmax(0,auto)_1fr] phone:block phone:h-auto">
+    // The sheet grows with expanded rows so the page scrolls naturally and the footer follows it.
+    <div className="grid min-h-dvh grid-rows-[var(--header-height)_auto_1fr] phone:block phone:min-h-0">
       <a href="#efficiency-workspace" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-40 focus:rounded-md focus:bg-panel focus:p-3">Skip to efficiency</a>
       <SiteHeader current="efficiency" />
       <main
         id="efficiency-workspace"
         tabIndex={-1}
-        className="efficiency-workspace mx-7 mt-6 mb-2 min-h-0 min-w-0 overflow-y-auto rounded-[14px] bg-panel px-7 pt-6 pb-5 [outline:none] [scrollbar-width:thin] short:mt-4 compact:mx-5 mobile:mx-4 mobile:mt-4 mobile:mb-0 phone:overflow-visible phone:mx-0 phone:mt-0 phone:rounded-none phone:px-4 phone:pt-5"
+        className="efficiency-workspace mx-7 mt-6 mb-2 min-w-0 rounded-[14px] bg-panel px-7 pt-6 pb-5 [outline:none] short:mt-4 compact:mx-5 mobile:mx-4 mobile:mt-4 mobile:mb-0 phone:mx-0 phone:mt-0 phone:rounded-none phone:px-4 phone:pt-5"
       >
-        <h1 className="display m-0 max-w-[30ch] text-[30px] leading-[1.1] text-balance phone:text-[24px]">
+        <h1 className="display m-0 max-w-[44ch] text-[30px] leading-[1.1] text-balance phone:text-[24px]">
           {biggest
-            ? `The cheapest model to reach ${biggest.threshold} on the Intelligence index costs ${times(costMultiplier(biggest, latest(biggest)))} less than ${month(biggest.points[0]!.date)}'s first.`
+            ? `The cheapest model to reach ${biggest.threshold} on the Intelligence index is ${times(costMultiplier(biggest, latest(biggest)))} cheaper than ${month(biggest.points[0]!.date)}'s first.`
             : 'The cheapest model at each Intelligence index score.'}
         </h1>
         <p className="mt-2 mb-0 max-w-[72ch] text-[13px] leading-5 text-pretty text-fg-2">

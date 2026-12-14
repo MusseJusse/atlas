@@ -12,8 +12,8 @@
 /* The sheet's own edge closes the list, so the last rung needs no divider. */
 .ladder-row:last-child { border-bottom: 0; }
 .ladder-row.ladder-grid { min-height: 60px; }
-.ladder-toggle { width: 100%; min-height: 60px; padding: 4px 0; text-align: left; border-radius: 6px; }
-.ladder-toggle:hover, .ladder-open .ladder-toggle { background: var(--hover); }
+.ladder-toggle { width: 100%; min-height: 60px; padding: 4px 0; text-align: left; border-radius: 6px; --row-bg: var(--panel); }
+.ladder-toggle:hover, .ladder-open .ladder-toggle { background: var(--hover); --row-bg: var(--hover); }
 .ladder-score { padding-left: 8px; font-size: 14px; font-weight: 640; white-space: nowrap; }
 .ladder-change { display: flex; align-items: center; justify-content: flex-end; gap: 4px; padding-right: 8px; font-size: 13px; color: var(--fg-2); }
 /* The multiplier and its time wrap as two pieces when the column is tight; the chevron stays beside them. */
@@ -26,11 +26,12 @@
 .ladder-first { border: 2px solid var(--accent); background: var(--panel); }
 .ladder-now { width: 11px; height: 11px; background: var(--accent); }
 .ladder-between { width: 6px; height: 6px; background: color-mix(in srgb, var(--accent) 65%, var(--panel)); }
-/* Later markers paint over earlier ones, so a record close to either end sits under its end dot. */
-.ladder-track .ladder-first, .ladder-track .ladder-now { z-index: 1; }
+/* Halo intermediate markers so close records stay distinct, while end dots and arrowhead stay intact above them. */
+.ladder-track .ladder-between { z-index: 1; box-shadow: 0 0 0 1px var(--row-bg, var(--panel)); }
+.ladder-track .ladder-first, .ladder-track .ladder-now { z-index: 2; }
 .ladder-arrow { position: absolute; top: 13px; height: 2.4px; background: var(--accent); border-radius: 2px; }
 /* The arrow starts just past the filled dot, with its head pointing at the cheaper end. */
-.ladder-arrow::before { content: ''; position: absolute; left: 1px; top: 50%; width: 7px; height: 7px; border-left: 2.4px solid var(--accent); border-bottom: 2.4px solid var(--accent); transform: translateY(-50%) rotate(45deg); }
+.ladder-arrow::before { content: ''; position: absolute; left: 1px; top: 50%; z-index: 2; width: 7px; height: 7px; border-left: 2.4px solid var(--accent); border-bottom: 2.4px solid var(--accent); transform: translateY(-50%) rotate(45deg); }
 .ladder-price { position: absolute; top: 24px; transform: translateX(-50%); font-size: 12px; color: var(--fg-2); white-space: nowrap; }
 .ladder-price-now { color: var(--accent); font-weight: 640; }
 .ladder-records { list-style: none; max-width: 560px; margin: 4px 0 16px 134px; padding: 0; }
