@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { MouseEvent } from 'react';
 import { memo } from './preact-lite';
 import { resolveChartInteraction } from './chart-interactions';
+import { useChartSize } from './useChartSize';
 import { useHydrated } from './useHydrated';
 import type { Model } from './data/schema';
 import { scoreLabels, metrics, resolveView, type View } from './chart-definitions';
@@ -25,37 +26,6 @@ import {
 } from './charts/lazy-views';
 import type { Interactions } from './charts/interactions';
 
-function useSize(enabled: boolean) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState({ width: 960, height: 640 });
-  useLayoutEffect(() => {
-    if (!enabled) return;
-    const element = ref.current;
-    if (!element) return;
-    const resize = (width: number, height: number) => {
-      // Round down: a plot even a subpixel wider than its box overflows, and Windows draws a scrollbar for it.
-      width = Math.floor(width);
-      height = Math.floor(height);
-      setSize((previous) =>
-        previous.width === width && previous.height === height ? previous : { width, height },
-      );
-    };
-    const measure = () => resize(element.clientWidth, element.clientHeight);
-    measure();
-    // Fonts can finish after React starts. Recheck chart dimensions without delaying controls.
-    document.fonts.addEventListener('loadingdone', measure);
-    const observer = new ResizeObserver(([entry]) => {
-      if (entry) resize(entry.contentRect.width, entry.contentRect.height);
-    });
-    observer.observe(element);
-    return () => {
-      observer.disconnect();
-      document.fonts.removeEventListener('loadingdone', measure);
-    };
-  }, [enabled]);
-  return { ref, ...size };
-}
-
 export const Chart = memo(function Chart({
   phone,
   view,
@@ -74,7 +44,7 @@ export const Chart = memo(function Chart({
 }) {
   const ready = useHydrated();
   const { scatter, linear, score } = resolveView(view, settings);
-  const { ref, width, height } = useSize(ready && (scatter || !phone));
+  const { ref, width, height } = useChartSize(ready && (scatter || !phone));
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [pinnedId, setPinnedId] = useState<string | null>(null);
   // Chart-local hover highlight (scatter end labels & ranking rows) stays isolated from App/Sidebar.

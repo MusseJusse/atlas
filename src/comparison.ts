@@ -3,7 +3,7 @@ import type { Model } from './data/schema';
 import { defaultSelected } from './default-selected';
 import { format, formatModelValue, metrics } from './formatModel';
 
-export const comparisonMetrics = ['tokens', 'cost', 'intelligence', 'speed', 'time'] as const;
+export const comparisonMetrics = ['intelligence', 'cost', 'time', 'tokens', 'speed'] as const;
 export type ComparisonMetric = typeof comparisonMetrics[number];
 export type Pair = readonly [Model, Model];
 
@@ -126,34 +126,30 @@ export function modelMeasurement(model: Model, metric: ComparisonMetric, compact
   return formatModelValue(model, metric, compact);
 }
 
-const ratioOneDecimal = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 });
-const ratioWhole = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
+export function costGap(left: number, right: number) {
+  const gap = Math.abs(left - right);
+  return gap < 0.001 ? 'under $0.001' : format(gap, 'cost');
+}
+
+// Use the same precision as the two visible scores, even when the raw gap rounds differently.
+export function scoreGap(left: number, right: number) {
+  return (Math.abs(Math.round(left * 10) - Math.round(right * 10)) / 10).toFixed(1);
+}
 
 export function advantage(metric: ComparisonMetric, left: number | null, right: number | null) {
   if (left === null || right === null) return { winner: null, text: '' };
   if (measurement(left, metric) === measurement(right, metric)) return { winner: null, text: 'Equal' };
 
   const higher = metrics[metric].higherIsBetter;
-  const winner = (left > right) === higher ? 0 : 1;
-  if (metric === 'intelligence') {
-    const gap = Math.abs(Math.round(left * 10) - Math.round(right * 10)) / 10;
-    return { winner, text: `${gap.toFixed(1)} pts` };
-  }
+  const winner: 0 | 1 = (left > right) === higher ? 0 : 1;
+  if (metric === 'intelligence') return { winner, text: `${scoreGap(left, right)} pts higher` };
 
-  const lo = Math.min(left, right);
-  const hi = Math.max(left, right);
-  const suffix = metric === 'tokens' ? 'fewer' : metric === 'cost' ? 'less' : metric === 'time' ? 'less time' : 'faster';
-  if (lo === 0) return { winner, text: higher ? 'Faster' : `100% ${suffix}` };
-
-  const ratio = hi / lo;
-  if (ratio >= 2) {
-    const formatted = (ratio < 10 ? ratioOneDecimal : ratioWhole).format(ratio);
-    return { winner, text: `${formatted}× ${suffix}` };
-  }
-
-  // Below 2×, express savings relative to the larger bill/duration and speedup relative to the slower model.
-  const baseline = higher ? lo : hi;
-  const percent = (hi - lo) / baseline * 100;
+  // Savings use the larger bill, duration or token count. Speedup uses the slower model.
+  const baseline = higher ? Math.min(left, right) : Math.max(left, right);
+  if (baseline === 0) return { winner, text: 'Faster' };
+  const percent = Math.abs(left - right) / baseline * 100;
+  const suffix = metric === 'tokens' ? 'fewer' : metric === 'speed' ? 'faster' : 'less';
+  if (!higher && Math.min(left, right) > 0 && percent >= 99.5) return { winner, text: `>99% ${suffix}` };
   const delta = percent < 0.1 ? '<0.1' : percent.toFixed(percent < 10 ? 1 : 0);
   return { winner, text: `${delta}% ${suffix}` };
 }

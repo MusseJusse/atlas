@@ -1,17 +1,23 @@
 import { expect, it } from 'vitest';
-import { advantage, choices, chooseEffort, matchesSearch, readPair, variants, writePairUrl } from './comparison';
+import { advantage, choices, chooseEffort, costGap, matchesSearch, readPair, variants, writePairUrl } from './comparison';
 
-it('reports ratios for 2x+ gaps, percentages below 2x, and 1dp intelligence deltas', () => {
-  expect(advantage('tokens', 2000, 500)).toEqual({ winner: 1, text: '4× fewer' });
+it('reports savings against the larger value, speedup against the slower model, and score differences in points', () => {
+  expect(advantage('tokens', 2000, 500)).toEqual({ winner: 1, text: '75% fewer' });
   expect(advantage('tokens', 2000, 1500)).toEqual({ winner: 1, text: '25% fewer' });
   expect(advantage('cost', 0, 2)).toEqual({ winner: 0, text: '100% less' });
-  expect(advantage('cost', 1.95, 9.08)).toEqual({ winner: 0, text: '4.7× less' });
+  expect(advantage('cost', 1.95, 9.08)).toEqual({ winner: 0, text: '79% less' });
   expect(advantage('cost', 1.95, 3.74)).toEqual({ winner: 0, text: '48% less' });
-  expect(advantage('speed', 150, 50)).toEqual({ winner: 0, text: '3× faster' });
+  expect(advantage('speed', 150, 50)).toEqual({ winner: 0, text: '200% faster' });
   expect(advantage('speed', 106.3, 56.9)).toEqual({ winner: 0, text: '87% faster' });
-  expect(advantage('time', 246, 920)).toEqual({ winner: 0, text: '3.7× less time' });
-  expect(advantage('time', 246, 350)).toEqual({ winner: 0, text: '30% less time' });
-  expect(advantage('intelligence', 55.0, 56.25)).toEqual({ winner: 1, text: '1.3 pts' });
+  expect(advantage('time', 246, 920)).toEqual({ winner: 0, text: '73% less' });
+  expect(advantage('time', 246, 350)).toEqual({ winner: 0, text: '30% less' });
+  expect(advantage('intelligence', 55.0, 56.25)).toEqual({ winner: 1, text: '1.3 pts higher' });
+});
+
+it('does not round a nonzero price difference to zero or a near-total saving to 100%', () => {
+  expect(costGap(0.6613, 0.6617)).toBe('under $0.001');
+  expect(costGap(9.0784, 1.951)).toBe('$7.13');
+  expect(advantage('cost', 0.01, 10)).toEqual({ winner: 0, text: '>99% less' });
 });
 
 it('does not pick a winner without two distinguishable measurements', () => {

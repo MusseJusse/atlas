@@ -13,7 +13,12 @@ const logos = new Set([
 ]);
 const monochrome = new Set(['openai', 'anthropic', 'xai', 'zai']);
 
-export function Logo({ model, size = 15 }: { model: Model; size?: number }) {
+export function Logo({ model, size = 15, tint = false }: { model: Model; size?: number; tint?: boolean }) {
+  if (tint && monochrome.has(model.lab)) {
+    return <span aria-hidden="true" style={{
+      width: size, height: size, background: 'currentColor', mask: `url(/logos/${model.lab}.svg) center / contain no-repeat`,
+    }} />;
+  }
   return logos.has(model.lab) ? (
     <img
       className={`shrink-0 object-contain align-middle group-[:not([aria-pressed=true])]:opacity-40 group-aria-pressed:opacity-100 group-hover:opacity-100 ${monochrome.has(model.lab) ? 'logo-mono' : ''}`}

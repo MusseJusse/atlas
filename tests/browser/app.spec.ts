@@ -759,7 +759,10 @@ test('compare keeps each effort with its model when swapping, sharing, and compa
   const chart = page.getByRole('group', { name: 'Cost per task by reasoning effort' });
   await expect(chart.getByText('Log scale')).toBeVisible();
   await chart.getByRole('button', { name: /Gemini 4 Neon, Low/ }).click();
+  const summary = page.locator('.compare-summary');
+  const beforeSwap = await summary.textContent();
   await page.getByRole('button', { name: 'Swap models' }).click();
+  await expect(summary).toHaveText(beforeSwap!);
   await expect(page).toHaveURL(/left=gemini-4-neon-low&right=gpt-6-3-astra-medium/);
 
   await page.setViewportSize({ width: 360, height: 740 });
@@ -779,6 +782,8 @@ test('compare keeps each effort with its model when swapping, sharing, and compa
   await expect(page.getByLabel('Left reasoning effort')).toHaveValue('medium');
   await expect(page.getByLabel('Right reasoning effort')).toHaveValue('max');
   await expect(page.getByLabel('Left reasoning effort').locator('option[value="max"]')).toHaveAttribute('disabled', '');
+  await expect(summary).toContainText('Medium costs');
+  await expect(summary).toContainText('Max leads');
   await page.getByRole('button', { name: /Time per task/ }).click();
   const timeChart = page.getByRole('group', { name: 'Time per task by reasoning effort' });
   await expect(timeChart.locator('svg path')).toHaveCount(1);

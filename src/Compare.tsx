@@ -1,33 +1,31 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import type { CSSProperties } from 'react';
 import snapshot from 'virtual:benchmarks';
 import { SiteHeader } from './SiteHeader';
-import { Check, ChevronDown, Icon, Search } from './Icons';
+import { ChevronDown, Icon, Search } from './Icons';
 import { X } from './IconsExtra';
 import { Logo } from './Logo';
 import { formatUtcDate } from './formatDate';
 import { format, shortName } from './formatModel';
-import { modelColor, modelColorPair } from './model-presentation';
-import './extra-colors';
+import { useChartSize } from './useChartSize';
 import { linearScale, logScale } from './scales';
 import { effortGroup } from './data/efforts';
 import { usePage } from './usePage';
 import type { Model } from './data/schema';
 import {
-  advantage, choices, chooseEffort, comparisonMetrics, matchesSearch, modelMeasurement, readPair, variants, writePairUrl,
+  advantage, choices, chooseEffort, comparisonMetrics, costGap, matchesSearch, modelMeasurement, readPair, scoreGap, variants, writePairUrl,
   type ComparisonMetric, type Pair,
 } from './comparison';
 import './compare.css';
 
 const labels: Record<ComparisonMetric, string> = {
-  tokens: 'Token efficiency',
+  tokens: 'Tokens per task',
   cost: 'Cost per task',
   intelligence: 'Intelligence',
   speed: 'Output speed',
   time: 'Time per task',
 };
 const units: Record<ComparisonMetric, string> = {
-  tokens: 'tokens/task',
+  tokens: '',
   speed: 'tok/s',
   cost: '',
   intelligence: '',
@@ -41,24 +39,43 @@ function effortLabel(model: Model) {
   return model.effort === 'xhigh' ? 'XHigh' : label[0]!.toUpperCase() + label.slice(1);
 }
 
-function isNeutral(hex: string) {
-  const r = parseInt(hex.slice(1, 3), 16);
-  const g = parseInt(hex.slice(3, 5), 16);
-  const b = parseInt(hex.slice(5, 7), 16);
-  return Math.max(r, g, b) - Math.min(r, g, b) < 40;
+function comparisonNames([left, right]: Pair) {
+  if (left.family === right.family) return [effortLabel(left), effortLabel(right)];
+  const names = [left, right].map((model) => shortName(model)
+    .replace(/^GPT-[\d.]+ (?=[A-Za-z])/, '')
+    .replace(/^(Opus|Fable|Haiku|Sonnet) [\d.]+$/, '$1'));
+  return names[0] === names[1] ? [shortName(left), shortName(right)] : names;
 }
 
-function pairColors(left: Model, right: Model) {
-  const [leftLight] = modelColorPair(left);
-  const [rightLight] = modelColorPair(right);
-  const needsContrast = left.lab === right.lab || (isNeutral(leftLight) && isNeutral(rightLight));
-  return {
-    '--left': modelColor(left),
-    '--right': needsContrast
-      ? (left.lab === 'meta' || left.lab === 'xai' ? 'light-dark(#b85212, #ff8b45)' : 'var(--accent)')
-      : modelColor(right),
-  } as CSSProperties;
+function ComparisonSummary({ pair }: { pair: Pair }) {
+  const [left, right] = pair;
+  const names = comparisonNames(pair);
+  const cost = advantage('cost', left.cost, right.cost);
+  const score = advantage('intelligence', left.intelligence, right.intelligence);
+  if (left.id === right.id) return null;
+  const gap = left.intelligence !== null && right.intelligence !== null
+    ? scoreGap(left.intelligence, right.intelligence)
+    : null;
+
+  return (
+    <p className="compare-summary" aria-live="polite">
+      {cost.winner !== null && left.cost !== null && right.cost !== null ? (
+        <span className={`side-${cost.winner}`}>
+          {names[cost.winner]} costs <b>{costGap(left.cost, right.cost)} less</b> per task.
+        </span>
+      ) : cost.text && <span>Both cost {modelMeasurement(left, 'cost')} per task.</span>}
+      {score.winner !== null && gap !== null ? (
+        <span className={`side-${score.winner}`}>
+          {names[score.winner]} leads by <b>{gap} {gap === '1.0' ? 'point' : 'points'}</b> on intelligence.
+        </span>
+      ) : score.text && <span>Both score {modelMeasurement(left, 'intelligence')} on intelligence.</span>}
+    </p>
+  );
 }
+
+const contours = Array.from({ length: 22 }, (_, i) =>
+  `M-10 ${16 + i * 6.3} C70 ${8 + i * 4.1} 53 ${151 + i * 1.1} 161 ${106 + i * 3.2} S243 ${103 + i * 5.2} 337 ${12 + i * 6.8}`
+).join(' ');
 
 function pickLogTicks(scale: (value: number) => number, rawTicks: number[], metric: ComparisonMetric, min: number, max: number) {
   const candidates = metric === 'time'
@@ -80,7 +97,7 @@ function pickLogTicks(scale: (value: number) => number, rawTicks: number[], metr
 function ModelPicker({ model, other, side, choose }: {
   model: Model;
   other: Model;
-  side: string;
+  side: 'Left' | 'Right';
   choose: (next: Model) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -121,14 +138,17 @@ function ModelPicker({ model, other, side, choose }: {
   }
 
   return (
-    <div className="compare-picker">
+    <div className={`compare-picker side-${side === 'Left' ? 0 : 1}`}>
+      <svg className="compare-waves" aria-hidden="true" viewBox="0 0 320 148" preserveAspectRatio="none">
+        <path d={contours} />
+      </svg>
       <button className="compare-name" aria-label={`${side} model: ${model.name}`} aria-haspopup="dialog" onClick={() => {
         setSearch('');
         setActive(0);
         dialog.current?.showModal();
         input.current?.focus();
       }}>
-        <Logo model={model} size={26} />
+        <Logo model={model} size={26} tint />
         <span>{shortName(model)}</span>
         <ChevronDown size={16} />
       </button>
@@ -207,9 +227,12 @@ function EffortChart({ pair, metric, choose }: ChartProps) {
   const [inspected, setInspected] = useState<{ row: Model; side: number } | null>(null);
   const [left, right] = pair;
   const sameFamily = left.family === right.family;
+  const names = comparisonNames(pair);
+  const { ref, width, height } = useChartSize();
   const series = sameFamily ? [variants(left)] : pair.map(variants);
   const measuredRows = series.flat().filter((row) => row[metric] !== null).sort((a, b) => a.effortOrder - b.effortOrder);
   const levels = [...new Map(measuredRows.map((row) => [row.effort, row])).values()];
+  const dense = levels.length > 6 || (levels.length === 6 && levels.some((row) => row.effort === 'none'));
   const values = measuredRows.map((row) => row[metric]!);
   const minVal = Math.min(...values);
   const maxVal = Math.max(...values);
@@ -218,11 +241,20 @@ function EffortChart({ pair, metric, choose }: ChartProps) {
   const logMax = maxVal * 1.18;
   const y = useLog
     ? logScale([logMin, logMax], [100, 0])
-    : linearScale([minVal, maxVal], [100, 0], { nice: true });
+    : linearScale([minVal, maxVal], [100, 0], { nice: 3 });
   const ticks = useLog ? pickLogTicks(y, y.ticks(4), metric, logMin, logMax) : y.ticks(4);
   const x = (row: Model) => levels.length > 1
     ? 100 * levels.findIndex((level) => level.effort === row.effort) / (levels.length - 1)
     : 50;
+
+  // Offset only close pairs, using the same coordinate for each marker and its line.
+  function pointX(row: Model, side: number) {
+    const position = x(row);
+    if (sameFamily || !width || row[metric] === null) return position;
+    const other = series[1 - side]?.find((model) => model.effort === row.effort);
+    if (other?.[metric] == null || Math.abs(y(row[metric]) - y(other[metric])) * height / 100 >= 20) return position;
+    return position + (side === 0 ? -9 : 9) * 100 / width;
+  }
 
   function targetSideForSameFamily(row: Model) {
     if (row.id === left.id) return 0;
@@ -235,43 +267,41 @@ function EffortChart({ pair, metric, choose }: ChartProps) {
   return (
     <div className="compare-chart" role="group" aria-label={`${labels[metric]} by reasoning effort`}>
       <div className="compare-key">
-        {inspected ? (
-          <span className={`side-${inspected.side} compare-readout`}>
-            <i />
-            <b>{shortName(inspected.row)}</b>
-            <span>{effortLabel(inspected.row)}</span>
-            <strong>{modelMeasurement(inspected.row, metric)}{units[metric] ? ` ${units[metric]}` : ''}</strong>
-          </span>
-        ) : (
-          <>
-            {pair.map((model, index) => (
-              <span key={`${index}-${model.family}`} className={`side-${index}`}>
-                <i />{shortName(model)}{sameFamily ? ` · ${effortLabel(model)}` : ''}
-              </span>
-            ))}
-            {useLog && <span className="compare-scale">Log scale</span>}
-          </>
-        )}
+        <span>{labels[metric]} by effort{useLog && ' · log scale'}</span>
+        <div className="compare-legend">
+          {inspected ? (
+            <span className={`side-${inspected.side} compare-readout`}>
+              <i />
+              <b>{shortName(inspected.row)}</b>
+              {effortLabel(inspected.row)}
+              <strong>{modelMeasurement(inspected.row, metric)}{units[metric] && ` ${units[metric]}`}</strong>
+            </span>
+          ) : names.map((name, index) => (
+            <span key={index} className={`side-${index}`}><i />{name}</span>
+          ))}
+        </div>
       </div>
-      <div className="compare-plot" data-same-family={sameFamily || undefined} data-dense={levels.length > 6 || undefined}>
+      <div ref={ref} className="compare-plot" data-dense={dense || undefined}>
         {ticks.map((tick) => (
           <div key={tick} className="compare-y" style={{ top: `${y(tick)}%` }}>
-            <span>{format(tick, metric, true)}</span>
+            <span>{format(tick, metric, metric !== 'cost' || tick >= 1 || tick < 0.001)}</span>
           </div>
         ))}
-        {levels.map((level) => (
-          <div key={level.effort} className="compare-x" style={{ left: `${x(level)}%` }}>
+        {levels.map((level, index) => (
+          <div key={level.effort} className="compare-x" style={{ left: `${x(level)}%` }}
+            data-selected={pair.some((model) => model.effort === level.effort && model[metric] !== null) || undefined}
+            data-stagger={index % 2 === 1 || undefined}>
             <span>{effortLabel(level)}</span>
           </div>
         ))}
         {series.map((models, index) => {
           // A missing measurement breaks the line. It is never a point at zero.
           const path = models.map((row, i) => row[metric] === null ? '' :
-            `${models[i - 1]?.[metric] == null ? 'M' : 'L'}${x(row)} ${y(row[metric])}`).join(' ');
+            `${models[i - 1]?.[metric] == null ? 'M' : 'L'}${pointX(row, index)} ${y(row[metric])}`).join(' ');
           return (
             <div key={`${index}-${pair[index]!.family}`} className={sameFamily ? 'side-shared' : `side-${index}`}>
               <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-                <path d={path} fill="none" stroke="currentColor" strokeWidth={2} />
+                <path d={path} fill="none" stroke="currentColor" strokeWidth={2.4} />
               </svg>
               {models.map((row) => {
                 if (row[metric] === null) return null;
@@ -279,33 +309,19 @@ function EffortChart({ pair, metric, choose }: ChartProps) {
                 const isRight = row.id === right.id;
                 const selected = sameFamily ? (isLeft || isRight) : row.id === pair[index]!.id;
                 const pointSide = sameFamily ? (isRight && !isLeft ? 1 : 0) : index;
-                const xPos = x(row);
-                const yPos = y(row[metric]);
-                const otherSelected = pair[1 - pointSide]!;
-                const sameColumn = !sameFamily && otherSelected.effort === row.effort && otherSelected[metric] !== null;
-                const tagSide = !selected || !sameColumn || Math.abs(yPos - y(otherSelected[metric]!)) >= 24
-                  ? ''
-                  : pointSide === 0
-                    ? (xPos > 0 ? ' left' : '')
-                    : (xPos < 100 ? ' right' : '');
                 const formatted = modelMeasurement(row, metric);
                 const label = `${row.name}, ${effortLabel(row)}, ${formatted}${units[metric] ? ` ${units[metric]}` : ''}`;
                 return (
                   <button key={row.id}
                     className={sameFamily ? (isLeft && isRight ? 'side-both' : isRight ? 'side-1' : 'side-0') : undefined}
                     aria-label={label} aria-pressed={selected}
-                    style={{ left: `${xPos}%`, top: `${yPos}%` }}
+                    style={{ left: `${pointX(row, index)}%`, top: `${y(row[metric])}%` }}
                     onMouseEnter={() => setInspected({ row, side: pointSide })}
                     onMouseLeave={() => setInspected((cur) => cur?.row.id === row.id ? null : cur)}
                     onFocus={() => setInspected({ row, side: pointSide })}
                     onBlur={() => setInspected((cur) => cur?.row.id === row.id ? null : cur)}
                     onClick={() => choose(sameFamily ? targetSideForSameFamily(row) : index, row)}>
                     <i />
-                    {selected && (
-                      <span className={`compare-tag${tagSide}`} aria-hidden="true">
-                        {modelMeasurement(row, metric, true)}
-                      </span>
-                    )}
                   </button>
                 );
               })}
@@ -356,7 +372,7 @@ export function Compare() {
       <a href="#compare" className="skip-link sr-only">Skip to comparison</a>
       <SiteHeader current="compare" />
       <div className="compare-workspace">
-        <main id="compare" className="ws-main" tabIndex={-1} style={pairColors(left, right)}>
+        <main id="compare" className="ws-main" tabIndex={-1}>
           <h1 className="sr-only">Compare models</h1>
           <div className="compare-pair">
             <ModelPicker model={left} other={right} side="Left" choose={(model) => choose(0, model)} />
@@ -365,6 +381,7 @@ export function Compare() {
             </button>
             <ModelPicker model={right} other={left} side="Right" choose={(model) => choose(1, model)} />
           </div>
+          <ComparisonSummary pair={pair} />
           {comparisonMetrics.map((metric) => {
             const { winner, text } = advantage(metric, left[metric], right[metric]);
             const expandable = pair.some((model) => variants(model).filter((row) => row[metric] !== null).length > 1);
@@ -372,24 +389,26 @@ export function Compare() {
             const Row = expandable ? 'button' : 'div';
             const stat = (model: Model, index: number) => (
               <span className={`compare-stat side-${index}${winner === index ? ' best' : ''}`}>
-                <span className="sr-only">{model.name} </span>
+                <span className="sr-only">{model.name} {effortLabel(model)} </span>
                 {model[metric] === null ? <small>Not measured</small> : <>
-                  <span className="compare-value">{modelMeasurement(model, metric)}
-                    {winner === index && <Check size={16} strokeWidth={3} aria-hidden="true" />}
-                  </span>
+                  {modelMeasurement(model, metric)}
                   {units[metric] && <small>{units[metric]}</small>}
                 </>}
               </span>
             );
             return (
-              <section key={metric} className="compare-row">
+              <section key={metric} className="compare-row" data-expanded={expanded || undefined}>
                 <Row className="compare-score" aria-expanded={expandable ? expanded : undefined}
                   onClick={expandable ? () => setOpen(expanded ? null : metric) : undefined}>
                   {stat(left, 0)}
                   <span className="compare-metric">
-                    <b>{labels[metric]}{expandable && <ChevronDown size={15} aria-hidden="true" />}</b>
+                    <b>
+                      {expandable && <Icon size={18} aria-hidden="true"><path d="M3 17 9 10 14 14 21 5M3 21h18" /></Icon>}
+                      {labels[metric]}
+                      {expandable && <ChevronDown size={15} aria-hidden="true" />}
+                    </b>
                     {text && <span className={winner === null ? '' : `side-${winner}`}>
-                      {winner !== null && <span className="sr-only">{pair[winner].name} </span>}
+                      {winner !== null && <span className="sr-only">{pair[winner].name} {effortLabel(pair[winner])} </span>}
                       {winner === 0 && <Icon size={15}><path d="M20 12H4m7-7-7 7 7 7" /></Icon>}
                       {text}
                       {winner === 1 && <Icon size={15}><path d="M4 12h16m-7-7 7 7-7 7" /></Icon>}
@@ -403,10 +422,10 @@ export function Compare() {
           })}
         </main>
         <footer className="ws-foot">
-          <span><a href="https://artificialanalysis.ai/">Artificial Analysis</a> · Intelligence Index</span>
           <span>
-            <a href={benchmarkHref}>Open in Benchmarks</a> · API pricing · <time dateTime={snapshot.fetchedAt}>{formatUtcDate(snapshot.fetchedAt, 'short')}</time>
+            <a href="https://artificialanalysis.ai/">Artificial Analysis</a> · <time dateTime={snapshot.fetchedAt}>{formatUtcDate(snapshot.fetchedAt, 'short')}</time>
           </span>
+          <a href={benchmarkHref}>Open in Benchmarks <Icon size={14} aria-hidden="true"><path d="M5 19 19 5M6 5h13v13" /></Icon></a>
         </footer>
       </div>
     </>
