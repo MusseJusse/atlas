@@ -618,5 +618,10 @@ test('compare keeps each effort with its model when swapping, sharing, and compa
   await page.getByRole('button', { name: /Time per task/ }).click();
   const timeChart = page.getByRole('group', { name: 'Time per task by reasoning effort' });
   await expect(timeChart.locator('svg path')).toHaveCount(1);
-  await expect(timeChart.getByText('Persistent')).toHaveCount(0);
+  await expect(timeChart.getByText('Persistent')).toHaveCount(1);
+
+  await page.goto('/?page=compare&left=gemini-3-8-flash-medium&right=gemini-3-8-flash-high');
+  await page.getByRole('button', { name: /Time per task/ }).click();
+  await expect(timeChart.locator('svg path')).toHaveCount(1);
+  await expect(timeChart.getByText('Low')).toHaveCount(0);
 });
