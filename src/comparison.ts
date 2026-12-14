@@ -7,9 +7,14 @@ export const comparisonMetrics = ['tokens', 'cost', 'intelligence', 'speed'] as 
 export type ComparisonMetric = typeof comparisonMetrics[number];
 export type Pair = readonly [Model, Model];
 
+export function modelParam(model: Model) {
+  return `${model.family}-${model.effort}`;
+}
+
 // Use only Intelligence Index data. Other workloads have their own per-task prices.
 const measured = snapshot.models.filter((row) => comparisonMetrics.some((metric) => row[metric] !== null));
 const byId = new Map(measured.map((row) => [row.id, row]));
+const byParam = new Map(measured.map((row) => [modelParam(row), row]));
 const families = new Map<string, Model[]>();
 for (const model of measured.toSorted((a, b) => a.effortOrder - b.effortOrder)) {
   const variants = families.get(model.family);
@@ -33,19 +38,18 @@ export const choices = [...families.values()].map((rows) => rows[0]!).sort((a, b
   names.compare(a.name, b.name),
 );
 
-function readSide(value: string | null, effort: string | null): Model | null {
+function readSide(value: string | null): Model | null {
   if (!value) return null;
-  const byExactId = byId.get(value);
-  if (byExactId) return effort ? chooseEffort(byExactId, effort) : byExactId;
+  const direct = byParam.get(value) ?? byId.get(value);
+  if (direct) return direct;
   const rows = families.get(value);
-  if (rows) return chooseEffort(rows[0]!, effort ?? 'high');
-  return null;
+  return rows ? chooseEffort(rows[0]!, 'high') : null;
 }
 
 export function readPair(search: string): Pair {
   const params = new URLSearchParams(search);
-  const explicitLeft = readSide(params.get('left'), params.get('leftEffort'));
-  const explicitRight = readSide(params.get('right'), params.get('rightEffort'));
+  const explicitLeft = readSide(params.get('left'));
+  const explicitRight = readSide(params.get('right'));
   const defaultLeft = byId.get('gpt-6-3-astra-high') ?? chooseEffort(choices[0]!, 'high');
   const defaultRight = byId.get('claude-fable-5-2-high') ?? chooseEffort(choices[1]!, 'high');
   const left = explicitLeft
@@ -57,11 +61,8 @@ export function readPair(search: string): Pair {
 
 export function writePairUrl(href: string, [left, right]: Pair) {
   const url = new URL(href);
-  for (const key of ['left', 'leftEffort', 'right', 'rightEffort']) url.searchParams.delete(key);
-  url.searchParams.set('left', left.family);
-  url.searchParams.set('leftEffort', left.effort);
-  url.searchParams.set('right', right.family);
-  url.searchParams.set('rightEffort', right.effort);
+  url.searchParams.set('left', modelParam(left));
+  url.searchParams.set('right', modelParam(right));
   return url;
 }
 

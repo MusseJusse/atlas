@@ -13,18 +13,18 @@ it('does not pick a winner without two distinguishable measurements', () => {
   expect(advantage('speed', 50.01, 50.02)).toEqual({ winner: null, text: 'Equal' });
 });
 
-it('serializes family and reasoning effort explicitly even when a variant id matches its family', () => {
-  const pair = readPair('?page=compare&left=gpt-5-6-luna&leftEffort=max&right=gpt-6-luna&rightEffort=max');
+it('always includes the reasoning effort suffix even when a variant id matches its family', () => {
+  const pair = readPair('?page=compare&left=gpt-5-6-luna-max&right=gpt-6-luna-max');
   expect(pair.map((model) => [model.family, model.effort])).toEqual([
     ['gpt-5-6-luna', 'max'],
     ['gpt-6-luna', 'max'],
   ]);
   expect(writePairUrl('https://atlas.example/?page=compare&left=gpt-5-6-luna&right=gpt-6-luna', pair).search).toBe(
-    '?page=compare&left=gpt-5-6-luna&leftEffort=max&right=gpt-6-luna&rightEffort=max',
+    '?page=compare&left=gpt-5-6-luna-max&right=gpt-6-luna-max',
   );
 });
 
-it('supports legacy variant ids, family-only params, and explicit effort overrides', () => {
+it('supports legacy variant ids and family-only params', () => {
   expect(readPair('?page=compare&left=gpt-6-3-astra-medium&right=gemini-4-neon').map((m) => [m.family, m.effort])).toEqual([
     ['gpt-6-3-astra', 'medium'],
     ['gemini-4-neon', 'xhigh'],
@@ -33,15 +33,11 @@ it('supports legacy variant ids, family-only params, and explicit effort overrid
     ['gpt-5-6-luna', 'max'],
     ['gpt-6-luna', 'max'],
   ]);
-  expect(readPair('?page=compare&left=nova-2-0-pro-preview&right=gemini-4-neon&rightEffort=high').map((m) => [m.family, m.effort])).toEqual([
+  expect(readPair('?page=compare&left=gpt-5-6-luna-non-reasoning&right=nova-2-0-pro-preview').map((m) => [m.family, m.effort])).toEqual([
+    ['gpt-5-6-luna', 'none'],
     ['nova-2-0-pro-preview', 'none'],
-    ['gemini-4-neon', 'high'],
   ]);
-  expect(readPair('?page=compare&left=gpt-6-3-astra-medium&leftEffort=low&right=gpt-6-luna&rightEffort=none').map((m) => [m.family, m.effort])).toEqual([
-    ['gpt-6-3-astra', 'low'],
-    ['gpt-6-luna', 'none'],
-  ]);
-  expect(readPair('?page=compare&right=gpt-6-3-astra&rightEffort=low').map((m) => [m.family, m.effort])).toEqual([
+  expect(readPair('?page=compare&right=gpt-6-3-astra-low').map((m) => [m.family, m.effort])).toEqual([
     ['claude-fable-5-2', 'high'],
     ['gpt-6-3-astra', 'low'],
   ]);

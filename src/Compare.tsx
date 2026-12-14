@@ -162,7 +162,7 @@ export function Compare() {
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
-    if (['left', 'leftEffort', 'right', 'rightEffort'].some((key) => params.has(key))) {
+    if (params.has('left') || params.has('right')) {
       const normalized = writePairUrl(location.href, pair);
       if (normalized.href !== location.href) history.replaceState(null, '', normalized);
     }

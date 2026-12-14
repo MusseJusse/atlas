@@ -759,7 +759,7 @@ test('compare keeps each effort with its model when swapping and sharing a match
   const chart = page.getByRole('group', { name: 'Cost per task by reasoning effort' });
   await chart.getByRole('button', { name: /Gemini 4 Neon, low/ }).click();
   await page.getByRole('button', { name: 'Swap models' }).click();
-  await expect(page).toHaveURL(/left=gemini-4-neon&leftEffort=low&right=gpt-6-3-astra&rightEffort=medium/);
+  await expect(page).toHaveURL(/left=gemini-4-neon-low&right=gpt-6-3-astra-medium/);
 
   await page.setViewportSize({ width: 360, height: 740 });
   await page.reload();
@@ -770,7 +770,7 @@ test('compare keeps each effort with its model when swapping and sharing a match
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
   await page.goto('/?page=compare&left=gpt-5-6-luna&right=gpt-6-luna');
-  await expect(page).toHaveURL(/left=gpt-5-6-luna&leftEffort=max&right=gpt-6-luna&rightEffort=max/);
+  await expect(page).toHaveURL(/left=gpt-5-6-luna-max&right=gpt-6-luna-max/);
   await expect(page.getByLabel('Left reasoning effort')).toHaveValue('max');
   await expect(page.getByLabel('Right reasoning effort')).toHaveValue('max');
 });
