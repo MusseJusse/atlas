@@ -52,7 +52,7 @@ function costColor(norm: number) {
 }
 
 /** A panel-colored outline under label text, so drop stems and gridlines never cut through letters. */
-const halo = { stroke: 'var(--panel)', strokeWidth: 4, strokeLinejoin: 'round', paintOrder: 'stroke' } as const;
+const halo = { stroke: 'var(--panel)', strokeWidth: 4, strokeLinejoin: 'round', 'paint-order': 'stroke' } as const;
 
 /** As a last resort before dropping a benchmark line, a label may run this far into the card's 16px padding. */
 const PADDING_OVERHANG = 12;

@@ -44,6 +44,7 @@ export function SiteHeader({
           ),
         )}
       </nav>
+      <div className="coast" aria-hidden="true" />
       <ThemeToggle className="theme-btn" showTitle />
     </header>
   );

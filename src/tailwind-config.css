@@ -19,12 +19,13 @@
   --color-positive-soft: var(--positive-soft);
   --color-negative: var(--negative);
   --color-negative-soft: var(--negative-soft);
-  --font-sans: 'DM Sans UI', sans-serif;
+  --font-sans: 'Manrope', sans-serif;
+  --font-chart: 'DM Sans UI', sans-serif;
 }
 
-/* Display cut for the wordmark and page titles. */
+/* Display weight for page titles. */
 @utility display {
-  font-family: 'DM Sans UI', sans-serif;
+  font-family: 'Manrope', sans-serif;
   font-weight: 720;
   letter-spacing: -0.028em;
 }

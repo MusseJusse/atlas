@@ -23,6 +23,8 @@
 }
 
 .configuration-details {
+  --fade-surface: var(--sidebar);
+  --line: color-mix(in srgb, var(--accent) 22%, var(--sidebar));
   position: absolute;
   z-index: 2;
   width: 248px;
@@ -31,7 +33,7 @@
   overflow-y: auto;
   border: 0;
   border-radius: 10px;
-  background: var(--panel);
+  background: var(--sidebar);
   box-shadow: var(--shadow-pop);
   padding: 16px;
   scrollbar-width: thin;

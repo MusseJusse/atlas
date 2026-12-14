@@ -45,6 +45,6 @@ pnpm local:status
 - Benchmarks: [Artificial Analysis](https://artificialanalysis.ai/)
 - Subscription estimates: [MyPriors](https://mypriors.com/) / [Real API Pricing](https://github.com/Fei2411/real-api-pricing)
 - Original baseline and model logos: [Slopalytics](https://slopalytics.com/)
-- Font: DM Sans ([SIL OFL](public/fonts/OFL.txt))
+- Fonts under the SIL Open Font License: [Manrope](public/fonts/manrope-OFL.txt), [Fraunces](public/fonts/fraunces-OFL.txt) and [DM Sans](public/fonts/OFL.txt)
 
 Not affiliated with Artificial Analysis or Slopalytics.

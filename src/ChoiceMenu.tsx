@@ -101,7 +101,6 @@ export function ChoiceMenu<Id extends string>({
         onFocus={warm}
         onTouchStart={warm}
       >
-        {/* Two menus share a phone row, so a long label truncates instead of wrapping the row. */}
         {full ? <span className="choice-lbl-full">{children ?? label}</span> : children ?? <span className="choice-lbl">{label}</span>}
         <ChevronDown size={14} aria-hidden="true" className="choice-chev" />
       </summary>

@@ -3,7 +3,7 @@ import type { MouseEvent } from 'react';
 import { memo } from '../preact-lite';
 import { taskCostLabel } from '../pricing-store';
 import { SvgLogo } from '../Logo';
-import { modelColor, shortName } from '../model-presentation';
+import { markerShape, modelColor, shortName } from '../model-presentation';
 import { format } from '../formatModel';
 import { scoreLabels, metrics, type Metric, type ScoreMetric } from '../chart-definitions';
 import type { Settings } from '../state';
@@ -36,7 +36,7 @@ const ScatterGrid = memo(function ScatterGrid({
     <>
       {yTicks.map((tick) => (
         <g key={tick} transform={`translate(0,${y(tick)})`}>
-          <line x1={left} x2={right} stroke="var(--grid)" strokeDasharray="2 6" />
+          <line x1={left} x2={right} stroke="var(--grid)" pointerEvents="none" />
           <text x={left - 17} y={4} textAnchor="end" fill="var(--fg-3)" fontSize="12">
             {tick}
           </text>
@@ -44,7 +44,7 @@ const ScatterGrid = memo(function ScatterGrid({
       ))}
       {logTicks.map((tick) => (
         <g key={tick} transform={`translate(${x(tick)},${bottom})`}>
-          <line y2={5} stroke="var(--line-2)" />
+          <line y2={30 - bottom} stroke="var(--grid)" strokeDasharray="4 4" pointerEvents="none" />
           <text y={26} textAnchor="middle" fill="var(--fg-3)" fontSize="12">
             {format(tick, metric, true)}
           </text>
@@ -119,7 +119,7 @@ const ScatterSeriesGroup = memo(function ScatterSeriesGroup({
         fill="none"
         stroke={strokeColor}
         strokeWidth="2.25"
-        opacity={frontierEnabled ? (onFrontierFamily ? 0.25 : 0.08) : 0.6}
+        opacity={frontierEnabled ? (onFrontierFamily ? 0.25 : 0.08) : 1}
       />
       {series.rows.map((model) => {
         const onFrontier = frontierIds.has(model.id);
@@ -127,6 +127,13 @@ const ScatterSeriesGroup = memo(function ScatterSeriesGroup({
         const color = modelColor(model);
         const cx = x(model.value);
         const cy = y(model.score);
+        const shape = markerShape(model);
+        const radius = onFrontier && frontierEnabled ? 6 : 5;
+        const marker = {
+          fill: color,
+          stroke: onFrontier && frontierEnabled ? 'var(--accent)' : 'var(--panel)',
+          strokeWidth: 1.5,
+        };
         return (
           <g
             key={model.id}
@@ -155,14 +162,12 @@ const ScatterSeriesGroup = memo(function ScatterSeriesGroup({
                 opacity={0.5}
               />
             )}
-            <circle
-              cx={cx}
-              cy={cy}
-              r={onFrontier && frontierEnabled ? 6 : 4.5}
-              fill={color}
-              stroke={onFrontier && frontierEnabled ? 'var(--accent)' : 'var(--panel)'}
-              strokeWidth={onFrontier && frontierEnabled ? 1.5 : 1.8}
-            />
+            {shape === 'circle' ? (
+              <circle cx={cx} cy={cy} r={radius} {...marker} />
+            ) : (
+              <rect x={cx - radius} y={cy - radius} width={radius * 2} height={radius * 2} rx={2}
+                transform={shape === 'diamond' ? `rotate(45 ${cx} ${cy})` : undefined} {...marker} />
+            )}
           </g>
         );
       })}
@@ -174,6 +179,7 @@ type LabelEntry = ScatterGeometry['labels'][number];
 
 const ScatterLabelItem = memo(function ScatterLabelItem({
   series,
+  direct,
   width,
   right,
   labelSpacing,
@@ -187,6 +193,7 @@ const ScatterLabelItem = memo(function ScatterLabelItem({
   onTogglePin,
 }: {
   series: LabelEntry;
+  direct: ScatterGeometry['direct'];
   width: number;
   right: number;
   labelSpacing: number;
@@ -199,6 +206,7 @@ const ScatterLabelItem = memo(function ScatterLabelItem({
   onHighlight: (family: string | null) => void;
   onTogglePin: (model: ScatterRow) => void;
 }) {
+  const position = direct?.get(series.id);
   const name = shortName(series.end);
   const apiSuffix = metric === 'cost' && series.end.taskPricing?.basis === 'api-fallback';
   // Fit the name, plus its "(API)" suffix, inside the gutter. A truncated name keeps a full-name tooltip.
@@ -216,43 +224,58 @@ const ScatterLabelItem = memo(function ScatterLabelItem({
       opacity={frontierDim ? 0.2 : 1}
       role="button"
       tabindex={0}
-      aria-label={`Select ${series.end.codingAgent?.configuration ?? series.end.name}`}
+      aria-label={`Select ${series.end.codingAgent?.configuration ?? `${series.end.name}, ${series.end.effortLabel}`}`}
       onMouseEnter={() => onHighlight(series.family)}
       onMouseLeave={() => onHighlight(null)}
       aria-pressed={isPinned}
       {...pinHandlers(series.end, onTogglePin)}
     >
-      <path
-        d={`M${x(series.end.value) + 8},${y(series.end.score)} L${right + 20},${series.y}`}
-        stroke={color}
-        strokeWidth="0.8"
-        style={{ opacity: 'var(--leader-opacity)' }}
-        fill="none"
-      />
-      <rect
-        x={right + 24}
-        y={series.y - 12}
-        width={width - right - 24}
-        height={series.end.codingAgent ? 36 : 24}
-        fill="transparent"
-      />
-      {/* Dense rows shrink the logo with the text, so neighbouring logos never touch. */}
-      <SvgLogo model={series.end} x={right + (compact ? 30 : 27)} y={series.y - (compact ? 6 : 8)} size={compact ? 12 : 18} />
-      <text
-        x={right + 53}
-        y={series.y + 4}
-        fontSize={series.end.codingAgent || compact ? 12 : 14}
-        fontWeight="550"
-        // Mix toward the text colour so light series still pass 4.5:1 as label text.
-        style={{ fill: `color-mix(in srgb, ${color} 78%, var(--fg))` }}
-      >
-        {labelName !== name && <title>{name}</title>}
-        {labelName}{apiSuffix && <tspan fontSize={11}> (API)</tspan>}
-      </text>
-      {series.end.codingAgent && (
-        <text x={right + 53} y={series.y + 18} fontSize="10" fill="var(--fg-2)">
-          {series.end.codingAgent.name}, {series.end.effortLabel}
-        </text>
+      {position ? (
+        <>
+          <line x1={position.anchor.x} y1={position.anchor.y} x2={position.x} y2={position.y}
+            stroke={color} strokeOpacity={0.65} pointerEvents="none" />
+          <rect x={position.x - position.width / 2} y={position.y - 11} width={position.width} height={22} fill="var(--panel)" />
+          <text x={position.x} y={position.y + 4} fontSize={position.size} textAnchor="middle" fontWeight="650"
+            style={{ fill: `color-mix(in srgb, ${color} 68%, var(--fg))` }}>
+            {position.text !== name && <title>{name}</title>}
+            {position.text}
+          </text>
+        </>
+      ) : (
+        <>
+          <path
+            d={`M${x(series.end.value) + 8},${y(series.end.score)} L${right + 20},${series.y}`}
+            stroke={color}
+            strokeWidth="0.8"
+            style={{ opacity: 'var(--leader-opacity)' }}
+            fill="none"
+          />
+          <rect
+            x={right + 24}
+            y={series.y - 12}
+            width={width - right - 24}
+            height={series.end.codingAgent ? 36 : 24}
+            fill="transparent"
+          />
+          {/* Dense rows shrink the logo with the text, so neighbouring logos never touch. */}
+          <SvgLogo model={series.end} x={right + (compact ? 30 : 27)} y={series.y - (compact ? 6 : 8)} size={compact ? 12 : 18} />
+          <text
+            x={right + 53}
+            y={series.y + 4}
+            fontSize={series.end.codingAgent || compact ? 12 : 14}
+            fontWeight="550"
+            // Mix toward the text colour so light series still pass 4.5:1 as label text.
+            style={{ fill: `color-mix(in srgb, ${color} 68%, var(--fg))` }}
+          >
+            {labelName !== name && <title>{name}</title>}
+            {labelName}{apiSuffix && <tspan fontSize={11}> (API)</tspan>}
+          </text>
+          {series.end.codingAgent && (
+            <text x={right + 53} y={series.y + 18} fontSize="10" fill="var(--fg-2)">
+              {series.end.codingAgent.name}, {series.end.effortLabel}
+            </text>
+          )}
+        </>
       )}
     </g>
   );
@@ -471,12 +494,13 @@ export const Scatter = memo(function Scatter({
           );
         })}
       </g>
-      {scatterLabelGutter(width, settings.labels) > 0 && (
+      {(geometry.direct || scatterLabelGutter(width, settings.labels) > 0) && (
         <g className={activeFamily ? 'scatter-labels-dimmed' : undefined}>
           {labels.map((entry) => (
             <ScatterLabelItem
               key={entry.id}
               series={entry}
+              direct={geometry.direct}
               width={width}
               right={right}
               labelSpacing={labelSpacing}

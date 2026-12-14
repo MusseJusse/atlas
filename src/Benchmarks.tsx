@@ -13,6 +13,7 @@ import { Chart } from './Charts';
 import { visibleChartRows } from './chart-rows';
 import type { PickerOpen } from './Sidebar';
 import type { ChartOptionsProps } from './ChartSettingsMenu';
+import { ModelList } from './ModelList';
 import { Selection } from './Selection';
 import { ChoiceMenu, type ChoiceOption } from './ChoiceMenu';
 import { useMediaQuery } from './useMediaQuery';
@@ -51,6 +52,8 @@ export function Benchmarks() {
   usePage('Atlas · AI model benchmarks');
   const search = typeof location === 'undefined' ? '' : location.search;
   const [settings, setSettings] = useState(() => readSettings(search));
+  // Picker and URL changes define the comparison list. Sidebar toggles only change what's plotted.
+  const [comparison, setComparison] = useState(settings.selected);
   const [active, setActive] = useState(() => readView(search));
   const [pickerOpen, setPickerOpen] = useState<PickerOpen>(false);
   const [sidebarMod, setSidebarMod] = useState(getLoadedSidebar);
@@ -140,15 +143,17 @@ export function Benchmarks() {
     [settings.frontier, chartRows, view.metric, score, subscription],
   );
 
-  const horizontalMenu = (side: 'above' | 'below', align: 'start' | 'end') => (
+  // Keep the axis switch within reach above a potentially long phone ranking.
+  const phoneRanking = phone && !scatter;
+  const horizontalMenu = (
     <ChoiceMenu
       name="Horizontal axis"
       label={scatter ? `${metrics[view.metric].label}, ${linear ? 'linear' : 'log'}` : 'Models, ranked'}
       options={horizontalOptions}
       current={scatter ? view.id : 'models'}
       choose={(id) => { if (id !== 'models') setActive(id); else if (scatter) setActive('intelligence'); }}
-      side={side}
-      align={align}
+      side={phoneRanking ? 'below' : 'above'}
+      align={phoneRanking ? 'start' : 'end'}
     >
       {scatter ? <span className="choice-lbl">{metrics[view.metric].label}<span className="narrow-hide">, {linear ? 'linear' : 'log'}</span></span> : undefined}
     </ChoiceMenu>
@@ -172,7 +177,9 @@ export function Benchmarks() {
       const nextSearch = location.search;
       const preload = preloadBenchmarkSearch(nextSearch);
       const apply = () => {
-        setSettings(readSettings(nextSearch));
+        const nextSettings = readSettings(nextSearch);
+        setSettings(nextSettings);
+        setComparison(nextSettings.selected);
         setActive(readView(nextSearch));
       };
       if (preload) void preload.catch(() => {}).finally(apply);
@@ -184,9 +191,18 @@ export function Benchmarks() {
 
   const warmSidebar = !sidebarMod ? () => void loadSidebar().then(setSidebarMod).catch(() => {}) : undefined;
   const SidebarComponent = sidebarMod?.Sidebar;
+  const pickerTrigger = {
+    onPointerEnter: warmSidebar,
+    onFocus: warmSidebar,
+    'aria-haspopup': 'dialog',
+    'aria-controls': 'model-filters',
+    'aria-expanded': pickerOpen !== false,
+    'aria-keyshortcuts': '/',
+  } as const;
+  const count = `${settings.selected.length} ${settings.selected.length === 1 ? 'model' : 'models'}`;
 
   return (
-    <div className="app-shell">
+    <div className="app-shell" data-chart={view.mode}>
       <a href="#benchmark-workspace" className="sr-only skip-link">
         Skip to benchmarks
       </a>
@@ -194,7 +210,10 @@ export function Benchmarks() {
       {SidebarComponent ? (
         <SidebarComponent
           settings={settings}
-          update={update}
+          update={(patch) => {
+            if (patch.selected) setComparison(patch.selected);
+            update(patch);
+          }}
           open={pickerOpen}
           setOpen={setPickerOpen}
           frontier={frontier}
@@ -207,6 +226,14 @@ export function Benchmarks() {
           </h2>
         </aside>
       )}
+      <ModelList comparison={comparison} selected={settings.selected} onChange={(selected) => update({ selected })} onHighlight={setHighlighted}>
+        <button {...pickerTrigger} className="model-search" onClick={() => setPickerOpen('search')}>
+          <Search size={15} aria-hidden="true" />
+          Search models
+          <span className="sr-only">, {count} selected</span>
+          <kbd aria-hidden="true" className="kbd-hint">/</kbd>
+        </button>
+      </ModelList>
       <main id="benchmark-workspace" tabIndex={-1} className="ws-main">
         <h1 className="sr-only">Model benchmarks</h1>
         <section className="chart-section" id={view.id} aria-label={view.label}>
@@ -222,7 +249,6 @@ export function Benchmarks() {
                 side="below"
                 align="start"
               />
-              <div className="tb-phone-axis">{horizontalMenu('below', 'start')}</div>
             </div>
             {scatter && (
               <div className="tb-scatter">
@@ -231,27 +257,14 @@ export function Benchmarks() {
               </div>
             )}
             <div className={scatter ? 'tb-actions' : 'tb-actions tb-actions-end'}>
-              <button
-                className="models-btn"
-                onPointerEnter={warmSidebar}
-                onFocus={warmSidebar}
-                onClick={() => {
-                  warmSidebar?.();
-                  setPickerOpen('list');
-                }}
-                aria-haspopup="dialog"
-                aria-controls="model-filters"
-                aria-expanded={pickerOpen !== false}
-                aria-keyshortcuts="/"
-              >
-                <Search size={14} aria-hidden="true" />
-                <span><span className="models-btn-n">{settings.selected.length}</span> {settings.selected.length === 1 ? 'model' : 'models'}</span>
-                <kbd aria-hidden="true" className="kbd-hint">/</kbd>
+              <button {...pickerTrigger} className="models-btn" onClick={() => setPickerOpen('list')}>
+                <Search size={14} aria-hidden="true" />{count}
               </button>
               <ChartOptions settings={settings} update={update} descending={descending} pricing={pricing} scatter={scatter} />
             </div>
             <div className="tb-phone-row">
               <button
+                {...pickerTrigger}
                 className="phone-search"
                 onTouchStart={warmSidebar}
                 onClick={() => {
@@ -259,19 +272,16 @@ export function Benchmarks() {
                   warmSidebar?.();
                   setPickerOpen('search');
                 }}
-                aria-haspopup="dialog"
-                aria-controls="model-filters"
-                aria-expanded={pickerOpen !== false}
               >
                 <Search size={16} aria-hidden="true" />
-                <span className="phone-search-t">Search models</span>
-                <span className="phone-search-n">{settings.selected.length} selected</span>
+                <span className="sr-only">Search models, </span>{settings.selected.length} selected
               </button>
               <input ref={keyboardProxy} aria-hidden="true" tabIndex={-1} type="search" enterKeyHint="search" autoComplete="off" autoCorrect="off"
                 autoCapitalize="off" spellCheck={false} className="kbd-proxy" />
               <ChartSettingsSheet phone={phone} settings={settings} update={update} descending={descending} pricing={pricing} scatter={scatter} linear={linear} setLinear={setLinear} viewLabel={view.label} />
             </div>
           </div>
+          {phoneRanking && <div className="ranking-axis-menu">{horizontalMenu}</div>}
           {subscription && (
             <p className="sub-note">
               <strong>Estimated subscription pricing.</strong>{' '}
@@ -295,7 +305,7 @@ export function Benchmarks() {
               {viewDescriptions[view.id]}
               {!subscription && view.metric === 'cost' && ' Costs use API prices.'}
             </p>
-            <div className="chart-hmenu">{horizontalMenu('above', 'end')}</div>
+            {!phoneRanking && <div className="chart-hmenu">{horizontalMenu}</div>}
           </div>
         </section>
       </main>
@@ -307,7 +317,7 @@ export function Benchmarks() {
           </a>
         </span>
         <span title={`Snapshot captured ${fetchedAt}`}>
-          Snapshot captured{' '}
+          <span className="sr-only">Snapshot captured </span>
           <time dateTime={fetchedAt}>
             {formatUtcDate(fetchedAt, 'short')}
           </time>
