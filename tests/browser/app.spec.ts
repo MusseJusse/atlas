@@ -234,6 +234,14 @@ test('phone efficiency rows open into their records without horizontal overflow'
   expect(overlaps).toBe(0);
 });
 
+test('desktop efficiency rows expand without clipping inside the sheet', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/?page=efficiency');
+  await page.getByRole('button', { name: /^Score ≥ 40:/ }).click();
+  const clipped = await page.locator('#efficiency-workspace').evaluate((element) => element.scrollHeight > element.clientHeight);
+  expect(clipped).toBe(false);
+});
+
 test('dense combined bars scroll inside the plot and keep keyboard selection usable', async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 900 });
   await page.goto('/?chart=intelligence&combined=true');
