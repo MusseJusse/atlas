@@ -21,7 +21,8 @@ vi.mock('virtual:benchmarks-efficiency', async () => {
 
 it('leads with the biggest price drop and keeps every row closed until opened', () => {
   const markup = renderToStaticMarkup(<Efficiency />);
-  expect(markup).toContain("The cheapest model to reach 10 on the Intelligence index is 16× cheaper than July's first.");
+  const text = markup.replace(/<[^>]+>/g, '').replace(/&#x27;/g, "'");
+  expect(text).toContain('The cheapest model to reach 10 on the Intelligence index is 16× cheaper than the first one in July.');
   expect(markup).toContain('$0.3');
   expect(markup).not.toContain('max(');
   expect(markup).toContain('Score ≥ 40: $8.00 to $0.50, 16× cheaper in 2 months');

@@ -4,61 +4,147 @@
 @source './Efficiency.tsx';
 
 /* Efficiency price ladder. Rows share one log cost axis; positions are percentages of the track. */
-.ladder-grid { display: grid; grid-template-columns: 110px minmax(0, 1fr) 230px; align-items: center; column-gap: 24px; }
-.ladder-axis { position: relative; height: 22px; font-size: 11px; color: var(--fg-3); }
-.ladder-axis > span { position: absolute; top: 2px; transform: translateX(-50%); white-space: nowrap; }
-.ladder > .ladder-grid:first-child { border-bottom: 1px solid var(--line); }
-.ladder-row { border-bottom: 1px solid var(--line); }
-/* The sheet's own edge closes the list, so the last rung needs no divider. */
-.ladder-row:last-child { border-bottom: 0; }
-.ladder-row.ladder-grid { min-height: 60px; }
-.ladder-toggle { width: 100%; min-height: 60px; padding: 4px 0; text-align: left; border-radius: 6px; --row-bg: var(--panel); }
-.ladder-toggle:hover, .ladder-open .ladder-toggle { background: var(--hover); --row-bg: var(--hover); }
-.ladder-score { padding-left: 8px; font-size: 14px; font-weight: 640; white-space: nowrap; }
-.ladder-change { display: flex; align-items: center; justify-content: flex-end; gap: 4px; padding-right: 8px; font-size: 13px; color: var(--fg-2); }
-/* The multiplier and its time wrap as two pieces when the column is tight; the chevron stays beside them. */
-.ladder-change-text { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-end; column-gap: 4px; text-align: right; }
-.ladder-change-text > span { white-space: nowrap; }
-.ladder-change b { font-size: 16px; font-weight: 700; color: var(--fg); }
-.ladder-track { position: relative; height: 44px; }
-.ladder-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
-.ladder-track .ladder-dot { position: absolute; top: 14px; transform: translate(-50%, -50%); }
-.ladder-first { border: 2px solid var(--accent); background: var(--panel); }
-.ladder-now { width: 11px; height: 11px; background: var(--accent); }
-.ladder-between { width: 6px; height: 6px; background: color-mix(in srgb, var(--accent) 65%, var(--panel)); }
-/* Halo intermediate markers so close records stay distinct, while end dots and arrowhead stay intact above them. */
-.ladder-track .ladder-between { z-index: 1; box-shadow: 0 0 0 1px var(--row-bg, var(--panel)); }
-.ladder-track .ladder-first, .ladder-track .ladder-now { z-index: 2; }
-.ladder-arrow { position: absolute; top: 13px; height: 2.4px; background: var(--accent); border-radius: 2px; }
-/* The arrow starts just past the filled dot, with its head pointing at the cheaper end. */
-.ladder-arrow::before { content: ''; position: absolute; left: 1px; top: 50%; z-index: 2; width: 7px; height: 7px; border-left: 2.4px solid var(--accent); border-bottom: 2.4px solid var(--accent); transform: translateY(-50%) rotate(45deg); }
-.ladder-price { position: absolute; top: 24px; transform: translateX(-50%); font-size: 12px; color: var(--fg-2); white-space: nowrap; }
-.ladder-price-now { color: var(--accent); font-weight: 640; }
-.ladder-records { list-style: none; margin: 4px 8px 16px 134px; padding: 0; }
-.ladder-records li { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto 72px; gap: 12px; align-items: baseline; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
-.ladder-records li:last-child { border-bottom: 0; }
-.ladder-records time { color: var(--fg-2); font-size: 12px; }
-.ladder-records b { font-weight: 600; }
-.ladder-records li > b { text-align: right; }
-.ladder-after { color: var(--fg-3); font-size: 12px; white-space: nowrap; }
+.efficiency-workspace {
+  --expanded: #f4f7fc;
+  overflow: hidden;
+  box-shadow: 0 1px 3px #101c3510, 0 0 0 1px var(--line);
+}
+:root[data-theme='dark'] .efficiency-workspace { --expanded: #1f3049; }
+
+/* Miniature legend mirroring the actual right-to-left arrow mark. */
+.ladder-legend { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; font-size: 12px; color: var(--fg-2); }
+.ladder-legend-diagram { display: inline-flex; align-items: center; gap: 8px; }
+.ladder-legend-now { color: var(--accent); font-weight: 600; }
+.ladder-legend-glyph { display: inline-flex; align-items: center; }
+.ladder-legend-stem { position: relative; display: inline-flex; align-items: center; justify-content: space-evenly; width: 44px; height: 2px; margin-left: 3px; background: linear-gradient(to left, color-mix(in srgb, var(--accent) 30%, var(--panel)), var(--accent)); border-radius: 2px; }
+.ladder-legend-stem .ladder-head { position: absolute; left: -2px; top: 50%; transform: translateY(-50%); }
+.ladder-legend-tick { width: 1.5px; height: 7px; border-radius: 1px; background: color-mix(in srgb, var(--accent) 58%, var(--panel)); }
+.ladder-legend-meta { font-size: 11.5px; color: var(--fg-3); }
+
+/* Shared 3-column grid: threshold | log cost track | price drop + chevron. */
+.ladder-grid { display: grid; grid-template-columns: 88px minmax(0, 1fr) 172px; align-items: center; column-gap: 20px; padding-inline: 28px; }
+.ladder-header { padding-top: 2px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.ladder-col-label { font-size: 11px; font-weight: 500; color: var(--fg-3); white-space: nowrap; }
+.ladder-col-right { padding-right: 36px; text-align: right; }
+.ladder-axis { position: relative; height: 18px; font-size: 11px; color: var(--fg-3); }
+.ladder-axis > span { position: absolute; top: 1px; transform: translateX(-50%); white-space: nowrap; }
+
+.ladder-row { --row-bg: var(--panel); border-top: 1px solid var(--line); background: var(--row-bg); transition: background-color 140ms ease; }
+.ladder-header + .ladder-row { border-top: 0; }
+.ladder-open { --row-bg: var(--expanded); }
+.ladder-empty { min-height: 62px; }
+.ladder-toggle { width: 100%; min-height: 62px; padding-block: 0; text-align: left; }
+.ladder-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+.ladder-score { font-size: 14px; font-weight: 640; color: var(--fg); white-space: nowrap; }
+.ladder-score-prefix { display: none; }
+
+.ladder-change { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+.ladder-change-text { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.2; text-align: right; }
+.ladder-mult { font-size: 13px; color: var(--fg-2); white-space: nowrap; }
+.ladder-mult b { font-size: 16px; font-weight: 700; color: var(--fg); }
+.ladder-mult b.ladder-accent, .ladder-drop.ladder-accent { color: var(--accent); }
+.ladder-elapsed { margin-top: 2px; font-size: 11.5px; color: var(--fg-3); white-space: nowrap; }
+
+.ladder-chevron { display: inline-flex; width: 26px; height: 26px; flex: none; align-items: center; justify-content: center; border-radius: 6px; color: var(--fg-3); transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease; }
+.ladder-chevron svg { transition: transform 180ms ease; }
+.ladder-open .ladder-chevron { background: var(--panel); color: var(--fg-2); box-shadow: 0 0 0 1px var(--line); }
+
+@media (hover: hover) {
+  .ladder-row:not(.ladder-open) .ladder-toggle:hover { --row-bg: var(--hover); background: var(--hover); }
+  .ladder-toggle:hover .ladder-chevron { background: var(--panel); color: var(--fg-2); box-shadow: 0 0 0 1px var(--line); }
+}
+
+/* Track stretches the full row height so log gridlines connect continuously across rows. */
+.ladder-track { position: relative; align-self: stretch; min-height: 62px; }
+.ladder-gridlines { position: absolute; inset: 0; pointer-events: none; }
+.ladder-gridlines > span { position: absolute; top: 0; bottom: 0; width: 1px; background: color-mix(in srgb, var(--line) 68%, transparent); }
+
+.ladder-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.ladder-track .ladder-dot { position: absolute; top: 50%; transform: translate(-50%, -50%); z-index: 2; }
+.ladder-first { border: 2px solid var(--accent); background: var(--row-bg, var(--panel)); }
+.ladder-now { width: 10px; height: 10px; background: var(--accent); }
+
+.ladder-arrow { position: absolute; top: 50%; height: 2px; transform: translateY(-50%); border-radius: 2px; background: linear-gradient(to left, color-mix(in srgb, var(--accent) 28%, var(--row-bg, var(--panel))), var(--accent)); }
+.ladder-head { color: var(--accent); display: block; flex: none; }
+.ladder-track .ladder-head { position: absolute; top: 50%; transform: translate(-1px, -50%); z-index: 2; }
+.ladder-tick { position: absolute; top: 50%; width: 1.5px; height: 7px; border-radius: 1px; background: color-mix(in srgb, var(--accent) 56%, var(--row-bg, var(--panel))); transform: translate(-50%, -50%); z-index: 1; }
+
+/* Inline price labels sit outside the endpoints on desktop; row-colored backing cleanly breaks any gridline behind them. */
+.ladder-price { position: absolute; top: 50%; z-index: 2; padding-inline: 3px; border-radius: 3px; background: var(--row-bg, var(--panel)); transform: translateY(-50%); font-size: 12px; color: var(--fg-2); white-space: nowrap; }
+.ladder-price-now { right: calc(100% - var(--x) + 7px); color: var(--accent); font-weight: 640; }
+.ladder-price-first { left: calc(var(--x) + 7px); }
+
+/* Unified expanded drawer aligned to the same 3 columns as the ladder rows (score | track | price drop). */
+.ladder-drawer { padding: 0 28px 18px; }
+.ladder-records-head, .ladder-records li { display: grid; grid-template-columns: 88px minmax(0, 1fr) 172px; column-gap: 20px; align-items: center; }
+.ladder-records-head { padding: 10px 0 6px; border-top: 1px solid color-mix(in srgb, var(--line) 75%, transparent); font-size: 11px; font-weight: 500; color: var(--fg-3); }
+.ladder-records { list-style: none; margin: 0; padding: 0; }
+.ladder-records li { min-height: 36px; padding-block: 6px; border-top: 1px solid color-mix(in srgb, var(--line) 50%, transparent); font-size: 13px; }
+.ladder-records li:first-child { border-top: 0; }
+.ladder-date-cell { display: grid; grid-template-columns: 16px minmax(0, 1fr); column-gap: 8px; align-items: center; align-self: stretch; }
+.ladder-rail-spacer { display: block; width: 16px; }
+.ladder-records time { color: var(--fg-2); font-size: 12px; white-space: nowrap; }
+.ladder-model { min-width: 0; }
+.ladder-model b { font-weight: 600; white-space: nowrap; }
+.ladder-effort { color: var(--fg-3); font-size: 12px; white-space: nowrap; }
+/* Drop aligns right under the row multiplier (left half of 172px), Cost sits flush right. */
+.ladder-nums-cell { display: grid; grid-template-columns: 86px 1fr; column-gap: 8px; align-items: baseline; }
+.ladder-drop { text-align: right; font-size: 12.5px; font-weight: 600; color: var(--fg); white-space: nowrap; }
+.ladder-records li:first-child .ladder-drop { font-weight: 400; color: var(--fg-3); }
+.ladder-cost { text-align: right; font-weight: 600; white-space: nowrap; }
+
+/* Vertical timeline rail tying expanded records back to the chart markers. */
+.ladder-rail { position: relative; display: flex; align-items: center; justify-content: center; align-self: stretch; margin-block: -6px; }
+.ladder-rail::before, .ladder-rail::after { content: ''; position: absolute; left: 50%; width: 1.5px; transform: translateX(-50%); background: color-mix(in srgb, var(--accent) 32%, var(--line)); }
+.ladder-rail::before { top: 0; bottom: 50%; }
+.ladder-rail::after { top: 50%; bottom: 0; }
+.ladder-records li:first-child .ladder-rail::before { display: none; }
+.ladder-records li:last-child .ladder-rail::after { display: none; }
+.ladder-rail-mark { position: relative; z-index: 1; display: block; border-radius: 50%; }
+.ladder-rail-mark.ladder-first { width: 8px; height: 8px; background: var(--expanded); }
+.ladder-rail-mark.ladder-rail-mid { width: 5px; height: 5px; background: color-mix(in srgb, var(--accent) 58%, var(--expanded)); }
+.ladder-rail-mark.ladder-now { width: 9px; height: 9px; }
+
 /* Below 840px the side columns would squeeze the track until ticks and prices collide, so rows stack instead. */
 @media (width <= 840px) {
-  .ladder-grid { grid-template-columns: auto minmax(0, 1fr); row-gap: 2px; }
-  .ladder > .ladder-grid:first-child > span:first-child { display: none; }
-  .ladder-axis, .ladder-track { grid-column: 1 / -1; margin-inline: 18px; }
-  .ladder-track { grid-row: 2; }
-  .ladder-change { grid-row: 1; grid-column: 2; }
-  .ladder-toggle { width: calc(100% + 16px); margin-inline: -8px; padding: 10px 8px 6px; }
-  .ladder-score { padding-left: 0; }
-  .ladder-change { padding-right: 0; }
-  .ladder-records { margin: 0 0 12px; }
-  .ladder-records li { grid-template-columns: 56px minmax(0, 1fr) auto; row-gap: 0; }
-  .ladder-after { grid-column: 2; grid-row: 2; }
-  .ladder-records li > b { grid-column: 3; grid-row: 1; }
+  .ladder-grid { grid-template-columns: auto minmax(0, 1fr); row-gap: 4px; padding-inline: 16px; }
+  .ladder-header { display: none; }
+  .ladder-header + .ladder-row { border-top: 1px solid var(--line); }
+  .ladder-track { grid-column: 1 / -1; grid-row: 2; margin-inline: 10px; min-height: 44px; }
+  .ladder-gridlines { display: none; }
+  .ladder-track .ladder-dot, .ladder-track .ladder-arrow, .ladder-track .ladder-head, .ladder-track .ladder-tick { top: 15px; }
+  .ladder-price { left: clamp(22px, var(--x), calc(100% - 22px)); right: auto; top: 28px; padding-inline: 0; background: none; transform: translateX(-50%); }
+  .ladder-score-prefix { display: inline; }
+  .ladder-change { grid-row: 1; grid-column: 2; gap: 6px; }
+  .ladder-change-text { flex-direction: row; flex-wrap: wrap; align-items: baseline; justify-content: flex-end; column-gap: 5px; }
+  .ladder-elapsed { margin-top: 0; font-size: 12px; }
+  .ladder-toggle { min-height: 0; padding-top: 12px; padding-bottom: 8px; }
+  .ladder-drawer { padding: 0 16px 14px; }
+  .ladder-records-head, .ladder-records li { grid-template-columns: 74px minmax(0, 1fr) 114px; column-gap: 8px; }
+  .ladder-date-cell { grid-template-columns: 14px minmax(0, 1fr); column-gap: 6px; }
+  .ladder-rail-spacer { width: 14px; }
+  .ladder-nums-cell { grid-template-columns: 48px 1fr; column-gap: 8px; }
+}
+@media (width <= 400px) {
+  .ladder-records-head, .ladder-records li { grid-template-columns: 62px minmax(0, 1fr) 98px; column-gap: 6px; }
+  .ladder-date-cell { grid-template-columns: 12px minmax(0, 1fr); column-gap: 5px; }
+  .ladder-rail-spacer { width: 12px; }
+  .ladder-model b { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+  .ladder-nums-cell { grid-template-columns: 42px 1fr; column-gap: 6px; }
+}
+@media (width <= 360px) {
+  .ladder-score-prefix { display: none; }
+}
+@media (width <= 600px) {
+  .efficiency-workspace { box-shadow: none; }
 }
 @media (width <= 900px) {
   .efficiency-workspace :where(button, a, input, select, [tabindex]) {
     scroll-margin-top: calc(var(--header-height) + 8px);
     scroll-margin-bottom: 8px;
   }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ladder-row, .ladder-chevron, .ladder-chevron svg { transition: none; }
 }
