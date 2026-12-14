@@ -7,6 +7,7 @@ const barViewIds = new Set(['intelligence', 'cost-task', 'tokens-ranking', 'toke
 let benchmarksComponent: ComponentType | null = null;
 let changelogComponent: ComponentType | null = null;
 let efficiencyComponent: ComponentType | null = null;
+let compareComponent: ComponentType | null = null;
 let vibesComponent: ComponentType | null = null;
 let sidebarModule: typeof import('./Sidebar') | null = null;
 let chartSettingsModule: typeof import('./ChartSettingsMenu') | null = null;
@@ -14,6 +15,7 @@ let chartSettingsModule: typeof import('./ChartSettingsMenu') | null = null;
 let benchmarksPromise: Promise<{ Benchmarks: ComponentType }> | null = null;
 let changelogPromise: Promise<{ Changelog: ComponentType }> | null = null;
 let efficiencyPromise: Promise<{ Efficiency: ComponentType }> | null = null;
+let comparePromise: Promise<{ Compare: ComponentType }> | null = null;
 let vibesPromise: Promise<{ Vibes: ComponentType }> | null = null;
 let sidebarPromise: Promise<typeof import('./Sidebar')> | null = null;
 let chartSettingsPromise: Promise<typeof import('./ChartSettingsMenu')> | null = null;
@@ -64,6 +66,22 @@ export const loadEfficiency = () => {
     );
   }
   return efficiencyPromise;
+};
+
+export const loadCompare = () => {
+  if (!comparePromise) {
+    comparePromise = import('./Compare').then(
+      (mod) => {
+        compareComponent = mod.Compare;
+        return mod;
+      },
+      (error) => {
+        comparePromise = null;
+        throw error;
+      },
+    );
+  }
+  return comparePromise;
 };
 
 export const loadVibes = () => {
@@ -127,6 +145,7 @@ export function getLoadedChartSettings() {
 export function getLoadedPage(page: string | null): ComponentType | null {
   if (page === 'changelog') return changelogComponent;
   if (page === 'efficiency') return efficiencyComponent;
+  if (page === 'compare') return compareComponent;
   if (page === 'vibes') return vibesComponent;
   return benchmarksComponent;
 }
@@ -155,6 +174,7 @@ export function preloadBenchmarkSearch(search: string): Promise<unknown> | null 
 export function preloadPage(page: string | null, search = ''): Promise<unknown> | null {
   if (page === 'changelog') return changelogComponent ? null : loadChangelog();
   if (page === 'efficiency') return efficiencyComponent ? null : loadEfficiency();
+  if (page === 'compare') return compareComponent ? null : loadCompare();
   if (page === 'vibes') return vibesComponent ? null : loadVibes();
   const tasks: Promise<unknown>[] = [];
   if (!benchmarksComponent) tasks.push(loadBenchmarks());
@@ -167,5 +187,6 @@ export function preloadSection(href: string) {
   if (href === '/') void loadBenchmarks().catch(() => {});
   else if (href === '?page=changelog') void loadChangelog().catch(() => {});
   else if (href === '?page=efficiency') void loadEfficiency().catch(() => {});
+  else if (href === '?page=compare') void loadCompare().catch(() => {});
   else if (href === '?page=vibes') void loadVibes().catch(() => {});
 }

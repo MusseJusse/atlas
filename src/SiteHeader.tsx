@@ -2,11 +2,12 @@ import { Brand } from './Brand';
 import { ThemeToggle } from './ThemeToggle';
 import { preloadSection } from './routes';
 
-type Section = 'benchmarks' | 'efficiency' | 'vibes' | 'changelog';
+type Section = 'benchmarks' | 'efficiency' | 'compare' | 'vibes' | 'changelog';
 
 const sections = [
   { id: 'benchmarks', label: 'Benchmarks', href: '/' },
   { id: 'efficiency', label: 'Efficiency', href: '?page=efficiency' },
+  { id: 'compare', label: 'Compare', href: '?page=compare' },
   { id: 'vibes', label: 'Vibes', href: '?page=vibes' },
   { id: 'changelog', label: 'Changelog', href: '?page=changelog' },
 ] as const satisfies readonly { id: Section; label: string; href: string }[];
