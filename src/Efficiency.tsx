@@ -93,14 +93,14 @@ export function Efficiency() {
       <main
         id="efficiency-workspace"
         tabIndex={-1}
-        className="efficiency-workspace mx-7 mt-6 mb-2 min-w-0 rounded-[14px] bg-panel px-7 pt-6 pb-5 [outline:none] short:mt-4 compact:mx-5 mobile:mx-4 mobile:mt-4 mobile:mb-0 phone:mx-0 phone:mt-0 phone:rounded-none phone:px-4 phone:pt-5"
+        className="efficiency-workspace mx-7 mt-6 mb-2 min-w-0 max-w-[1080px] rounded-[14px] bg-panel px-7 pt-6 pb-5 [outline:none] min-[1136px]:mx-auto min-[1136px]:w-full short:mt-4 compact:mx-5 mobile:mx-4 mobile:mt-4 mobile:mb-0 phone:mx-0 phone:mt-0 phone:rounded-none phone:px-4 phone:pt-5"
       >
-        <h1 className="display m-0 max-w-[44ch] text-[30px] leading-[1.1] text-balance phone:text-[24px]">
+        <h1 className="display m-0 text-[30px] leading-[1.15] text-pretty phone:text-[24px]">
           {biggest
             ? `The cheapest model to reach ${biggest.threshold} on the Intelligence index is ${times(costMultiplier(biggest, latest(biggest)))} cheaper than ${month(biggest.points[0]!.date)}'s first.`
             : 'The cheapest model at each Intelligence index score.'}
         </h1>
-        <p className="mt-2 mb-0 max-w-[72ch] text-[13px] leading-5 text-pretty text-fg-2">
+        <p className="mt-2 mb-0 text-[13px] leading-5 text-pretty text-fg-2">
           Each arrow runs from the first model to reach a score to the cheapest one today, in API cost per Intelligence index task. All prices are today's. Records in between follow release date. Open a row for every record.
         </p>
         <p className="mt-3 mb-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-fg-2" aria-hidden="true">
@@ -120,7 +120,7 @@ export function Efficiency() {
           ))}
         </div>
       </main>
-      <footer className="phone:border-t phone:border-line flex flex-wrap items-center justify-between gap-x-5 gap-y-1 self-start px-7 py-3 text-[12px] leading-5 text-fg-3 short:py-2 compact:px-5 mobile:px-4 phone:pt-5 phone:pb-[calc(20px+env(safe-area-inset-bottom))]">
+      <footer className="phone:border-t phone:border-line mx-7 flex max-w-[1080px] flex-wrap items-center justify-between gap-x-5 gap-y-1 self-start px-0 py-3 text-[12px] leading-5 text-fg-3 min-[1136px]:mx-auto min-[1136px]:w-full short:py-2 compact:mx-5 mobile:mx-4 phone:mx-0 phone:px-4 phone:pt-5 phone:pb-[calc(20px+env(safe-area-inset-bottom))]">
         <span>
           Data from{' '}
           <a href={source} target="_blank" rel="noreferrer" className="underline-offset-4 hover:text-accent hover:underline">Artificial Analysis</a>
