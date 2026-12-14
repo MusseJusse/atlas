@@ -73,8 +73,9 @@ export function barDomain(values: number[], padding = 0): Interval {
 }
 
 /** Numeric chart coordinates only. Color and string interpolation are not needed here. */
-export function linearScale(domain: Interval, range: Interval, options: { nice?: boolean } = {}) {
-  const [min, max] = options.nice ? nice(domain[0], domain[1], 10) : domain;
+export function linearScale(domain: Interval, range: Interval, options: { nice?: boolean | number } = {}) {
+  const count = typeof options.nice === 'number' ? options.nice : 10;
+  const [min, max] = options.nice ? nice(domain[0], domain[1], count) : domain;
   const [start, end] = range;
   return Object.assign(
     (value: number) => {
