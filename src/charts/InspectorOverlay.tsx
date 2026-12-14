@@ -52,7 +52,7 @@ export function InspectorOverlay({
 }) {
   const belowCard = useRef<HTMLElement>(null);
   const overlay = useRef<HTMLElement>(null);
-  const gutter = scatterLabelGutter(width, labels) || 24;
+  const gutter = scatterGeo ? width - scatterGeo.right : scatterLabelGutter(width, labels) || 24;
   const compactCard = useMemo<CSSProperties>(() => (width < 760 ? { width: 200, padding: 12 } : {}), [width]);
   const corners = useMemo(
     () => ({

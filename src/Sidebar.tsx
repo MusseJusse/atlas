@@ -266,7 +266,7 @@ export const Sidebar = memo(function Sidebar({
         id="model-filters"
         // A drawer over the chart on desktop, so selection changes show as you make them. Phones get a full-screen sheet,
         // which fades in rather than slides, so its search field is on screen when it takes focus and the keyboard rises.
-        className={`fixed inset-y-0 right-0 z-30 h-dvh w-[340px] flex-col gap-4 short:gap-3 overflow-hidden bg-bg pr-[var(--drawer-pr)] pl-5 pb-4 [--drawer-pr:max(20px,env(safe-area-inset-right))] shadow-[var(--shadow-pop)] [scrollbar-width:thin] [scrollbar-color:var(--line-2)_var(--bg)] [&>:not(.model-catalog)]:shrink-0 phone:left-0 phone:h-auto phone:w-auto phone:overflow-auto phone:bg-panel phone:overscroll-contain phone:pl-4 phone:shadow-none phone:[--drawer-pr:16px] phone:pb-[calc(24px+var(--keyboard,0px)+env(safe-area-inset-bottom))] phone:motion-safe:animate-[fade-in_160ms_ease-out] ${open ? 'flex' : 'hidden'}`}
+        className={`fixed inset-y-0 left-0 z-30 h-dvh w-[340px] flex-col gap-4 short:gap-3 overflow-hidden bg-bg pr-[var(--drawer-pr)] pl-5 pb-4 [--drawer-pr:max(20px,env(safe-area-inset-right))] shadow-[var(--shadow-pop)] [scrollbar-width:thin] [scrollbar-color:var(--line-2)_var(--bg)] [&>:not(.model-catalog)]:shrink-0 phone:right-0 phone:h-auto phone:w-auto phone:overflow-auto phone:bg-panel phone:overscroll-contain phone:pl-4 phone:shadow-none phone:[--drawer-pr:16px] phone:pb-[calc(24px+var(--keyboard,0px)+env(safe-area-inset-bottom))] phone:motion-safe:animate-[fade-in_160ms_ease-out] ${open ? 'flex' : 'hidden'}`}
         ref={panel}
         aria-label="Model filters"
         role="dialog"
@@ -274,7 +274,7 @@ export const Sidebar = memo(function Sidebar({
       >
         {/* The title row and search stay pinned while the list scrolls under them. */}
         <div className="sticky top-0 z-[1] -mr-[var(--drawer-pr)] -ml-5 flex flex-col gap-4 bg-bg pr-[var(--drawer-pr)] pl-5 short:gap-3 phone:-ml-4 phone:gap-3 phone:bg-panel phone:pl-4 phone:pb-1">
-          <div className="-mr-[var(--drawer-pr)] -ml-5 flex h-[var(--header-height)] items-center gap-2 border-b border-line pr-[var(--drawer-pr)] pl-5 phone:-ml-4 phone:pl-4">
+          <div className="-mr-[var(--drawer-pr)] -ml-5 flex h-[var(--header-height)] phone:h-14 items-center gap-2 border-b border-line pr-[var(--drawer-pr)] pl-5 phone:-ml-4 phone:pl-4">
             <h2 className="flex-1 text-[18px] font-[650] tracking-[-0.3px] mobile:text-[18px]">
               Models{' '}
               <span className="ml-1 text-[12px] font-normal tracking-normal text-fg-3 tabular-nums">

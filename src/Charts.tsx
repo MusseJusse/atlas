@@ -171,7 +171,7 @@ export const Chart = memo(function Chart({
   const pinOrigin = useRef<HTMLElement | SVGElement | null>(null);
 
   // Narrow plots drop direct labels, so the legend follows the measured plot width.
-  const showLegend = ready && scatter && settings.labels && scatterLabelGutter(width, true) === 0;
+  const showLegend = ready && scatter && settings.labels && !scatterGeo?.direct && scatterLabelGutter(width, true) === 0;
   useEffect(() => {
     if (!showLegend || legendMod) return;
     let active = true;

@@ -1,3 +1,4 @@
+import { placeScatterLabels } from './scatter-labels';
 import { linearScale, logScale } from '../scales';
 import { scatterDomain, scatterRows } from '../scatter-data';
 import { paretoFrontier } from '../catalog-store';
@@ -23,7 +24,7 @@ export function measureScatterRows(rows: Model[], metric: Metric, linear: boolea
 }
 
 /**
- * Width reserved right of the scatter plot for direct model labels. Plots narrower than 480px
+ * Reserve space on the right when names cannot fit beside the data. Plots narrower than 480px
  * use the legend below instead; plots under 760px get a slimmer gutter that still fits short names.
  */
 export function scatterLabelGutter(width: number, labels: boolean) {
@@ -42,11 +43,11 @@ export function scatterGeometry(
 ) {
   const mobile = width < 600;
   const left = mobile ? 46 : 64;
-  const right = width - (scatterLabelGutter(width, labelsEnabled) || 24);
+
   const top = 30;
   const bottom = Math.max(130, height - 60);
   const domain = scatterDomain(rows, metric, linear);
-  const x = linear
+  const scale = (right: number) => linear
     ? linearScale(domain, [left, right], { nice: true })
     : logScale(domain, [left, right]);
   let minScore = 30;
@@ -56,8 +57,8 @@ export function scatterGeometry(
     if (s < minScore) minScore = s;
     if (s > maxScore) maxScore = s;
   }
-  const scoreMin = Math.max(0, Math.floor((minScore - 4) / 10) * 10);
-  const scoreMax = Math.ceil((maxScore + 2) / 5) * 5;
+  const scoreMin = Math.max(0, Math.floor((minScore - 4) / 5) * 5);
+  const scoreMax = Math.ceil((maxScore + 2) / 10) * 10;
   const y = linearScale([scoreMin, scoreMax], [bottom, top]);
   const frontier = frontierEnabled ? paretoFrontier(rows, metric, (row) => row.score) : [];
   const frontierIds = frontierEnabled ? new Set(frontier.map((row) => row.id)) : new Set<string>();
@@ -77,15 +78,21 @@ export function scatterGeometry(
     family: list[0]!.family,
     rows: list.length > 1 ? list.toSorted((a, b) => a.effortOrder - b.effortOrder) : list,
   }));
+  const fullWidth = width - 24;
+  const direct = labelsEnabled && !rows.some((row) => metric === 'cost' && row.taskPricing?.basis === 'api-fallback')
+    ? placeScatterLabels(series, scale(fullWidth), y, left, fullWidth, bottom)
+    : null;
+  const right = direct ? fullWidth : width - (scatterLabelGutter(width, labelsEnabled) || 24);
+  const x = scale(right);
   const points = rows.map((row) => ({ row, x: x(row.value), y: y(row.score) }));
   const labelPositions = series
-    .map((entry) => ({ ...entry, end: entry.rows.at(-1)! }))
+    .map((entry) => ({ ...entry, end: direct?.get(entry.id)?.anchor.row ?? entry.rows.at(-1)! }))
     .sort((a, b) => y(a.end.score) - y(b.end.score));
   const agentLabels = rows.some((row) => row.codingAgent);
   // Labels never pack tighter than a readable row: 40px for two-line agent labels, 14px for model labels,
   // which drop to 12px below 18px rows. Denser selections label every nth series; every point stays interactive.
   const labelCapacity = Math.max(1, Math.floor((bottom - top) / (agentLabels ? 40 : 14)) + 1);
-  const labelStep = Math.ceil(labelPositions.length / labelCapacity);
+  const labelStep = direct ? 1 : Math.ceil(labelPositions.length / labelCapacity);
   const visibleLabels = labelPositions.filter((_, index) => index % Math.max(1, labelStep) === 0);
   const labelSpacing = Math.min(agentLabels ? 40 : 24, (bottom - top) / Math.max(1, visibleLabels.length - 1));
   let lastY = top - labelSpacing;
@@ -138,6 +145,7 @@ export function scatterGeometry(
     series,
     points,
     labels,
+    direct,
     labelSpacing,
     logTicks,
     path,

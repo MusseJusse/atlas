@@ -32,7 +32,7 @@ export function ConfigurationDetails({
   return (
     <div className="configuration-inspector">
       <div className="flex items-start justify-between gap-2">
-        <strong className="flex min-w-0 items-center gap-2 text-[14px] font-[600] tracking-[-0.1px]" style={{ color: `color-mix(in srgb, ${modelColor(model)} 80%, var(--fg))` }}>
+        <strong className="flex min-w-0 items-center gap-2 text-[14px] font-[600] tracking-[-0.1px]" style={{ color: `color-mix(in srgb, ${modelColor(model)} 58%, var(--fg))` }}>
           <Logo model={model} size={19} />
           {shortName(model)}
         </strong>

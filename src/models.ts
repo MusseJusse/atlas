@@ -55,6 +55,7 @@ export function visibleModels(selected: string[], excluded: string[]) {
 }
 
 registerFullCatalog({
+  familyMap,
   familyIds: families.map((family) => family.family),
   visibleModels,
 });

@@ -10,7 +10,6 @@ export function useTheme() {
   });
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-    // index.html gives each browser bar colour, desktop and phone, a data-light and a data-dark value.
     for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
       meta.content = (theme === 'dark' ? meta.dataset.dark : meta.dataset.light) ?? meta.content;
     }

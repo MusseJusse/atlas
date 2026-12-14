@@ -1,5 +1,7 @@
 import { expect, it } from 'vitest';
-import { models, type Model } from '../models';
+import { defaults } from '../state';
+import { defaultSelected } from '../default-selected';
+import { models, visibleModels, type Model } from '../models';
 import { speedEndpoints } from '../data/speed-endpoints';
 import { barDomain, linearScale, logScale } from '../scales';
 import { scatterDomain } from '../scatter-data';
@@ -33,7 +35,7 @@ it.each([false, true])('keeps scatter coordinates, frontier and family paths on 
   for (const width of [390, 960]) {
     const geometry = scatterGeometry(rows, 'cost', width, 640, true, linear);
     const left = width < 600 ? 46 : 64;
-    const right = width - (width < 600 ? 24 : 235);
+    const right = width - (geometry.direct || width < 600 ? 24 : 235);
     const domain = scatterDomain(rows, 'cost', linear);
     const reference = linear ? linearScale(domain, [left, right], { nice: true }) : logScale(domain, [left, right]);
     for (const row of rows) expect(geometry.x(row.value)).toBe(reference(row.value));
@@ -186,3 +188,17 @@ it.each(['cost', 'time', 'tokens', 'tokensTotal', 'costTotal', 'speed'] as const
     expect(combined.filter((bar) => bar.text).map((bar) => bar.row.value)).toEqual([3]);
   },
 );
+
+it('fits names beside the default series without covering a measurement or another label', () => {
+  const rows = measureScatterRows(visibleModels(defaultSelected, defaults.excluded), 'cost', false);
+  for (const width of [360, 1000]) {
+    const { direct, points } = scatterGeometry(rows, 'cost', width, 520, true, false);
+    expect(direct?.size).toBe(defaultSelected.length);
+    const labels = [...direct!.values()];
+    for (const label of labels) {
+      expect(points.some((p) => Math.abs(label.y - p.y) < 16 && Math.abs(label.x - p.x) < label.width / 2 + 5)).toBe(false);
+      expect(labels.some((other) => other !== label && Math.abs(label.y - other.y) < 22 &&
+        Math.abs(label.x - other.x) < (label.width + other.width) / 2)).toBe(false);
+    }
+  }
+});

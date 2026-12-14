@@ -137,6 +137,26 @@ test('axis menus switch between scatter plots and rankings', async ({ page }) =>
   await expect(page.locator('summary[aria-label="Horizontal axis: Models, ranked"]:visible')).toBeVisible();
 });
 
+test('desktop model toggles stay in sync with the chart, picker and shared URL', async ({ page }) => {
+  await page.goto('/');
+  const list = page.getByRole('complementary', { name: 'Compare models' });
+  const gemini = list.getByRole('button', { name: 'Gemini 4 Neon' });
+  const line = page.locator('[data-series-family="gemini-4-neon"]');
+  await expect(line).toBeVisible();
+  await gemini.click();
+  await expect(line).toHaveCount(0);
+  await expect(gemini).toHaveAttribute('aria-pressed', 'false');
+  await expect(page).toHaveURL(/selected=/);
+  await list.getByRole('button', { name: /Search models/ }).click();
+  const picker = page.getByRole('dialog', { name: 'Model filters' });
+  await expect(picker.getByRole('searchbox')).toBeFocused();
+  await expect(picker.getByRole('button', { name: 'Gemini 4 Neon' })).toHaveAttribute('aria-pressed', 'false');
+  await page.keyboard.press('Escape');
+  await gemini.press('Space');
+  await expect(line).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
+});
+
 test('the model picker opens from its button or the slash key and closes outside it', async ({ page }) => {
   await page.goto('/');
   const picker = page.getByRole('dialog', { name: 'Model filters' });
@@ -486,7 +506,7 @@ test('chart pin dismissal, escape re-hover, filtered-out pin, and vibes re-hover
   const details = section.getByRole('complementary', { name: 'Selected configuration' });
 
   // 1. Scatter: hover -> pin -> move to empty background -> click background dismisses card cleanly.
-  const firstPoint = section.locator('[data-point] circle:last-child').first();
+  const firstPoint = section.locator('[data-point] > :last-child').first();
   const ptBox = (await firstPoint.boundingBox())!;
   await page.mouse.move(ptBox.x + ptBox.width / 2, ptBox.y + ptBox.height / 2);
   await expect(details).toBeVisible();
@@ -508,14 +528,14 @@ test('chart pin dismissal, escape re-hover, filtered-out pin, and vibes re-hover
   await expect(details).toBeVisible();
 
   // 3. Filtered-out pin: pin Fable 5.2, deselect it in picker, then hover another visible point.
-  const fablePoint = section.locator('[data-point^="claude-fable-5-2"] circle:last-child').first();
+  const fablePoint = section.locator('[data-point^="claude-fable-5-2"] > :last-child').first();
   const fableBox = (await fablePoint.boundingBox())!;
   await page.mouse.click(fableBox.x + fableBox.width / 2, fableBox.y + fableBox.height / 2);
   await expect(details).toContainText('Fable 5.2');
   await page.locator('button[aria-controls="model-filters"]:visible').click();
   await page.getByRole('dialog', { name: 'Model filters' }).getByRole('button', { name: /Fable 5\.2/ }).click();
   await page.getByRole('button', { name: 'Done', exact: true }).click();
-  const otherPoint = section.locator('[data-point] circle:last-child').first();
+  const otherPoint = section.locator('[data-point] > :last-child').first();
   const otherBox = (await otherPoint.boundingBox())!;
   await page.mouse.move(otherBox.x + otherBox.width / 2, otherBox.y + otherBox.height / 2);
   await expect(details).toBeVisible();

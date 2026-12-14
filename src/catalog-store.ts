@@ -9,6 +9,7 @@ const defaultSelectedSet = new Set<string>(defaultSelected);
 
 type FullCatalog = {
   familyIds: readonly string[];
+  familyMap: ReadonlyMap<string, { model: Model }>;
   visibleModels: (selected: string[], excluded: string[]) => Model[];
 };
 
@@ -59,6 +60,13 @@ export function getCatalogVersion() {
 
 export function getFamilyIds(): readonly string[] {
   return fullCatalog ? fullCatalog.familyIds : defaultSelected;
+}
+
+const coreFamilies = new Map(coreSnapshot.models.map((model) => [model.family, model]));
+
+/** The comparison list can render before the full catalogue loads. */
+export function familyModel(id: string) {
+  return fullCatalog?.familyMap.get(id)?.model ?? coreFamilies.get(id);
 }
 
 /** Null measurements stay absent from charts; they are never plotted as zero. */

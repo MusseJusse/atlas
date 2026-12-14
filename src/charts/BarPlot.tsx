@@ -65,7 +65,7 @@ export function BarChartView({
         {...(scrollable ? { tabIndex: 0, role: 'region', 'aria-label': `${view.label}, scrolls sideways to show all ${barGeo.positioned.length} models` } : {})}
       >
         <svg
-          className="absolute inset-0 block size-full font-sans [&_g[role=button]:focus]:[outline:none]"
+          className="absolute inset-0 block size-full font-chart [&_g[role=button]:focus]:[outline:none]"
           style={{ width: plotWidth }}
           viewBox={`0 0 ${plotWidth} ${height}`}
           role="group"

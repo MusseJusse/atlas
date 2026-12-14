@@ -1,14 +1,14 @@
 import { registerModelColors } from './model-presentation';
 
 registerModelColors({
-  'gpt-6-astra': ['#2c343d', '#c3cbd7'],
-  'gpt-6-1-sol': ['#4b5868', '#a9b4c3'],
-  'gpt-6-1-sol-ultrafast': ['#4b5868', '#a9b4c3'],
-  'claude-fable-5-1': ['#903e2b', '#f0b99f'],
-  'gemini-4-carbon': ['#2c8b4f', '#52bd7a'],
-  'gemini-4-hydrogen': ['#3d9e62', '#3b9a5f'],
-  'gemini-4-argon': ['#218347', '#56ca80'],
-  'gemini-3-8-flash': ['#247a3c', '#34a853'],
+  'gpt-6-astra': ['#00515a', '#9ef3ed'],
+  'gpt-6-1-sol': ['#09747d', '#64d5d5'],
+  'gpt-6-1-sol-ultrafast': ['#09747d', '#64d5d5'],
+  'claude-fable-5-1': ['#512718', '#ffdbad'],
+  'gemini-4-carbon': ['#863779', '#eba7dc'],
+  'gemini-4-hydrogen': ['#a74c90', '#e690cc'],
+  'gemini-4-argon': ['#97508b', '#dc9bd1'],
+  'gemini-3-8-flash': ['#9b5887', '#d990bf'],
   'grok-4-7': ['#6d55bd', '#9b94ee'],
   'muse-wonder-full': ['#1d5aa8', '#4b96ff'],
   'muse-wonder': ['#3f7fc8', '#94c4ff'],

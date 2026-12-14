@@ -368,7 +368,7 @@ export const FixedBarAxis = memo(function FixedBarAxis({
   height: number;
 }) {
   return (
-    <svg aria-hidden="true" className="pointer-events-none absolute inset-0 size-full font-sans" viewBox={`0 0 ${width} ${height}`} data-fixed-bar-axis>
+    <svg aria-hidden="true" className="pointer-events-none absolute inset-0 size-full font-chart" viewBox={`0 0 ${width} ${height}`} data-fixed-bar-axis>
       <rect width={left} height={height} fill="var(--panel)" />
       {ticks.map((tick) => (
         <text key={tick} x={left - 10} y={y(tick) + 4} textAnchor="end" fill="var(--fg-3)" fontSize={11}>
