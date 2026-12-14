@@ -52,6 +52,8 @@ export function Benchmarks() {
   usePage('Atlas · AI model benchmarks');
   const search = typeof location === 'undefined' ? '' : location.search;
   const [settings, setSettings] = useState(() => readSettings(search));
+  // Picker and URL changes define the comparison list. Sidebar toggles only change what's plotted.
+  const [comparison, setComparison] = useState(settings.selected);
   const [active, setActive] = useState(() => readView(search));
   const [pickerOpen, setPickerOpen] = useState<PickerOpen>(false);
   const [sidebarMod, setSidebarMod] = useState(getLoadedSidebar);
@@ -175,7 +177,9 @@ export function Benchmarks() {
       const nextSearch = location.search;
       const preload = preloadBenchmarkSearch(nextSearch);
       const apply = () => {
-        setSettings(readSettings(nextSearch));
+        const nextSettings = readSettings(nextSearch);
+        setSettings(nextSettings);
+        setComparison(nextSettings.selected);
         setActive(readView(nextSearch));
       };
       if (preload) void preload.catch(() => {}).finally(apply);
@@ -206,7 +210,10 @@ export function Benchmarks() {
       {SidebarComponent ? (
         <SidebarComponent
           settings={settings}
-          update={update}
+          update={(patch) => {
+            if (patch.selected) setComparison(patch.selected);
+            update(patch);
+          }}
           open={pickerOpen}
           setOpen={setPickerOpen}
           frontier={frontier}
@@ -219,7 +226,7 @@ export function Benchmarks() {
           </h2>
         </aside>
       )}
-      <ModelList selected={settings.selected} onChange={(selected) => update({ selected })} onHighlight={setHighlighted}>
+      <ModelList comparison={comparison} selected={settings.selected} onChange={(selected) => update({ selected })} onHighlight={setHighlighted}>
         <button {...pickerTrigger} className="model-search" onClick={() => setPickerOpen('search')}>
           <Search size={15} aria-hidden="true" />
           Search models

@@ -224,7 +224,7 @@ const ScatterLabelItem = memo(function ScatterLabelItem({
       opacity={frontierDim ? 0.2 : 1}
       role="button"
       tabindex={0}
-      aria-label={`Select ${series.end.codingAgent?.configuration ?? series.end.name}`}
+      aria-label={`Select ${series.end.codingAgent?.configuration ?? `${series.end.name}, ${series.end.effortLabel}`}`}
       onMouseEnter={() => onHighlight(series.family)}
       onMouseLeave={() => onHighlight(null)}
       aria-pressed={isPinned}

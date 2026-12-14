@@ -52,8 +52,9 @@ export function placeScatterLabels(
     if (names.has(text)) return null;
     names.add(text);
     const width = Math.ceil(text.length * size * 0.59) + 6;
-    // Prefer an endpoint. A middle reasoning level may have more room in a cluster.
-    const anchors = [points.at(-1)!, ...points.slice(0, -1)];
+    // Prefer an endpoint unless the leader would point into a cluster of markers.
+    const crowded = (point: Spot) => markers.some((p) => p !== point && Math.hypot(p.x - point.x, p.y - point.y) < 15);
+    const anchors = [points.at(-1)!, ...points.slice(0, -1)].sort((a, b) => Number(crowded(a)) - Number(crowded(b)));
     search: for (const distance of [28, 46, 64]) {
       for (const anchor of anchors) {
         for (const [dx, dy] of directions) {

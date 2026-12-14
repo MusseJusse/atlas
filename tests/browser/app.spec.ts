@@ -155,6 +155,17 @@ test('desktop model toggles stay in sync with the chart, picker and shared URL',
   await gemini.press('Space');
   await expect(line).toBeVisible();
   await expect(page).toHaveURL(/\/$/);
+
+  await page.keyboard.press('/');
+  await picker.getByRole('button', { name: 'Grok 4.7' }).click();
+  await page.keyboard.press('Escape');
+  const extra = list.getByRole('button', { name: 'Grok 4.7' });
+  await extra.click();
+  await expect(extra).toHaveAttribute('aria-pressed', 'false');
+  await page.keyboard.press('/');
+  await picker.getByRole('button', { name: 'Default', exact: true }).click();
+  await page.keyboard.press('Escape');
+  await expect(extra).toHaveCount(0);
 });
 
 test('the model picker opens from its button or the slash key and closes outside it', async ({ page }) => {

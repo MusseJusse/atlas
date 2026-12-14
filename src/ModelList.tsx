@@ -1,4 +1,3 @@
-import { useState } from 'preact/hooks';
 import type { ReactNode } from 'react';
 import { familyModel } from './catalog-store';
 import type { Model } from './data/schema';
@@ -7,16 +6,16 @@ import { defaultSelected, markerShape, modelColor, shortName } from './model-pre
 import { Selection } from './Selection';
 
 /** Keep unchecked rows in place so a comparison can be reversed in one click. */
-export function ModelList({ selected, onChange, onHighlight, children }: {
+export function ModelList({ comparison, selected, onChange, onHighlight, children }: {
+  comparison: string[];
   selected: string[];
   onChange: (ids: string[]) => void;
   onHighlight: (family: string | null) => void;
   children: ReactNode;
 }) {
-  const [retained, setRetained] = useState<string[]>([]);
   const checked = new Set(selected);
   const groups = new Map<string, Model[]>();
-  const families = new Set([...defaultSelected, ...retained, ...selected]);
+  const families = new Set([...defaultSelected, ...comparison]);
   for (const id of families) {
     const model = familyModel(id);
     if (!model) continue;
@@ -27,7 +26,6 @@ export function ModelList({ selected, onChange, onHighlight, children }: {
 
   function toggle(id: string) {
     if (!checked.has(id)) return onChange([...selected, id]);
-    if (!defaultSelected.includes(id)) setRetained([...families]);
     onChange(selected.filter((family) => family !== id));
   }
 

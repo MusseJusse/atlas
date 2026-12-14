@@ -1,7 +1,7 @@
 import type { Metric } from '../chart-definitions';
 import type { Model } from '../data/schema';
 import { Logo } from '../Logo';
-import { modelColor, shortName } from '../model-presentation';
+import { markerShape, modelColor, shortName } from '../model-presentation';
 import type { Interactions } from './interactions';
 import './chart-extras.css';
 
@@ -31,7 +31,7 @@ export function ScatterLegend({
           onClick={() => interactions.togglePin(model)}
         >
           <Logo model={model} />
-          <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: modelColor(model) }} />
+          <span aria-hidden="true" className="model-key" data-shape={markerShape(model)} style={{ background: modelColor(model) }} />
           {model.codingAgent ? (
             <span className="min-w-0">
               <span className="block truncate">{shortName(model)}</span>

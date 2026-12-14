@@ -157,12 +157,12 @@
   .nav-link[aria-current='page']::after { content: ''; position: absolute; inset-inline: 0; bottom: 0; height: 3px; background: currentColor; }
   .coast {
     pointer-events: none;
-    order: 1; margin-left: 0; align-self: stretch; width: calc(6 * var(--header-height));
+    order: 1; margin-left: auto; align-self: stretch; width: calc(6 * var(--header-height));
     mask-image: linear-gradient(to right, transparent, black 25%);
     background: url('./assets/coast.svg') right bottom / contain no-repeat;
   }
   :root[data-theme='dark'] .coast { filter: brightness(.68) saturate(.8); }
-  .theme-btn { display: grid; width: 40px; height: 40px; flex-shrink: 0; place-items: center; border-radius: 50%; margin-left: auto; }
+  .theme-btn { display: grid; width: 40px; height: 40px; flex-shrink: 0; place-items: center; border-radius: 50%; }
   .theme-btn:hover { background: #ffffff1a; color: #ffe7a7; }
   .model-list { display: none; }
   .ws-main { min-height: 0; min-width: 0; background: var(--panel); outline: none; }
@@ -190,10 +190,10 @@
     .model-groups button[aria-pressed='false'] { color: var(--fg-2); }
     .model-groups button:hover { background: var(--accent-soft); color: var(--accent); }
     .model-name { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .model-key { width: 9px; height: 9px; border-radius: 50%; }
-    .model-key[data-shape='square'] { border-radius: 2px; }
-    .model-key[data-shape='diamond'] { border-radius: 1px; transform: rotate(45deg); }
   }
+  .model-key { flex-shrink: 0; width: 9px; height: 9px; border-radius: 50%; }
+  .model-key[data-shape='square'] { border-radius: 2px; }
+  .model-key[data-shape='diamond'] { border-radius: 1px; transform: rotate(45deg); }
   .tb-row { position: relative; z-index: 5; display: flex; flex-shrink: 0; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
   .tb-axes { display: flex; gap: 8px; }
 
@@ -292,7 +292,7 @@
     }
     .coast { grid-area: 1 / 1 / 2 / 3; width: min(68vw, 336px); margin-left: auto; margin-right: -4px; }
     .brand { grid-area: 1 / 1; justify-self: start; width: auto; font-size: clamp(36px, 11vw, 44px); }
-    .site-nav { grid-area: 2 / 1; justify-content: space-between; gap: 0; margin-right: 2vw; }
+    .site-nav { grid-area: 2 / 1; justify-content: space-between; gap: 0; margin-right: 3vw; }
     .site-nav, .theme-btn { color: var(--heading); }
     .theme-btn { grid-area: 2 / 2; }
     .nav-link { font-size: clamp(11px, 3.2vw, 14px); }
