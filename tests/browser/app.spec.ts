@@ -81,10 +81,10 @@ test('clicking the page a pending Back is loading still opens it', async ({ page
   const chunk = new Promise<void>((resolve) => { release = resolve; });
   await page.route('**/assets/Efficiency-*.js', async (route) => { await chunk; await route.continue(); });
   try {
-    await page.goto('/?page=vibes');
-    await expect(page.getByRole('heading', { name: 'Vibes', level: 1 })).toBeVisible();
+    await page.goto('/?page=changelog');
+    await expect(page.getByRole('heading', { name: 'Model changes', level: 1 })).toBeVisible();
     // Stand in for a cold Efficiency entry left in history, e.g. by a reload.
-    await page.evaluate(() => { history.pushState(null, '', '?page=efficiency'); history.pushState(null, '', '?page=vibes'); });
+    await page.evaluate(() => { history.pushState(null, '', '?page=efficiency'); history.pushState(null, '', '?page=changelog'); });
     await page.goBack();
     await page.getByRole('link', { name: 'Efficiency', exact: true }).click();
     release();
@@ -323,162 +323,7 @@ for (const combined of [false, true]) {
   });
 }
 
-test('vibes page supports label clicks, pin precedence, 3D cost axis, and mobile layout', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 1100 });
-  await page.goto('/');
-  await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Vibes' }).click();
-  await expect(page).toHaveURL(/\?page=vibes/);
-  await expect(page.getByRole('heading', { name: 'Vibes', exact: true })).toHaveCount(1);
-  await expect(page.locator('.vibes-plot svg [data-vibe-family]')).toHaveCount(7);
-  const capabilityDefinition = page.locator('p', { hasText: 'at its best, what can it do' });
-  const coherencyDefinition = page.locator('p', { hasText: "does it understand what it's doing" });
-  await expect(capabilityDefinition).toBeVisible();
-  await expect(coherencyDefinition).toBeVisible();
-
-  const toolbarBottom = await page.locator('.vibes-toolbar').evaluate((el) => el.getBoundingClientRect().bottom);
-  const capTop = await page.locator('[data-axis-label="capability"]').evaluate((el) => el.getBoundingClientRect().top);
-  expect(capTop).toBeGreaterThanOrEqual(toolbarBottom + 8);
-
-  // Pin Coding, then hover Fable: pinned Coding card and its Close button must stay intact.
-  const codingBtn = page.getByRole('button', { name: /Coding.*Opus 5\.5/ });
-  await codingBtn.click();
-  const details = page.getByRole('complementary', { name: 'Selected model details' });
-  await expect(details).toBeVisible();
-  await expect(details).toContainText('Opus 5.5');
-  await expect(details.getByRole('button', { name: 'Clear selected configuration' })).toBeVisible();
-
-  await page.locator('[data-vibe-family="claude-fable-5-2"]').hover();
-  await expect(details).toContainText('Opus 5.5');
-  await expect(details).toContainText('Default pick for day-to-day engineering');
-
-  // Escape while focused on Best for clears the pin without stealing focus into the SVG chart.
-  await codingBtn.focus();
-  await page.keyboard.press('Escape');
-  await expect(details).not.toBeVisible();
-  expect(await page.evaluate(() => document.activeElement?.getAttribute('data-use-case'))).toBe('coding');
-
-  // Clicking a model's text label directly pins that model; X closes it cleanly without re-opening a preview.
-  await page.locator('[data-vibe-family="gpt-6-2-astra"] text').first().click();
-  await expect(details).toContainText('GPT-6.2 Astra');
-  await details.getByRole('button', { name: 'Clear selected configuration' }).click();
-  await expect(details).not.toBeVisible();
-  expect(await page.evaluate(() => document.activeElement?.getAttribute('data-vibe-family'))).toBe('gpt-6-2-astra');
-
-  // Background click also clears a chart pin in 2D.
-  await page.locator('[data-vibe-family="gpt-6-2-astra"] text').first().click();
-  await expect(details).toContainText('GPT-6.2 Astra');
-  await page.locator('.vibes-plot svg rect.chart-background').click({ position: { x: 80, y: 80 } });
-  await expect(details).not.toBeVisible();
-
-  // Assistive click (detail === 0) on a chart point pins and unpins cleanly.
-  await page.locator('[data-vibe-family="claude-opus-5-5"]').dispatchEvent('click', { detail: 0, bubbles: true });
-  await expect(details).toContainText('Opus 5.5');
-  await page.locator('[data-vibe-family="claude-opus-5-5"]').dispatchEvent('click', { detail: 0, bubbles: true });
-  await expect(details).not.toBeVisible();
-
-  await page.getByRole('button', { name: '+ Benchmarks', exact: true }).click();
-  await expect(page.locator('.vibes-plot svg[role="group"]')).toContainText('Intel ');
-
-  // 3D Cost axis: all 3 axis labels stay in bounds, labels don't collide, rotate/reset preserves focus, and background click clears a pin.
-  const costToggle = page.getByRole('button', { name: 'Cost axis', exact: true });
-  const costDefinition = page.locator('p', { hasText: 'high-effort API cost per task, log scale' });
-  await expect(costDefinition).toHaveCount(0);
-  await costToggle.click();
-  await expect(costToggle).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('.vibes-plot svg[role="group"] [data-cost-axis="true"]')).toBeVisible();
-  await expect(costDefinition).toBeVisible();
-
-  const hasLabelCollision = () =>
-    page.evaluate(() => {
-      const boxes = [...document.querySelectorAll('[data-vibe-label], [data-vibe-sublabel]')].map((el) => ({
-        fam: el.getAttribute('data-vibe-label') || el.getAttribute('data-vibe-sublabel'),
-        r: el.getBoundingClientRect(),
-      }));
-      for (let i = 0; i < boxes.length; i++) {
-        for (let j = i + 1; j < boxes.length; j++) {
-          const a = boxes[i]!;
-          const b = boxes[j]!;
-          if (a.fam === b.fam) continue;
-          if (a.r.left < b.r.right && a.r.right > b.r.left && a.r.top < b.r.bottom && a.r.bottom > b.r.top) return true;
-        }
-      }
-      return false;
-    });
-
-  await page.setViewportSize({ width: 1280, height: 640 });
-  await expect.poll(async () => {
-    return page.evaluate(() => {
-      const svg = document.querySelector('.vibes-plot svg[role="group"]')!.getBoundingClientRect();
-      return ['capability', 'coherency', 'cost'].every((axis) => {
-        const el = document.querySelector(`[data-axis-label="${axis}"]`);
-        if (!el) return false;
-        const rect = el.getBoundingClientRect();
-        return rect.left >= svg.left && rect.right <= svg.right && rect.top >= svg.top && rect.bottom <= svg.bottom;
-      });
-    });
-  }).toBe(true);
-  expect(await hasLabelCollision()).toBe(false);
-
-  await page.getByRole('button', { name: /Cheap & cheerful.*GPT-6\.1 Terra/ }).click();
-  await expect(details).toContainText('GPT-6.1 Terra');
-  await page.locator('.vibes-plot svg[role="group"]').click({ position: { x: 20, y: 20 } });
-  await expect(details).not.toBeVisible();
-
-  await page.getByRole('button', { name: 'Rotate 3D view left' }).click();
-  const resetBtn = page.getByRole('button', { name: 'Reset 3D view angle' });
-  await expect(resetBtn).toBeVisible();
-  await resetBtn.click();
-  await expect(resetBtn).not.toBeVisible();
-  expect(await page.evaluate(() => document.activeElement?.getAttribute('aria-label'))).toBe('Rotate 3D view left');
-
-  // Tablet width keeps the fixed-height canvas layout; hovering Best for previews over the plot without shifting layout.
-  await page.setViewportSize({ width: 800, height: 1000 });
-  const beforeTop = await codingBtn.evaluate((el) => el.getBoundingClientRect().top);
-  await codingBtn.hover();
-  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-  await expect(details).toBeVisible();
-  expect(await codingBtn.evaluate((el) => el.getBoundingClientRect().top)).toBe(beforeTop);
-
-  // Compact tablet (620x600) keeps the fixed-height canvas layout with a usable plot.
-  await page.setViewportSize({ width: 620, height: 600 });
-  await expect.poll(() => page.locator('.vibes-plot').evaluate((el) => el.getBoundingClientRect().height)).toBeGreaterThan(280);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-
-  // Phones collapse the picks into one menu. Picking a use case pins it below the plot.
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.mouse.move(1, 1);
-  await expect(details).not.toBeVisible();
-  await expect(codingBtn).toBeHidden();
-  const pickMenu = page.locator('summary[aria-label^="Best for"]');
-  await pickMenu.click();
-  await page.getByRole('group', { name: 'Best for' }).getByRole('button', { name: /Coding/ }).click();
-  await expect(details).toBeVisible();
-  await expect(details).toHaveAttribute('data-placement', 'below');
-  await expect(pickMenu).toHaveAttribute('aria-label', 'Best for: Coding, Opus 5.5');
-  await page.keyboard.press('Escape');
-  await expect(details).not.toBeVisible();
-  await expect(pickMenu).toHaveAttribute('aria-label', 'Best for: Pick a use case');
-
-  // Pinning on a phone keeps the axis definitions on screen, between the plot and the card.
-  await page.setViewportSize({ width: 320, height: 740 });
-  await pickMenu.click();
-  await page.getByRole('group', { name: 'Best for' }).getByRole('button', { name: /Coding/ }).click();
-  await expect(details).toBeVisible();
-  await expect(capabilityDefinition).toBeInViewport({ ratio: 1 });
-  await expect(coherencyDefinition).toBeInViewport({ ratio: 1 });
-  await expect(costDefinition).toBeInViewport({ ratio: 1 });
-  const definitionsBottom = await costDefinition.evaluate((el) => el.getBoundingClientRect().bottom);
-  expect(await details.evaluate((el) => el.getBoundingClientRect().top)).toBeGreaterThanOrEqual(definitionsBottom);
-  await page.keyboard.press('Escape');
-  await expect(details).not.toBeVisible();
-  await expect.poll(() =>
-    page.locator('.vibes-plot svg[role="group"]').evaluate((svg) => Number(svg.getAttribute('viewBox')!.split(' ')[2])),
-  ).toBeLessThan(320);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  expect(await hasLabelCollision()).toBe(false);
-});
-
-test('chart pin dismissal, escape re-hover, filtered-out pin, and vibes re-hover stay responsive', async ({ page }) => {
+test('chart pins dismiss on background clicks, Escape, and filtering', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/');
   const section = page.locator('#cost-intelligence');
@@ -535,20 +380,6 @@ test('chart pin dismissal, escape re-hover, filtered-out pin, and vibes re-hover
   await page.mouse.move(barBgBox.x + 12, barBgBox.y + 12);
   await page.mouse.click(barBgBox.x + 12, barBgBox.y + 12);
   await expect(barDetails).not.toBeVisible();
-
-  // 5. Vibes: hover -> pin -> Escape -> re-hover same dot re-opens preview.
-  await page.goto('/?page=vibes');
-  const dot = page.locator('[data-vibe-family="claude-opus-5-5"] [data-vibe-dot]');
-  await expect(dot).toBeVisible();
-  const dotBox = (await dot.boundingBox())!;
-  const vibesDetails = page.getByRole('complementary', { name: 'Selected model details' });
-  await page.mouse.move(dotBox.x + dotBox.width / 2, dotBox.y + dotBox.height / 2);
-  await expect(vibesDetails).toBeVisible();
-  await page.mouse.click(dotBox.x + dotBox.width / 2, dotBox.y + dotBox.height / 2);
-  await page.keyboard.press('Escape');
-  await expect(vibesDetails).not.toBeVisible();
-  await page.mouse.move(dotBox.x + dotBox.width / 2 + 1, dotBox.y + dotBox.height / 2);
-  await expect(vibesDetails).toBeVisible();
 });
 
 test('phone ranking resets expansion on view change and keeps axis menu above ticks', async ({ page }) => {

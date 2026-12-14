@@ -12,7 +12,6 @@ import {
 } from '../src/data/schema.ts';
 import { defaultSelected } from '../src/model-presentation.ts';
 import { efficiencySeries } from '../src/efficiency-data.ts';
-import { vibeModels } from '../src/data/vibes.ts';
 
 const labFields = ['lab', 'labName'] as const;
 const familyFields = ['family', 'name', 'released'] as const;
@@ -222,7 +221,6 @@ export function benchmarkData(): Plugin {
   const moduleId = '\0virtual:benchmarks';
   const coreModuleId = '\0virtual:benchmarks-core';
   const efficiencyModuleId = '\0virtual:benchmarks-efficiency';
-  const vibesModuleId = '\0virtual:benchmarks-vibes';
   const source = new URL('../src/data/benchmarks.json', import.meta.url);
   const historyId = '\0virtual:changelog';
   const historyArchiveUrlId = '\0virtual:changelog-archive-url';
@@ -259,7 +257,6 @@ export function benchmarkData(): Plugin {
       if (id === 'virtual:benchmarks') return moduleId;
       if (id === 'virtual:benchmarks-core') return coreModuleId;
       if (id === 'virtual:benchmarks-efficiency') return efficiencyModuleId;
-      if (id === 'virtual:benchmarks-vibes') return vibesModuleId;
       if (id === 'virtual:changelog') return historyId;
       if (id === 'virtual:changelog-archive-url') return historyArchiveUrlId;
     },
@@ -318,15 +315,6 @@ export function benchmarkData(): Plugin {
           { ...snap, models: snap.models.filter((model) => recordIds.has(model.id)).map(roundModel) },
           ['intelligence', 'cost'],
         );
-      }
-      if (id === vibesModuleId) {
-        this.addWatchFile(fileURLToPath(source));
-        const snap = await loadSnapshot();
-        const vibeSet = new Set(vibeModels.map((entry) => entry.family));
-        return snapshotModule({
-          ...snap,
-          models: snap.models.filter((model) => vibeSet.has(model.family) && model.effort === 'high').map(roundModel),
-        });
       }
       if (id !== moduleId) return;
       this.addWatchFile(fileURLToPath(source));

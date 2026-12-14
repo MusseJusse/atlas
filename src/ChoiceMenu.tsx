@@ -6,9 +6,6 @@ export type ChoiceOption<Id extends string> = {
   id: Id;
   label: string;
   divider?: boolean;
-  icon?: ReactNode;
-  /** Right-aligned extra, such as the model a use case recommends. */
-  detail?: ReactNode;
 };
 
 type PanelModule = typeof import('./ChoiceMenuPanel');
@@ -31,7 +28,6 @@ function loadPanel() {
   return panelPromise;
 }
 
-/** A button that opens a list of choices. Axis titles use it, and so does the phone Best for picker on Vibes. */
 export function ChoiceMenu<Id extends string>({
   name,
   label,
@@ -41,7 +37,6 @@ export function ChoiceMenu<Id extends string>({
   choose,
   side,
   align,
-  full = false,
 }: {
   /** Names the menu for screen readers, such as "Vertical axis". */
   name: string;
@@ -49,12 +44,10 @@ export function ChoiceMenu<Id extends string>({
   label: string;
   children?: ReactNode;
   options: readonly ChoiceOption<Id>[];
-  current: Id | null;
+  current: Id;
   choose: (id: Id) => void;
   side: 'above' | 'below';
   align: 'start' | 'end';
-  /** Stretch the button and its list to the full width of the container. */
-  full?: boolean;
 }) {
   const menu = useRef<HTMLDetailsElement>(null);
   const [open, setOpen] = useState(false);
@@ -77,7 +70,7 @@ export function ChoiceMenu<Id extends string>({
     <details
       ref={menu}
       data-choice-menu="true"
-      className={full ? 'choice choice-full' : 'choice'}
+      className="choice"
       onToggle={(event) => setOpen(event.currentTarget.open)}
       onClickCapture={(event) => {
         if (!menu.current?.open && event.target instanceof Element && event.target.closest('summary')) warm?.();
@@ -95,14 +88,14 @@ export function ChoiceMenu<Id extends string>({
       }}
     >
       <summary
-        className={full ? 'menu-btn menu-btn-full' : 'menu-btn'}
+        className="menu-btn"
         aria-label={`${name}: ${label}`}
         onPointerEnter={warm}
         onFocus={warm}
         onTouchStart={warm}
       >
         {/* Two menus share a phone row, so a long label truncates instead of wrapping the row. */}
-        {full ? <span className="choice-lbl-full">{children ?? label}</span> : children ?? <span className="choice-lbl">{label}</span>}
+        {children ?? <span className="choice-lbl">{label}</span>}
         <ChevronDown size={14} aria-hidden="true" className="choice-chev" />
       </summary>
       {open && Panel && (
@@ -114,7 +107,6 @@ export function ChoiceMenu<Id extends string>({
           choose={choose}
           side={side}
           align={align}
-          full={full}
           close={close}
         />
       )}
