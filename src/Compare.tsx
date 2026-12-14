@@ -13,7 +13,7 @@ import { linearScale } from './scales';
 import { usePage } from './usePage';
 import type { Model } from './data/schema';
 import {
-  advantage, choices, chooseEffort, comparisonMetrics, measurement, readPair, variants,
+  advantage, choices, chooseEffort, comparisonMetrics, measurement, readPair, variants, writePairUrl,
   type ComparisonMetric, type Pair,
 } from './comparison';
 import './compare.css';
@@ -60,9 +60,9 @@ function ModelPicker({ model, other, side, choose }: {
         {rows.length > 1 && (
           <>
             <ChevronDown size={14} />
-            <select aria-label={`${side} reasoning effort`} value={model.id}
+            <select aria-label={`${side} reasoning effort`} value={model.effort}
               onChange={(event) => choose(rows[event.currentTarget.selectedIndex]!)}>
-              {rows.map((row) => <option key={row.id} value={row.id}>{effortLabel(row)}</option>)}
+              {rows.map((row) => <option key={row.id} value={row.effort}>{effortLabel(row)}</option>)}
             </select>
           </>
         )}
@@ -161,16 +161,21 @@ export function Compare() {
   const [left, right] = pair;
 
   useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (['left', 'leftEffort', 'right', 'rightEffort'].some((key) => params.has(key))) {
+      const normalized = writePairUrl(location.href, pair);
+      if (normalized.href !== location.href) history.replaceState(null, '', normalized);
+    }
+  }, [pair]);
+
+  useEffect(() => {
     const restore = () => setPair(readPair(location.search));
     window.addEventListener('popstate', restore);
     return () => window.removeEventListener('popstate', restore);
   }, []);
 
   function update(next: Pair) {
-    const url = new URL(location.href);
-    url.searchParams.set('left', next[0].id);
-    url.searchParams.set('right', next[1].id);
-    history.replaceState(null, '', url);
+    history.replaceState(null, '', writePairUrl(location.href, next));
     setPair(next);
   }
 

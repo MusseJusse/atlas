@@ -33,12 +33,36 @@ export const choices = [...families.values()].map((rows) => rows[0]!).sort((a, b
   names.compare(a.name, b.name),
 );
 
+function readSide(value: string | null, effort: string | null): Model | null {
+  if (!value) return null;
+  const byExactId = byId.get(value);
+  if (byExactId) return effort ? chooseEffort(byExactId, effort) : byExactId;
+  const rows = families.get(value);
+  if (rows) return chooseEffort(rows[0]!, effort ?? 'high');
+  return null;
+}
+
 export function readPair(search: string): Pair {
   const params = new URLSearchParams(search);
-  const left = byId.get(params.get('left') ?? 'gpt-6-3-astra-high') ?? chooseEffort(choices[0]!, 'high');
-  const right = byId.get(params.get('right') ?? 'claude-fable-5-2-high');
-  if (right && right.family !== left.family) return [left, right];
+  const explicitLeft = readSide(params.get('left'), params.get('leftEffort'));
+  const explicitRight = readSide(params.get('right'), params.get('rightEffort'));
+  const defaultLeft = byId.get('gpt-6-3-astra-high') ?? chooseEffort(choices[0]!, 'high');
+  const defaultRight = byId.get('claude-fable-5-2-high') ?? chooseEffort(choices[1]!, 'high');
+  const left = explicitLeft
+    ?? (explicitRight?.family === defaultLeft.family ? defaultRight : defaultLeft);
+  const right = explicitRight ?? defaultRight;
+  if (right.family !== left.family) return [left, right];
   return [left, chooseEffort(choices.find((model) => model.family !== left.family)!, 'high')];
+}
+
+export function writePairUrl(href: string, [left, right]: Pair) {
+  const url = new URL(href);
+  for (const key of ['left', 'leftEffort', 'right', 'rightEffort']) url.searchParams.delete(key);
+  url.searchParams.set('left', left.family);
+  url.searchParams.set('leftEffort', left.effort);
+  url.searchParams.set('right', right.family);
+  url.searchParams.set('rightEffort', right.effort);
+  return url;
 }
 
 export function measurement(value: number, metric: ComparisonMetric) {
