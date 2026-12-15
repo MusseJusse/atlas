@@ -1,9 +1,9 @@
 {
-  "capturedAt": "2026-12-14T12:20:22.196Z",
-  "sourceGeneratedAt": "2026-12-14T05:10:19.664Z",
+  "capturedAt": "2026-12-15T19:01:07.786Z",
+  "sourceGeneratedAt": "2026-12-15T17:19:23.840Z",
   "source": "https://mypriors.com/api/snapshot?view=core",
-  "sourceHash": "00753ec5dfad02f5ccb19401fcb3c743adcab47b756f87ade76ed1c8c57f7be1",
-  "benchmarkSourceHash": "ffb881a15f1a07901380caedb107e1e9ee1ca1424cab1314d9fc86565c6e22f6",
+  "sourceHash": "e028fd10e5b200a12b0883619877bf1913c5724b9717ac762e8ccbcd4163caae",
+  "benchmarkSourceHash": "0e36060890ac7b698ed8bc090d1618261d1ccca4355270c951f101ec6f2bc50f",
   "methodology": "https://github.com/Fei2411/real-api-pricing/blob/main/CONVENTIONS.md",
   "models": [
     {
@@ -1434,7 +1434,7 @@
         {
           "at": "2026-11-09T19:21:45.000Z",
           "kind": "banked",
-          "scope": "paid plans",
+          "scope": "Eligible Fable plans",
           "source": "https://x.com/bcherny/status/2119873095129550880",
           "providerConfirmed": false
         },
