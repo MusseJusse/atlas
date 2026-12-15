@@ -12,6 +12,7 @@ import {
 } from '../src/data/schema.ts';
 import { defaultSelected } from '../src/model-presentation.ts';
 import { efficiencySeries } from '../src/efficiency-data.ts';
+import { countChanges, isEpsilonChange } from '../src/data/changelog.ts';
 
 const labFields = ['lab', 'labName'] as const;
 const familyFields = ['family', 'name', 'released'] as const;
@@ -145,7 +146,13 @@ function encodeUpdatedArchive(history: ChangeHistory) {
   const bCol: unknown[] = [];
   const aCol: unknown[] = [];
   for (const batch of history.updates) {
-    const updated = batch.changes.filter((change) => change.kind === 'updated');
+    const updated = batch.changes
+      .filter((change) => change.kind === 'updated')
+      .map((change) => ({
+        ...change,
+        fields: change.fields.filter((field) => !isEpsilonChange(field.before, field.after)),
+      }))
+      .filter((change) => change.fields.length > 0);
     if (updated.length === 0) continue;
     batches.push([batch.checkedAt, updated.length]);
     for (const change of updated) {
@@ -174,37 +181,31 @@ function summaryChangelogModule(history: ChangeHistory) {
     return index;
   };
   const updates = history.updates.map((batch) => {
-    let added = 0;
-    let updated = 0;
-    let removed = 0;
+    const { added, updated, removed, nonTiming } = countChanges(batch.changes);
     const changes: unknown[] = [];
     for (const change of batch.changes) {
       if (change.kind === 'added') {
-        added++;
         const tuple: unknown[] = [change.id, intern(change.name), intern(change.effortLabel)];
         if (change.fields.length) tuple.push(0, change.fields);
         changes.push(tuple);
       } else if (change.kind === 'removed') {
-        removed++;
         const tuple: unknown[] = [change.id, intern(change.name), intern(change.effortLabel), 1];
         if (change.fields.length) tuple.push(change.fields);
         changes.push(tuple);
-      } else {
-        updated++;
       }
     }
-    return [batch.checkedAt, batch.previousFetchedAt, batch.fetchedAt, added, updated, removed, changes];
+    return [batch.checkedAt, batch.previousFetchedAt, batch.fetchedAt, added, updated, removed, nonTiming, changes];
   });
   return `const [s, u] = JSON.parse(${JSON.stringify(JSON.stringify([strings, updates]))});
 export default {
   source: ${JSON.stringify(history.source)},
   baselineFetchedAt: ${JSON.stringify(history.baselineFetchedAt)},
   archiveSplit: true,
-  updates: u.map(([c, p, f, a, d, r, g]) => ({
+  updates: u.map(([c, p, f, a, d, r, q, g]) => ({
     checkedAt: c,
     previousFetchedAt: p,
     fetchedAt: f,
-    counts: { added: a, updated: d, removed: r },
+    counts: { added: a, updated: d, removed: r, nonTiming: q },
     changes: g.map((x) => ({
       id: x[0],
       name: s[x[1]],

@@ -456,15 +456,19 @@ test('changelog keeps Added whole, windows All changes with focus preserved, and
   expect(await page.locator('#changelog-workspace article').count()).toBeGreaterThan(50);
 
   // First attempt fails cleanly with Retry UI (no uncaught errors).
-  await page.getByRole('button', { name: 'All changes', exact: true }).click();
+  await page.getByRole('button', { name: 'All', exact: true }).click();
   const retry = page.getByRole('button', { name: 'Retry', exact: true });
   await expect(retry).toBeVisible();
   failArchive = false;
   await retry.click();
 
-  // Archive loads into bounded virtual feed.
+  // Archive loads into bounded virtual feed with speed & time hidden by default.
   const feed = page.locator('#changelog-workspace [role="feed"]');
   await expect(feed).toBeVisible();
+  const timingSwitch = page.getByRole('switch', { name: /Include speed & time/ });
+  await expect(timingSwitch).toHaveAttribute('aria-checked', 'false');
+  await timingSwitch.click();
+  await expect(timingSwitch).toHaveAttribute('aria-checked', 'true');
   const mountedNodes = await page.evaluate(() => document.querySelectorAll('*').length);
   expect(mountedNodes).toBeLessThan(2500);
 
