@@ -88,8 +88,8 @@ describe('benchmark comparisons', () => {
       .toEqual(['max', 'high', 'low', 'medium', 'persistent', 'xhigh']);
   });
   it('still lets non-reasoning variants follow their own filter', () => {
-    expect(visibleModels(['deepseek-v4-1-flash'], ['max']).map((row) => row.id)).toEqual([
-      'deepseek-v4-1-flash',
+    expect(visibleModels(['deepseek-v4-1-flash-0910'], ['max']).map((row) => row.id)).toEqual([
+      'deepseek-v4-1-flash-0910',
       'deepseek-v4-1-flash-non-reasoning',
     ]);
   });

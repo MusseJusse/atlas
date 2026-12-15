@@ -7,7 +7,7 @@ export const frontierFamilies = defaultSelected;
 export const notableFamilies = [
   'grok-4-7',
   'glm-5-4',
-  'deepseek-v4-1-flash-1017',
+  'deepseek-v4-1-flash',
   'kimi-k3-1-pro',
   'qwen4-35b-a3b',
   'inkling-2-mini',
