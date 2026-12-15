@@ -10,6 +10,11 @@ export type Interactions = {
   highlight: (family: string | null) => void;
 };
 
+/** A lower-level point identifies the model, but not the values shown in its row. */
+export function isActiveEndpoint({ activeModel, highlighted }: Interactions, row: Model) {
+  return activeModel ? activeModel.id === row.id : highlighted === row.family;
+}
+
 /** SVG buttons share mouse and keyboard activation. */
 export function pinHandlers<Row>(
   model: Row,

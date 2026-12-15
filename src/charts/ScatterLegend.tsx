@@ -1,47 +1,91 @@
-import type { Metric } from '../chart-definitions';
-import type { Model } from '../data/schema';
-import { Logo } from '../Logo';
-import { modelColor, shortName } from '../model-presentation';
-import type { Interactions } from './interactions';
-import './chart-extras.css';
+import { SvgLogo } from '../Logo';
+import { formatModelValue, metrics, shortName, type Metric } from '../formatModel';
+import { modelColor } from '../model-presentation';
+import { taskCostLabel } from '../pricing-store';
+import { isActiveEndpoint, type Interactions } from './interactions';
+import { scoreHeaderHeight, scoreTableWidth, type ScatterGeometry } from './scatter-geometry';
 
 export function ScatterLegend({
-  rows,
+  geometry,
   metric,
+  linear,
+  labels,
+  subscription,
   interactions,
 }: {
-  rows: (Model & { score?: number })[];
+  geometry: ScatterGeometry;
   metric: Metric;
+  linear: boolean;
+  labels: boolean;
+  subscription: boolean;
   interactions: Interactions;
 }) {
-  const source = rows.toSorted((a, b) => (b.score ?? 0) - (a.score ?? 0));
-  const entries = new Map<string, Model>();
-  for (const row of source) {
-    const key = row.codingAgent ? row.id : row.family;
-    if (!entries.has(key)) entries.set(key, row);
-  }
+  const { stacked, right, left, rowHeight } = geometry;
+  const activeFamily = interactions.activeModel?.family ?? interactions.highlighted;
+  const plotWidth = stacked ? undefined : { marginLeft: left, width: right - left };
+  const axis = metric === 'cost'
+    ? subscription ? 'Estimated subscription cost per task' : 'API cost per task'
+    : metrics[metric].label;
   return (
-    <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 pt-2.5">
-      {[...entries.values()].map((model) => (
-        <button
-          className="-mx-1.5 flex min-h-8 min-w-0 items-center gap-[7px] phone:min-h-11 rounded-md px-1.5 text-left text-[13px] leading-tight font-[550] text-fg aria-pressed:bg-accent-soft aria-pressed:text-accent"
-          key={model.codingAgent ? model.id : model.family}
-          aria-label={model.codingAgent?.configuration}
-          aria-pressed={interactions.pinned?.id === model.id}
-          onClick={() => interactions.togglePin(model)}
+    <>
+      <div className="scatter-caption" style={plotWidth}>
+        {axis} · {linear ? 'linear' : 'log'} scale
+      </div>
+      <div className="scatter-key" style={plotWidth}>
+        <span>Lower reasoning levels</span>
+        <span>{labels ? 'Highest shown in table' : 'Highest visible level'}</span>
+      </div>
+      {labels && (
+        <div
+          className={stacked ? 'score-table stacked' : 'score-table alongside'}
+          role="group"
+          aria-label="Highest visible reasoning level per model"
+          style={stacked ? undefined : { width: scoreTableWidth, maxHeight: geometry.bottom }}
         >
-          <Logo model={model} />
-          <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ background: modelColor(model) }} />
-          {model.codingAgent ? (
-            <span className="min-w-0">
-              <span className="block truncate">{shortName(model)}</span>
-              <span className="block truncate text-[10px] font-normal text-fg-2">
-                {model.codingAgent.name}, {model.effortLabel}
-              </span>
-            </span>
-          ) : <span className="min-w-0">{shortName(model)}{metric === 'cost' && model.taskPricing?.basis === 'api-fallback' && <span className="text-[11px] font-normal text-fg-2"> (API)</span>}</span>}
-        </button>
-      ))}
-    </div>
+          <div className="score-header" style={{ height: scoreHeaderHeight }}>
+            <span>Model</span><span>Score</span><span>{metrics[metric].label.replace(' per task', '/task')}</span>
+          </div>
+          {geometry.labels.map((row) => {
+            const name = row.codingAgent?.configuration ?? shortName(row);
+            const value = formatModelValue(row, metric);
+            const score = row.score.toFixed(2);
+            const fallback = metric === 'cost' && row.taskPricing?.basis === 'api-fallback';
+            const description = `${name}, ${row.effortLabel}, score ${score}, ${metric === 'cost' ? taskCostLabel(row) : axis} ${value}`;
+            const style = { '--ink': modelColor(row), height: stacked ? undefined : rowHeight };
+            return (
+              <button
+                key={row.id}
+                className="score-row"
+                style={style}
+                data-label-family={row.family}
+                data-active={activeFamily === row.family}
+                data-endpoint={isActiveEndpoint(interactions, row)}
+                title={description}
+                aria-label={description}
+                aria-pressed={interactions.pinned?.id === row.id}
+                onPointerEnter={(event) => { if (event.pointerType === 'mouse') interactions.highlight(row.family); }}
+                onPointerLeave={() => interactions.highlight(null)}
+                onFocus={(event) => { if (event.currentTarget.matches(':focus-visible')) interactions.highlight(row.family); }}
+                onBlur={() => interactions.highlight(null)}
+                onClick={(event) => {
+                  if (stacked && interactions.pinned?.id !== row.id) {
+                    event.currentTarget.closest('.chart-wrap')?.scrollIntoView({ block: 'start' });
+                  }
+                  interactions.togglePin(row);
+                }}
+              >
+                <span className="score-model">
+                  <svg width="17" height="17" aria-hidden="true"><SvgLogo model={row} x={0} y={0} size={17} /></svg>
+                  <span>{name}</span>
+                  {fallback && <small>API</small>}
+                </span>
+                <b>{score}</b>
+                <span>{value}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </>
   );
 }

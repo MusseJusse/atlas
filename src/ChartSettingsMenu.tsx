@@ -23,7 +23,7 @@ export type ChartOptionsProps = {
 
 /** The chart settings list, shared by the desktop menu and the phone sheet. */
 export function ChartOptionsItems({ settings, update, descending, pricing, scatter, ranking, children }: ChartOptionsProps & {
-  /** Extra scatter options, listed above Model labels. */
+  /** Extra scatter options, listed above Model table. */
   children?: ReactNode;
 }) {
   return (
@@ -39,7 +39,7 @@ export function ChartOptionsItems({ settings, update, descending, pricing, scatt
             onClick={() => update({ labels: !settings.labels })}
           >
             <Selection checked={settings.labels} />
-            Model labels
+            Model table
           </button>
         </>
       ) : (
