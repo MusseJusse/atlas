@@ -8,20 +8,14 @@ import type { Model } from './data/schema';
 import { scoreLabels, metrics, resolveView, type View } from './chart-definitions';
 import { chartDescending, type Settings } from './state';
 import { Scatter } from './charts/Scatter';
-import {
-  measureRows,
-  measureScatterRows,
-  scatterGeometry,
-  scatterLabelGutter,
-} from './charts/scatter-geometry';
+import { ScatterLegend } from './charts/ScatterLegend';
+import { measureRows, measureScatterRows, scatterGeometry } from './charts/scatter-geometry';
 import {
   getLoadedBarPlot,
   getLoadedInspector,
-  getLoadedLegend,
   getLoadedRanking,
   loadBarPlot,
   loadInspector,
-  loadLegend,
   loadRanking,
 } from './charts/lazy-views';
 import type { Interactions } from './charts/interactions';
@@ -53,7 +47,6 @@ export const Chart = memo(function Chart({
   const [barPlot, setBarPlot] = useState(getLoadedBarPlot);
   const [rankingMod, setRankingMod] = useState(getLoadedRanking);
   const [inspector, setInspector] = useState(getLoadedInspector);
-  const [legendMod, setLegendMod] = useState(getLoadedLegend);
 
   if (prevViewId !== view.id) {
     setPrevViewId(view.id);
@@ -136,18 +129,9 @@ export const Chart = memo(function Chart({
   );
 
   const container = useRef<HTMLDivElement>(null);
-  const detailsBelow = scatter && ready && phone;
+  const detailsBelow = scatter && ready && (phone || (settings.labels && scatterGeo?.stacked === true));
   // The point, label, or legend button that pinned the card, so closing it returns focus to that exact control.
   const pinOrigin = useRef<HTMLElement | SVGElement | null>(null);
-
-  // Narrow plots drop direct labels, so the legend follows the measured plot width.
-  const showLegend = ready && scatter && settings.labels && scatterLabelGutter(width, true) === 0;
-  useEffect(() => {
-    if (!showLegend || legendMod) return;
-    let active = true;
-    void loadLegend().then((mod) => { if (active) setLegendMod(mod); });
-    return () => { active = false; };
-  }, [showLegend, legendMod]);
 
   const closeOnBackground = useCallback((event: MouseEvent<SVGSVGElement>) => {
     if (
@@ -175,7 +159,6 @@ export const Chart = memo(function Chart({
   const BarView = barPlot?.BarChartView;
   const RankingComponent = rankingMod?.Ranking;
   const Overlay = inspector?.InspectorOverlay;
-  const Legend = legendMod?.ScatterLegend;
 
   return (
     <div
@@ -280,8 +263,15 @@ export const Chart = memo(function Chart({
             logarithmic={false} />}
         </div>
       )}
-      {showLegend && Legend && (
-        <Legend rows={prepared.rows} metric={view.metric} interactions={interactions} />
+      {ready && scatterGeo && (
+        <ScatterLegend
+          geometry={scatterGeo}
+          metric={view.metric}
+          linear={linear}
+          labels={settings.labels}
+          subscription={settings.pricingMode === 'subscription'}
+          interactions={interactions}
+        />
       )}
     </div>
   );

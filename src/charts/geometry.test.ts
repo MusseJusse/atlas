@@ -33,17 +33,31 @@ it.each([false, true])('keeps scatter coordinates, frontier and family paths on 
   for (const width of [390, 960]) {
     const geometry = scatterGeometry(rows, 'cost', width, 640, true, linear);
     const left = width < 600 ? 46 : 64;
-    const right = width - (width < 600 ? 24 : 235);
+    const right = width - (width < 600 ? 24 : 360);
     const domain = scatterDomain(rows, 'cost', linear);
     const reference = linear ? linearScale(domain, [left, right], { nice: true }) : logScale(domain, [left, right]);
     for (const row of rows) expect(geometry.x(row.value)).toBe(reference(row.value));
     expect([...geometry.frontierIds]).toEqual(linear ? ['free', 'small', 'large'] : ['small', 'large']);
     const family = geometry.series.find((series) => series.family === 'a')!;
     expect(geometry.path(family.rows)).toBe(family.rows.map((row, index) => `${index ? 'L' : 'M'}${reference(row.value)},${geometry.y(row.score)}`).join(''));
-    expect(geometry.labels.every((label) => label.y >= geometry.top && label.y <= geometry.bottom)).toBe(true);
+    expect(geometry.labels.map((row) => row.id)).toEqual(linear ? ['large', 'free', 'dominated'] : ['large', 'dominated']);
   }
   expect(rows).toEqual(original);
 });
+it('shows the highest visible reasoning level even when a lower one scores better', () => {
+  const rows = measureScatterRows([
+    { ...model('high', 'a', 2, 53), effortOrder: 40 },
+    { ...model('low', 'a', 1, 54), effortOrder: 20 },
+    { ...model('max', 'a', null, 55), effortOrder: 60 },
+    model('other', 'b', 1.5, 53.5),
+  ], 'cost', false);
+  for (const width of [375, 1100]) {
+    const geometry = scatterGeometry(rows, 'cost', width, 540, true, false);
+    expect(geometry.labels.map((row) => row.id)).toEqual(['other', 'high']);
+    expect(geometry.connectors).toBe(width === 1100);
+  }
+});
+
 it('keeps a zero-only linear scatter usable', () => {
   const rows = measureScatterRows([model('free', 'a', 0)], 'cost', true);
   const geometry = scatterGeometry(rows, 'cost', 390, 640, true, true);

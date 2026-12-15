@@ -140,19 +140,6 @@ export function Benchmarks() {
     [settings.frontier, chartRows, view.metric, score, subscription],
   );
 
-  const horizontalMenu = (side: 'above' | 'below', align: 'start' | 'end') => (
-    <ChoiceMenu
-      name="Horizontal axis"
-      label={scatter ? `${metrics[view.metric].label}, ${linear ? 'linear' : 'log'}` : 'Models, ranked'}
-      options={horizontalOptions}
-      current={scatter ? view.id : 'models'}
-      choose={(id) => { if (id !== 'models') setActive(id); else if (scatter) setActive('intelligence'); }}
-      side={side}
-      align={align}
-    >
-      {scatter ? <span className="choice-lbl">{metrics[view.metric].label}<span className="narrow-hide">, {linear ? 'linear' : 'log'}</span></span> : undefined}
-    </ChoiceMenu>
-  );
   const descending = chartDescending(view.metric, phone, settings.descending);
   const pricing = view.id === 'cost-intelligence' || view.id === 'cost-task';
   const setLinear = (next: boolean) =>
@@ -222,7 +209,18 @@ export function Benchmarks() {
                 side="below"
                 align="start"
               />
-              <div className="tb-phone-axis">{horizontalMenu('below', 'start')}</div>
+              {scatter && <span className="axis-vs" aria-hidden="true">vs</span>}
+              <ChoiceMenu
+                name="Horizontal axis"
+                label={scatter ? `${metrics[view.metric].label}, ${linear ? 'linear' : 'log'}` : 'Models, ranked'}
+                options={horizontalOptions}
+                current={scatter ? view.id : 'models'}
+                choose={(id) => { if (id !== 'models') setActive(id); else if (scatter) setActive('intelligence'); }}
+                side="below"
+                align="end"
+              >
+                {scatter ? <span className="choice-lbl">{metrics[view.metric].label}</span> : undefined}
+              </ChoiceMenu>
             </div>
             {scatter && (
               <div className="tb-scatter">
@@ -290,13 +288,12 @@ export function Benchmarks() {
             settings={settings}
             highlighted={highlighted}
           />
-          <div className="chart-foot">
+          {!scatter && (
             <p className="chart-desc">
               {viewDescriptions[view.id]}
               {!subscription && view.metric === 'cost' && ' Costs use API prices.'}
             </p>
-            <div className="chart-hmenu">{horizontalMenu('above', 'end')}</div>
-          </div>
+          )}
         </section>
       </main>
       <footer className="ws-foot">

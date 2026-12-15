@@ -331,6 +331,38 @@ for (const combined of [false, true]) {
   });
 }
 
+test('score rows pin the same point across layouts and restore focus on close', async ({ page }) => {
+  await page.goto('/');
+  const row = page.locator('[data-label-family="gpt-6-2-sol"]');
+  const curve = page.locator('[data-series-family="gpt-6-2-sol"]');
+  const details = page.getByRole('complementary', { name: 'Selected configuration' });
+  await curve.locator('[data-point]').first().press('Enter');
+  await expect(details).toBeVisible();
+  await expect(row).toHaveAttribute('data-active', 'true');
+  await expect(row).toHaveAttribute('data-endpoint', 'false');
+  await page.keyboard.press('Escape');
+  await row.hover();
+  await expect(curve).toHaveAttribute('data-series-active', 'true');
+  const score = await row.locator('b').innerText();
+  await row.press('Enter');
+  await expect(details).toContainText(score);
+  const endpoint = curve.locator('[data-point]').last();
+  await expect(endpoint).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+  await expect(row).toBeFocused();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.mouse.move(0, 0);
+  await row.click();
+  await expect(details).toHaveAttribute('data-placement', 'below');
+  await expect(details).toContainText(score);
+  await expect(endpoint).toBeInViewport();
+  await expect(endpoint).toHaveAttribute('aria-pressed', 'true');
+  await details.getByRole('button', { name: 'Clear selected configuration' }).click();
+  await expect(row).toBeFocused();
+  await expect(row).toBeInViewport();
+});
+
 test('chart pins dismiss on background clicks, Escape, and filtering', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/');

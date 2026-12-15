@@ -2,15 +2,15 @@ import { useCallback, useEffect, useMemo, useRef } from 'preact/hooks';
 import type { MouseEvent } from 'react';
 import { memo } from '../preact-lite';
 import { taskCostLabel } from '../pricing-store';
-import { SvgLogo } from '../Logo';
-import { modelColor, shortName } from '../model-presentation';
-import { format } from '../formatModel';
+import { modelColor } from '../model-presentation';
+import { format, formatModelValue } from '../formatModel';
 import { scoreLabels, metrics, type Metric, type ScoreMetric } from '../chart-definitions';
 import type { Settings } from '../state';
-import { nearestPoint, pinHandlers, type Interactions } from './interactions';
-import { scatterGeometry, scatterLabelGutter, type ScatterGeometry, type ScatterRow } from './scatter-geometry';
+import { isActiveEndpoint, nearestPoint, pinHandlers, type Interactions } from './interactions';
+import { scatterGeometry, scoreHeaderHeight, type ScatterGeometry, type ScatterRow } from './scatter-geometry';
 
 const ScatterGrid = memo(function ScatterGrid({
+  top,
   left,
   right,
   bottom,
@@ -21,6 +21,7 @@ const ScatterGrid = memo(function ScatterGrid({
   frontierEnabled,
   frontierPath,
 }: {
+  top: number;
   left: number;
   right: number;
   bottom: number;
@@ -36,7 +37,7 @@ const ScatterGrid = memo(function ScatterGrid({
     <>
       {yTicks.map((tick) => (
         <g key={tick} transform={`translate(0,${y(tick)})`}>
-          <line x1={left} x2={right} stroke="var(--grid)" strokeDasharray="2 6" />
+          <line x1={left} x2={right} stroke="var(--grid)" strokeWidth="0.85" />
           <text x={left - 17} y={4} textAnchor="end" fill="var(--fg-3)" fontSize="12">
             {tick}
           </text>
@@ -44,6 +45,7 @@ const ScatterGrid = memo(function ScatterGrid({
       ))}
       {logTicks.map((tick) => (
         <g key={tick} transform={`translate(${x(tick)},${bottom})`}>
+          <line y1={top - bottom} stroke="var(--grid)" strokeWidth="0.75" />
           <line y2={5} stroke="var(--line-2)" />
           <text y={26} textAnchor="middle" fill="var(--fg-3)" fontSize="12">
             {format(tick, metric, true)}
@@ -119,9 +121,10 @@ const ScatterSeriesGroup = memo(function ScatterSeriesGroup({
         fill="none"
         stroke={strokeColor}
         strokeWidth="2.25"
-        opacity={frontierEnabled ? (onFrontierFamily ? 0.25 : 0.08) : 0.6}
+        opacity={frontierEnabled ? (onFrontierFamily ? 0.25 : 0.08) : 0.78}
       />
       {series.rows.map((model) => {
+        const endpoint = model === series.rows.at(-1);
         const onFrontier = frontierIds.has(model.id);
         const active = activePointId === model.id;
         const color = modelColor(model);
@@ -132,7 +135,7 @@ const ScatterSeriesGroup = memo(function ScatterSeriesGroup({
             key={model.id}
             role="button"
             tabindex={0}
-            aria-label={`${model.codingAgent?.configuration ?? `${model.name}, ${model.effortLabel}`}, ${metric === 'cost' ? taskCostLabel(model) : metrics[metric].label} ${format(model[metric] ?? null, metric)}, ${scoreLabels[scoreMetric]} ${format(model.score, 'intelligence')}`}
+            aria-label={`${model.codingAgent?.configuration ?? `${model.name}, ${model.effortLabel}`}, ${metric === 'cost' ? taskCostLabel(model) : metrics[metric].label} ${formatModelValue(model, metric)}, ${scoreLabels[scoreMetric]} ${model.score.toFixed(2)}`}
             aria-pressed={pinnedPointId === model.id}
             className="scatter-pt"
             opacity={frontierEnabled && !onFrontier && !isActiveSeries ? 0.15 : 1}
@@ -158,102 +161,14 @@ const ScatterSeriesGroup = memo(function ScatterSeriesGroup({
             <circle
               cx={cx}
               cy={cy}
-              r={onFrontier && frontierEnabled ? 6 : 4.5}
-              fill={color}
-              stroke={onFrontier && frontierEnabled ? 'var(--accent)' : 'var(--panel)'}
-              strokeWidth={onFrontier && frontierEnabled ? 1.5 : 1.8}
+              r={endpoint ? 6.7 : 4.2}
+              fill={endpoint ? color : 'var(--panel)'}
+              stroke={onFrontier && frontierEnabled ? 'var(--accent)' : endpoint ? 'var(--panel)' : color}
+              strokeWidth={endpoint ? 1.7 : 2.2}
             />
           </g>
         );
       })}
-    </g>
-  );
-});
-
-type LabelEntry = ScatterGeometry['labels'][number];
-
-const ScatterLabelItem = memo(function ScatterLabelItem({
-  series,
-  width,
-  right,
-  labelSpacing,
-  x,
-  y,
-  metric,
-  frontierDim,
-  isActiveLabel,
-  isPinned,
-  onHighlight,
-  onTogglePin,
-}: {
-  series: LabelEntry;
-  width: number;
-  right: number;
-  labelSpacing: number;
-  x: ScatterGeometry['x'];
-  y: ScatterGeometry['y'];
-  metric: Metric;
-  frontierDim: boolean;
-  isActiveLabel: boolean;
-  isPinned: boolean;
-  onHighlight: (family: string | null) => void;
-  onTogglePin: (model: ScatterRow) => void;
-}) {
-  const name = shortName(series.end);
-  const apiSuffix = metric === 'cost' && series.end.taskPricing?.basis === 'api-fallback';
-  // Fit the name, plus its "(API)" suffix, inside the gutter. A truncated name keeps a full-name tooltip.
-  const compact = !series.end.codingAgent && labelSpacing < 18;
-  const nameLimit = Math.max(6, Math.floor((width - right - 57 - (apiSuffix ? 32 : 0)) / (compact ? 6.6 : 7.6)));
-  const labelName = name.length > nameLimit
-    ? `${name.slice(0, nameLimit - 1).trimEnd()}…`
-    : name;
-  const color = modelColor(series.end);
-  return (
-    <g
-      data-label-family={series.family}
-      data-label-active={isActiveLabel ? 'true' : undefined}
-      className="scatter-lbl"
-      opacity={frontierDim ? 0.2 : 1}
-      role="button"
-      tabindex={0}
-      aria-label={`Select ${series.end.codingAgent?.configuration ?? series.end.name}`}
-      onMouseEnter={() => onHighlight(series.family)}
-      onMouseLeave={() => onHighlight(null)}
-      aria-pressed={isPinned}
-      {...pinHandlers(series.end, onTogglePin)}
-    >
-      <path
-        d={`M${x(series.end.value) + 8},${y(series.end.score)} L${right + 20},${series.y}`}
-        stroke={color}
-        strokeWidth="0.8"
-        style={{ opacity: 'var(--leader-opacity)' }}
-        fill="none"
-      />
-      <rect
-        x={right + 24}
-        y={series.y - 12}
-        width={width - right - 24}
-        height={series.end.codingAgent ? 36 : 24}
-        fill="transparent"
-      />
-      {/* Dense rows shrink the logo with the text, so neighbouring logos never touch. */}
-      <SvgLogo model={series.end} x={right + (compact ? 30 : 27)} y={series.y - (compact ? 6 : 8)} size={compact ? 12 : 18} />
-      <text
-        x={right + 53}
-        y={series.y + 4}
-        fontSize={series.end.codingAgent || compact ? 12 : 14}
-        fontWeight="550"
-        // Mix toward the text colour so light series still pass 4.5:1 as label text.
-        style={{ fill: `color-mix(in srgb, ${color} 78%, var(--fg))` }}
-      >
-        {labelName !== name && <title>{name}</title>}
-        {labelName}{apiSuffix && <tspan fontSize={11}> (API)</tspan>}
-      </text>
-      {series.end.codingAgent && (
-        <text x={right + 53} y={series.y + 18} fontSize="10" fill="var(--fg-2)">
-          {series.end.codingAgent.name}, {series.end.effortLabel}
-        </text>
-      )}
     </g>
   );
 });
@@ -297,12 +212,13 @@ export const Scatter = memo(function Scatter({
     series,
     points,
     labels,
-    labelSpacing,
+    rowHeight,
+    connectors,
     logTicks,
     path,
   } = geometry;
 
-  const { activeModel, pinned, hover, togglePin, highlight } = interactions;
+  const { activeModel, pinned, hover, togglePin } = interactions;
   const activeFamily = activeModel?.family ?? interactions.highlighted;
   const guide = activeModel
     ? {
@@ -421,6 +337,7 @@ export const Scatter = memo(function Scatter({
   return (
     <>
       <ScatterGrid
+        top={top}
         left={left}
         right={right}
         bottom={bottom}
@@ -431,6 +348,20 @@ export const Scatter = memo(function Scatter({
         frontierEnabled={settings.frontier}
         frontierPath={frontierPath}
       />
+      {connectors && (
+        <g fill="none" pointerEvents="none" aria-hidden="true">
+          {labels.map((row, index) => (
+            <path
+              key={row.id}
+              d={`M${x(row.value) + 8},${y(row.score)} H${right + 8} L${right + 58},${scoreHeaderHeight + (index + 0.5) * rowHeight} h12`}
+              stroke={modelColor(row)}
+              opacity={isActiveEndpoint(interactions, row)
+                ? 1
+                : activeFamily || (settings.frontier && !frontierFamilies.has(row.family)) ? 0.1 : 'var(--leader-opacity)'}
+            />
+          ))}
+        </g>
+      )}
       {guide && (
         <g
           stroke={guide.color}
@@ -471,27 +402,6 @@ export const Scatter = memo(function Scatter({
           );
         })}
       </g>
-      {scatterLabelGutter(width, settings.labels) > 0 && (
-        <g className={activeFamily ? 'scatter-labels-dimmed' : undefined}>
-          {labels.map((entry) => (
-            <ScatterLabelItem
-              key={entry.id}
-              series={entry}
-              width={width}
-              right={right}
-              labelSpacing={labelSpacing}
-              x={x}
-              y={y}
-              metric={metric}
-              frontierDim={settings.frontier && !(entry.end.codingAgent ? frontierIds.has(entry.end.id) : frontierFamilies.has(entry.family))}
-              isActiveLabel={activeFamily === entry.family}
-              isPinned={pinned?.id === entry.end.id}
-              onHighlight={highlight}
-              onTogglePin={togglePin}
-            />
-          ))}
-        </g>
-      )}
     </>
   );
 });

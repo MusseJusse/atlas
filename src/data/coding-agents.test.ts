@@ -68,7 +68,7 @@ it('uses coding scores for eligibility, coordinates and dominance, keeping tools
     expect(geometry.y(linear[1]!.score)).toBeLessThan(geometry.y(linear[2]!.score));
     expect(geometry.series).toHaveLength(3);
     expect(geometry.series.every((series) => series.rows.length === 1)).toBe(true);
-    expect(geometry.labels.every((label) => label.y >= geometry.top && label.y <= geometry.bottom)).toBe(true);
+    expect(geometry.labels.map((row) => row.id)).toEqual(['cheap', 'expensive', 'free']);
   }
 });
 
@@ -78,7 +78,7 @@ it('keeps dense agent labels apart while retaining every measured point', () => 
   expect(rows).toHaveLength(22);
   const geometry = scatterGeometry(rows, 'cost', 936, 466, true, false);
   expect(geometry.series).toHaveLength(rows.length);
-  expect(geometry.labels.length).toBeLessThan(rows.length);
-  for (let index = 1; index < geometry.labels.length; index++)
-    expect(geometry.labels[index]!.y - geometry.labels[index - 1]!.y).toBeGreaterThanOrEqual(39.9);
+  expect(geometry.labels).toHaveLength(rows.length);
+  expect(geometry.connectors).toBe(false);
+  expect(geometry.rowHeight).toBeGreaterThanOrEqual(34);
 });

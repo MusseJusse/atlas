@@ -24,7 +24,12 @@ export function ConfigurationDetails({
     ? [['Coding Agent Index v2.0', format(model.codingScore ?? null, 'intelligence')], ['Cost per task', format(model.cost, 'cost')]]
     : model.cyber
     ? [['Cyber Index', format(model.cyberScore ?? null, 'intelligence')], ['Cost per task', format(model.cost, 'cost')]]
-    : displayMetrics.map((measurement) => [measurement === 'cost' ? taskCostLabel(model) : measurement === 'costTotal' ? 'Total cost (API)' : metrics[measurement].label, formatModelValue(model, measurement)]);
+    : displayMetrics.map((measurement) => [
+        measurement === 'cost' ? taskCostLabel(model) : metrics[measurement].label,
+        measurement === 'intelligence' && model.intelligence != null
+          ? model.intelligence.toFixed(2)
+          : formatModelValue(model, measurement),
+      ]);
   return (
     <div className="configuration-inspector">
       <div className="flex items-start justify-between gap-2">

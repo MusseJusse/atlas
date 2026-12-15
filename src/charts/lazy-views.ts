@@ -1,7 +1,6 @@
 type BarPlotModule = typeof import('./BarPlot');
 type RankingModule = typeof import('./Ranking');
 type InspectorModule = typeof import('./InspectorOverlay');
-type LegendModule = typeof import('./ScatterLegend');
 
 let barPlotMod: BarPlotModule | null = null;
 let barPlotPromise: Promise<BarPlotModule> | null = null;
@@ -11,30 +10,6 @@ let rankingPromise: Promise<RankingModule> | null = null;
 
 let inspectorMod: InspectorModule | null = null;
 let inspectorPromise: Promise<InspectorModule> | null = null;
-
-let legendMod: LegendModule | null = null;
-let legendPromise: Promise<LegendModule> | null = null;
-
-export function getLoadedLegend() {
-  return legendMod;
-}
-
-export function loadLegend() {
-  if (legendMod) return Promise.resolve(legendMod);
-  if (!legendPromise) {
-    legendPromise = import('./ScatterLegend').then(
-      (mod) => {
-        legendMod = mod;
-        return mod;
-      },
-      (error) => {
-        legendPromise = null;
-        throw error;
-      },
-    );
-  }
-  return legendPromise;
-}
 
 export function getLoadedBarPlot() {
   return barPlotMod;
