@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it } from 'vitest';
 import { Changelog } from './Changelog';
-import type { ChangeHistory } from './data/changelog';
+import { countChanges, type ChangeHistory, type ModelChange } from './data/changelog';
 
 const history: ChangeHistory = {
   source: 'https://artificialanalysis.ai/models',
@@ -32,28 +32,59 @@ const history: ChangeHistory = {
 
 it('defaults to added changes and preserves exact field values', () => {
   const markup = renderToStaticMarkup(<Changelog history={history} />);
-  expect(markup).toMatch(/<button[^>]*aria-pressed="true"[^>]*>Added<\/button>/);
+  expect(markup).toMatch(/<button[^>]*aria-pressed="true"[^>]*><span>Added<\/span>/);
   expect(markup).not.toContain('Updated model');
   expect(markup).not.toContain('Removed model');
   expect(markup).toContain('1 change shown');
   expect(markup).toContain('Example &lt;model>');
-  expect(markup).toContain('Not available');
-  expect(markup).toContain('0 tok/s');
-  expect(markup).toContain('No</td>');
-  expect(markup).toContain('Yes</td>');
+  expect(markup).toContain('New</span>');
+  expect(markup).toContain('0</span><span class="cl-val-unit">tok/s</span>');
+  expect(markup).toContain('No</span>');
+  expect(markup).toContain('Yes</span>');
+  expect(markup.match(/Deprecated/g)).toHaveLength(1);
   expect(markup).toContain('$1e-13');
   expect(markup).toContain('$2e-13');
   expect(markup).toContain('18 Oct 2026, 02:23 UTC');
   expect(markup).toContain('17 Oct 2026, 12:00 UTC');
 });
 
-it('lists each model from no reasoning up to max', () => {
+it('groups repeated added efforts into one model row ordered from no reasoning up to max', () => {
   const [batch] = history.updates;
   const changes = ['xhigh', 'high', 'Non-reasoning', 'low'].map((effortLabel) => ({
     id: `neon-${effortLabel}`, name: 'Neon', effortLabel, kind: 'added' as const, fields: [],
   }));
   const markup = renderToStaticMarkup(<Changelog history={{ ...history, updates: [{ ...batch!, changes }] }} />);
-  expect([...markup.matchAll(/Neon <span[^>]*>([^<]+)</g)].map(([, effort]) => effort)).toEqual(['non-reasoning', 'low', 'high', 'xhigh']);
+  expect(markup.match(/<article /g)).toHaveLength(1);
+  expect(markup).toContain('non-reasoning, low, high, xhigh');
+});
+
+it('shares a price table only when the effort variants have identical values', () => {
+  const changes = ['low', 'medium', 'high'].map((effortLabel): ModelChange => ({
+    id: `neon-${effortLabel}`,
+    name: 'Neon',
+    effortLabel,
+    kind: 'added',
+    fields: [{ field: 'inputPrice', before: 4, after: effortLabel === 'high' ? 6 : 5 }],
+  }));
+  const markup = renderToStaticMarkup(<Changelog history={{
+    ...history,
+    updates: [{ ...history.updates[0]!, changes }],
+  }} />);
+  expect(markup.match(/<article /g)).toHaveLength(2);
+  expect(markup).toContain('low, medium');
+  expect(markup).toContain('+25%');
+  expect(markup).toContain('+50%');
+});
+
+it('counts each updated model once and separates timing-only updates from score changes', () => {
+  const speed = { field: 'speed', before: 25, after: 31 } as const;
+  const score = { field: 'intelligence', before: 63, after: 65 } as const;
+  const change: ModelChange = { id: 'a', name: 'A', effortLabel: 'low', kind: 'updated', fields: [speed] };
+  expect(countChanges([
+    change,
+    { ...change, id: 'a-high', effortLabel: 'high', fields: [speed, score] },
+    { ...change, id: 'b', name: 'B', fields: [speed, { ...score, after: 63.00000000001 }] },
+  ])).toMatchObject({ updated: 2, nonTiming: 1 });
 });
 
 it('explains the baseline without inventing historical additions', () => {
@@ -74,10 +105,11 @@ it('adds digits only until close readings differ', () => {
     ],
   }];
   const markup = renderToStaticMarkup(<Changelog history={{ ...history, updates: [{ ...batch!, changes }] }} />);
-  expect(markup).toContain('107.85 tok/s');
-  expect(markup).toContain('107.82 tok/s');
+  expect(markup).toContain('107.85');
+  expect(markup).toContain('107.82');
+  expect(markup).toContain('tok/s');
   expect(markup).toContain('24m 13s');
   expect(markup).toContain('5m 32.5s');
   expect(markup).toContain('5m 32.6s');
-  expect(markup).not.toContain('107.848063389964 tok/s</span>');
+  expect(markup).not.toContain('107.848063389964');
 });
