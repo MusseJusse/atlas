@@ -1,9 +1,9 @@
 {
-  "capturedAt": "2026-12-15T19:01:07.786Z",
-  "sourceGeneratedAt": "2026-12-15T17:19:23.840Z",
+  "capturedAt": "2026-12-16T13:29:06.098Z",
+  "sourceGeneratedAt": "2026-12-16T13:26:38.738Z",
   "source": "https://mypriors.com/api/snapshot?view=core",
-  "sourceHash": "e028fd10e5b200a12b0883619877bf1913c5724b9717ac762e8ccbcd4163caae",
-  "benchmarkSourceHash": "0e36060890ac7b698ed8bc090d1618261d1ccca4355270c951f101ec6f2bc50f",
+  "sourceHash": "5fccf05b4d572ddca64c0539214cefb25062e6bd0449cf45e0cfe89a50d462bd",
+  "benchmarkSourceHash": "39fd5fa1c828bfbd66d8462fd60eaa1199bc9643d7a14990db4a74f65a367973",
   "methodology": "https://github.com/Fei2411/real-api-pricing/blob/main/CONVENTIONS.md",
   "models": [
     {
