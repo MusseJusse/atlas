@@ -67,10 +67,10 @@ describe('benchmark comparisons', () => {
     expect(rows.filter((row) => !row.speedSource).every((row) => defaultSelected.includes(row.family))).toBe(true);
   });
   it('keeps max visible when it is the only reasoning tier, ignoring non-reasoning variants', () => {
-    const selected = ['glm-5-3-flash', 'deepseek-v4-1-flash', 'gpt-6-1-sol'];
+    const selected = ['glm-5-3-flash', 'deepseek-v4-1-flash', 'deepseek-v4-1-flash-0910', 'gpt-6-1-sol'];
     const rows = visibleModels(selected, ['none', 'max']);
     expect(rows.filter((row) => row.effort === 'max').map((row) => row.id)).toEqual([
-      'deepseek-v4-1-flash',
+      'deepseek-v4-1-flash-0910',
       'glm-5-3-flash',
       'gpt-6-1-sol-ultrafast',
     ]);

@@ -114,27 +114,28 @@ it('estimates costs from the current benchmark without overriding its source has
 
 it('uses MyPriors plan estimates, assumed allowances, and the Fable shared-limit ratio', () => {
   const astra = models.find((model) => model.id === 'gpt-6-2-astra')!;
-  const hydrogen = models.find((model) => model.id === 'gemini-4-hydrogen')!;
+  const argon = models.find((model) => model.id === 'gemini-4-argon')!;
   const fable = models.find((model) => model.id === 'claude-fable-5-2')!;
-  const [pricedAstra, pricedHydrogen, pricedFable] = subscriptionRows([astra, hydrogen, fable], settings);
+  const [pricedAstra, pricedArgon, pricedFable] = subscriptionRows([astra, argon, fable], settings);
+  const fableRatio = 1 / (12.3 * 2);
   expect(pricedAstra?.taskPricing).toMatchObject({
     basis: 'subscription', plan: 'ChatGPT Pro 10x', confidence: 'high', sameAs: undefined,
   });
-  expect(pricedHydrogen?.taskPricing).toMatchObject({
-    basis: 'subscription', plan: 'Google AI Pro', confidence: 'assumed', sameAs: 'Gemini 3.8 Flash',
+  expect(pricedArgon?.taskPricing).toMatchObject({
+    basis: 'subscription', plan: 'Google AI Ultra 20x', confidence: 'assumed', sameAs: 'Gemini 4 Carbon',
   });
   expect(pricedFable?.taskPricing).toMatchObject({
-    basis: 'subscription', plan: 'Claude Ultra', reading: 'Shared limit', ratio: 0.0367281045,
+    basis: 'subscription', plan: 'Claude Ultra', reading: 'Shared limit', ratio: fableRatio,
   });
-  expect(pricedFable?.cost).toBe(fable.cost! * 0.0367281045);
+  expect(pricedFable?.cost).toBe(fable.cost! * fableRatio);
 });
 
-it('applies preliminary Neon pricing to every benchmark reasoning level', () => {
+it('applies measured Neon pricing to every benchmark reasoning level', () => {
   const neon = models.filter((model) => model.family === 'gemini-4-neon');
   expect(neon).toHaveLength(4);
   for (const row of subscriptionRows(neon, settings)) {
     expect(row.taskPricing).toMatchObject({
-      basis: 'subscription', plan: 'Google AI Ultra 20x', confidence: 'preliminary',
+      basis: 'subscription', plan: 'Google AI Ultra 20x', confidence: 'high',
     });
     expect(row.cost).toBeLessThan(neon.find((model) => model.id === row.id)!.cost!);
   }
@@ -142,15 +143,11 @@ it('applies preliminary Neon pricing to every benchmark reasoning level', () => 
 
 it('uses the preliminary GPT-6.3 Astra allowance for every reasoning level', () => {
   const astra = models.filter((model) => model.family === 'gpt-6-3-astra');
-  const previous = models.find((model) => model.id === 'gpt-6-2-astra')!;
-  const [pricedPrevious] = subscriptionRows([previous], settings);
-  if (pricedPrevious?.taskPricing?.basis !== 'subscription')
-    throw new Error('Expected a subscription estimate for GPT-6.2 Astra.');
   expect(astra).toHaveLength(6);
   for (const row of subscriptionRows(astra, settings)) {
     expect(row.taskPricing).toMatchObject({
       basis: 'subscription', plan: 'ChatGPT Pro 10x', confidence: 'preliminary',
-      ratio: expect.closeTo(pricedPrevious.taskPricing.ratio / 3, 14),
+      ratio: expect.closeTo(0.015123726283264187 / 0.788, 14),
     });
   }
 });
