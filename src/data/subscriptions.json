@@ -1,9 +1,9 @@
 {
-  "capturedAt": "2026-12-16T13:29:06.098Z",
-  "sourceGeneratedAt": "2026-12-16T13:26:38.738Z",
+  "capturedAt": "2026-12-18T11:27:32.812Z",
+  "sourceGeneratedAt": "2026-12-18T09:41:16.199Z",
   "source": "https://mypriors.com/api/snapshot?view=core",
-  "sourceHash": "5fccf05b4d572ddca64c0539214cefb25062e6bd0449cf45e0cfe89a50d462bd",
-  "benchmarkSourceHash": "39fd5fa1c828bfbd66d8462fd60eaa1199bc9643d7a14990db4a74f65a367973",
+  "sourceHash": "4bb8e63444b9602d9aff47a47e7d000c6639b56a2368547b14e877842e58ec48",
+  "benchmarkSourceHash": "513f30da3e8c34313b921a7d88bed642abd97f8f9ca1df05df1bdb2c67fd3ef9",
   "methodology": "https://github.com/Fei2411/real-api-pricing/blob/main/CONVENTIONS.md",
   "models": [
     {
@@ -112,7 +112,7 @@
       "provider": "openai",
       "providerName": "OpenAI",
       "defaultPlan": "ChatGPT Pro 20x",
-      "dataDate": "2026-09-07~2026-09-21",
+      "dataDate": "2026-10-05",
       "mix": {
         "cache": 0.97,
         "input": 0.025,
@@ -129,30 +129,30 @@
         {
           "id": "ChatGPT Pro 20x",
           "feeUsd": 200,
-          "confidence": "medium",
+          "confidence": "high",
           "periodDays": 28,
-          "usdPerMtok": 0.052465897
+          "usdPerMtok": 0.05127310777816532
         },
         {
           "id": "ChatGPT Pro 500",
           "feeUsd": 500,
           "confidence": "medium",
           "periodDays": 28,
-          "usdPerMtok": 0.06289308
+          "usdPerMtok": 0.052839683680805175
         },
         {
           "id": "ChatGPT Pro 10x",
           "feeUsd": 100,
           "confidence": "medium",
           "periodDays": 28,
-          "usdPerMtok": 0.06289308
+          "usdPerMtok": 0.05559757942511345
         },
         {
           "id": "ChatGPT Plus",
           "feeUsd": 20,
           "confidence": "high",
           "periodDays": 28,
-          "usdPerMtok": 0.12578616
+          "usdPerMtok": 0.1814814814814815
         }
       ]
     },
@@ -162,7 +162,7 @@
       "provider": "openai",
       "providerName": "OpenAI",
       "defaultPlan": "ChatGPT Pro 10x",
-      "dataDate": "2026-09-24",
+      "dataDate": "2026-10-05",
       "mix": {
         "cache": 0.97,
         "input": 0.025,
@@ -181,28 +181,28 @@
           "feeUsd": 500,
           "confidence": "medium",
           "periodDays": 28,
-          "usdPerMtok": 0.009090909
+          "usdPerMtok": 0.00999727965179543
         },
         {
           "id": "ChatGPT Pro 20x",
           "feeUsd": 200,
-          "confidence": "medium",
+          "confidence": "high",
           "periodDays": 28,
-          "usdPerMtok": 0.009090909
+          "usdPerMtok": 0.009959349593495934
         },
         {
           "id": "ChatGPT Pro 10x",
           "feeUsd": 100,
           "confidence": "medium",
           "periodDays": 28,
-          "usdPerMtok": 0.009090909
+          "usdPerMtok": 0.00991902834008097
         },
         {
           "id": "ChatGPT Plus",
           "feeUsd": 20,
           "confidence": "high",
           "periodDays": 28,
-          "usdPerMtok": 0.018181818
+          "usdPerMtok": 0.022442748091603053
         }
       ]
     },
@@ -262,7 +262,7 @@
       "provider": "openai",
       "providerName": "OpenAI",
       "defaultPlan": "ChatGPT Pro 10x",
-      "dataDate": "2026-11-09",
+      "dataDate": "2026-10-05",
       "mix": {
         "cache": 0.97,
         "input": 0.025,
@@ -281,28 +281,28 @@
           "feeUsd": 200,
           "confidence": "medium",
           "periodDays": 28,
-          "usdPerMtok": 0.006596305999999999
+          "usdPerMtok": 0.009452975047984645
         },
         {
           "id": "ChatGPT Pro 10x",
           "feeUsd": 100,
           "confidence": "medium",
           "periodDays": 28,
-          "usdPerMtok": 0.006596305999999999
+          "usdPerMtok": 0.00933649289099526
         },
         {
           "id": "ChatGPT Pro 500",
           "feeUsd": 500,
           "confidence": "medium",
           "periodDays": 28,
-          "usdPerMtok": 0.006596306
+          "usdPerMtok": 0.009144077237281842
         },
         {
           "id": "ChatGPT Plus",
           "feeUsd": 20,
           "confidence": "high",
           "periodDays": 28,
-          "usdPerMtok": 0.013192612
+          "usdPerMtok": 0.01858490566037736
         }
       ]
     },
@@ -314,8 +314,8 @@
       "defaultPlan": "Google AI Ultra 20x",
       "dataDate": "2026-09-12~2026-09-27",
       "mix": {
-        "cache": 0.97,
-        "input": 0.025,
+        "cache": 0.94,
+        "input": 0.055,
         "cacheWrite": 0,
         "output": 0.005
       },
@@ -383,11 +383,11 @@
       "sourceModel": "gemini-4",
       "provider": "google",
       "providerName": "Google",
-      "defaultPlan": "Google AI Pro",
-      "dataDate": "2026-11-23",
+      "defaultPlan": "Google AI Ultra 20x",
+      "dataDate": "2026-12-03",
       "mix": {
-        "cache": 0.97,
-        "input": 0.025,
+        "cache": 0.94,
+        "input": 0.055,
         "cacheWrite": 0,
         "output": 0.005
       },
@@ -399,14 +399,14 @@
       },
       "plans": [
         {
-          "id": "Google AI Pro",
-          "feeUsd": 19.99,
+          "id": "Google AI Ultra 20x",
+          "feeUsd": 199.99,
           "confidence": "assumed",
           "periodDays": 28,
-          "usdPerMtok": 0.005284166
+          "usdPerMtok": 0.02919540229885058
         }
       ],
-      "sameAs": "Gemini 3.8 Flash"
+      "sameAs": "Gemini 4 Carbon"
     },
     {
       "family": "claude-opus-5",
@@ -414,7 +414,7 @@
       "provider": "anthropic",
       "providerName": "Anthropic",
       "defaultPlan": "Claude Pro",
-      "dataDate": "2026-09-14~2026-09-22",
+      "dataDate": "2026-10-05",
       "mix": {
         "cache": 0.97,
         "input": 0,
@@ -433,21 +433,21 @@
           "feeUsd": 20,
           "confidence": "high",
           "periodDays": 28,
-          "usdPerMtok": 0.0077249903
+          "usdPerMtok": 0.010664578983994434
         },
         {
           "id": "Claude Ultra",
           "feeUsd": 200,
-          "confidence": "medium",
+          "confidence": "high",
           "periodDays": 28,
-          "usdPerMtok": 0.012738854
+          "usdPerMtok": 0.008871201157742403
         },
         {
           "id": "Claude Max 5x",
           "feeUsd": 100,
-          "confidence": "medium",
+          "confidence": "high",
           "periodDays": 28,
-          "usdPerMtok": 0.012738854
+          "usdPerMtok": 0.008737172177879133
         }
       ]
     },
@@ -457,11 +457,11 @@
       "provider": "anthropic",
       "providerName": "Anthropic",
       "defaultPlan": "Claude Max 5x",
-      "dataDate": "2026-09-04~2026-09-05",
+      "dataDate": "2026-10-05",
       "mix": {
         "cache": 0.97,
-        "input": 0.025,
-        "cacheWrite": 0,
+        "input": 0,
+        "cacheWrite": 0.025,
         "output": 0.005
       },
       "apiPrices": {
@@ -474,16 +474,16 @@
         {
           "id": "Claude Ultra",
           "feeUsd": 200,
-          "confidence": "medium",
+          "confidence": "high",
           "periodDays": 28,
-          "usdPerMtok": 0.05787037
+          "usdPerMtok": 0.032459677419354835
         },
         {
           "id": "Claude Max 5x",
           "feeUsd": 100,
-          "confidence": "low",
+          "confidence": "high",
           "periodDays": 28,
-          "usdPerMtok": 0.05787707
+          "usdPerMtok": 0.03169291338582677
         }
       ]
     },
@@ -493,7 +493,7 @@
       "provider": "anthropic",
       "providerName": "Anthropic",
       "defaultPlan": "Claude Max 5x",
-      "dataDate": "2026-09-29~2026-10-03",
+      "dataDate": "2026-12-03",
       "mix": {
         "cache": 0.97,
         "input": 0,
@@ -510,23 +510,23 @@
         {
           "id": "Claude Max 5x",
           "feeUsd": 100,
-          "confidence": "medium",
+          "confidence": "high",
           "periodDays": 28,
-          "usdPerMtok": 0.0054543471
+          "usdPerMtok": 0.00731239092495637
         },
         {
           "id": "Claude Ultra",
           "feeUsd": 200,
-          "confidence": "medium",
+          "confidence": "high",
           "periodDays": 28,
-          "usdPerMtok": 0.0063415562
+          "usdPerMtok": 0.007150170648464165
         },
         {
           "id": "Claude Pro",
           "feeUsd": 20,
           "confidence": "high",
           "periodDays": 28,
-          "usdPerMtok": 0.0065659882
+          "usdPerMtok": 0.007113752122241087
         },
         {
           "id": "Claude Team Premium",
@@ -871,11 +871,11 @@
       "provider": "anthropic",
       "providerName": "Anthropic",
       "defaultPlan": "Claude Max 5x",
-      "dataDate": "2026-08",
+      "dataDate": "2026-10-05",
       "mix": {
         "cache": 0.97,
-        "input": 0.025,
-        "cacheWrite": 0,
+        "input": 0,
+        "cacheWrite": 0.025,
         "output": 0.005
       },
       "apiPrices": {
@@ -888,16 +888,16 @@
         {
           "id": "Claude Max 5x",
           "feeUsd": 100,
-          "confidence": "low",
+          "confidence": "high",
           "periodDays": 28,
-          "usdPerMtok": 0.05414185
+          "usdPerMtok": 0.032606382978723404
         },
         {
           "id": "Claude Ultra",
           "feeUsd": 200,
-          "confidence": "low",
+          "confidence": "high",
           "periodDays": 28,
-          "usdPerMtok": 0.08280202
+          "usdPerMtok": 0.03251644387863357
         }
       ]
     },
@@ -907,7 +907,7 @@
       "provider": "anthropic",
       "providerName": "Anthropic",
       "defaultPlan": "Claude Max 5x",
-      "dataDate": "2026-12-06~2026-12-08",
+      "dataDate": "2026-12-03",
       "mix": {
         "cache": 0.97,
         "input": 0,
@@ -924,23 +924,23 @@
         {
           "id": "Claude Max 5x",
           "feeUsd": 100,
-          "confidence": "low",
+          "confidence": "high",
           "periodDays": 28,
-          "usdPerMtok": 0.0027271736
+          "usdPerMtok": 0.00497624703087886
         },
         {
           "id": "Claude Ultra",
           "feeUsd": 200,
-          "confidence": "low",
+          "confidence": "high",
           "periodDays": 28,
-          "usdPerMtok": 0.0031707781
+          "usdPerMtok": 0.00490632318501171
         },
         {
           "id": "Claude Pro",
           "feeUsd": 20,
-          "confidence": "medium",
+          "confidence": "high",
           "periodDays": 28,
-          "usdPerMtok": 0.0052273915
+          "usdPerMtok": 0.005000000000000001
         }
       ]
     },
@@ -950,7 +950,7 @@
       "provider": "anthropic",
       "providerName": "Anthropic",
       "defaultPlan": "Claude Max 5x",
-      "dataDate": "2026-09-29~2026-10-03",
+      "dataDate": "2026-12-03",
       "mix": {
         "cache": 0.97,
         "input": 0,
@@ -967,23 +967,23 @@
         {
           "id": "Claude Max 5x",
           "feeUsd": 100,
-          "confidence": "low",
+          "confidence": "high",
           "periodDays": 28,
-          "usdPerMtok": 0.00027929123
+          "usdPerMtok": 0.0003990885416666667
         },
         {
           "id": "Claude Ultra",
           "feeUsd": 200,
-          "confidence": "low",
+          "confidence": "preliminary",
           "periodDays": 28,
-          "usdPerMtok": 0.00032472098
+          "usdPerMtok": 0.0003990885416666667
         },
         {
           "id": "Claude Pro",
           "feeUsd": 20,
-          "confidence": "low",
+          "confidence": "high",
           "periodDays": 28,
-          "usdPerMtok": 0.00033533247
+          "usdPerMtok": 0.00032815845824411133
         }
       ]
     },
@@ -1057,7 +1057,7 @@
       "provider": "openai",
       "providerName": "OpenAI",
       "defaultPlan": "ChatGPT Pro 10x",
-      "dataDate": "2026-11-27",
+      "dataDate": "2026-12-03",
       "mix": {
         "cache": 0.97,
         "input": 0.025,
@@ -1074,30 +1074,30 @@
         {
           "id": "ChatGPT Pro 20x",
           "feeUsd": 200,
-          "usdPerMtok": 0.051462904911180773,
-          "confidence": "medium",
-          "periodDays": 28
+          "confidence": "high",
+          "periodDays": 28,
+          "usdPerMtok": 0.04451977401129944
         },
         {
           "id": "ChatGPT Pro 500",
           "feeUsd": 500,
-          "usdPerMtok": 0.051462904911180773,
-          "confidence": "medium",
-          "periodDays": 28
+          "confidence": "high",
+          "periodDays": 28,
+          "usdPerMtok": 0.04718562874251497
         },
         {
           "id": "ChatGPT Pro 10x",
           "feeUsd": 100,
-          "usdPerMtok": 0.051462904911180773,
           "confidence": "high",
-          "periodDays": 28
+          "periodDays": 28,
+          "usdPerMtok": 0.04477272727272727
         },
         {
           "id": "ChatGPT Plus",
           "feeUsd": 20,
-          "usdPerMtok": 0.10292580982236155,
           "confidence": "medium",
-          "periodDays": 28
+          "periodDays": 28,
+          "usdPerMtok": 0.10292580982236155
         }
       ]
     },
@@ -1107,7 +1107,7 @@
       "provider": "openai",
       "providerName": "OpenAI",
       "defaultPlan": "ChatGPT Pro 10x",
-      "dataDate": "2026-11-27",
+      "dataDate": "2026-12-14",
       "mix": {
         "cache": 0.97,
         "input": 0.025,
@@ -1124,30 +1124,30 @@
         {
           "id": "ChatGPT Pro 500",
           "feeUsd": 500,
-          "usdPerMtok": 0.017154301637060256,
           "confidence": "preliminary",
-          "periodDays": 28
+          "periodDays": 28,
+          "usdPerMtok": 0.015938777400326332
         },
         {
           "id": "ChatGPT Pro 20x",
           "feeUsd": 200,
-          "usdPerMtok": 0.017154301637060256,
-          "confidence": "preliminary",
-          "periodDays": 28
+          "confidence": "high",
+          "periodDays": 28,
+          "usdPerMtok": 0.015038167938931299
         },
         {
           "id": "ChatGPT Pro 10x",
           "feeUsd": 100,
-          "usdPerMtok": 0.017154301637060256,
           "confidence": "preliminary",
-          "periodDays": 28
+          "periodDays": 28,
+          "usdPerMtok": 0.015123726283264187
         },
         {
           "id": "ChatGPT Plus",
           "feeUsd": 20,
-          "usdPerMtok": 0.03430860327412051,
           "confidence": "preliminary",
-          "periodDays": 28
+          "periodDays": 28,
+          "usdPerMtok": 0.03430860327412051
         }
       ]
     },
@@ -1157,7 +1157,7 @@
       "provider": "openai",
       "providerName": "OpenAI",
       "defaultPlan": "ChatGPT Pro 10x",
-      "dataDate": "2026-11-27",
+      "dataDate": "2026-12-03",
       "mix": {
         "cache": 0.97,
         "input": 0.025,
@@ -1174,30 +1174,30 @@
         {
           "id": "ChatGPT Pro 20x",
           "feeUsd": 200,
-          "usdPerMtok": 0.010142092257001648,
-          "confidence": "medium",
-          "periodDays": 28
+          "confidence": "high",
+          "periodDays": 28,
+          "usdPerMtok": 0.008794642857142859
         },
         {
           "id": "ChatGPT Pro 10x",
           "feeUsd": 100,
-          "usdPerMtok": 0.010142092257001648,
           "confidence": "high",
-          "periodDays": 28
+          "periodDays": 28,
+          "usdPerMtok": 0.009036697247706423
         },
         {
           "id": "ChatGPT Pro 500",
           "feeUsd": 500,
-          "usdPerMtok": 0.010142092257001648,
-          "confidence": "medium",
-          "periodDays": 28
+          "confidence": "high",
+          "periodDays": 28,
+          "usdPerMtok": 0.008794642857142859
         },
         {
           "id": "ChatGPT Plus",
           "feeUsd": 20,
-          "usdPerMtok": 0.020284184514003295,
-          "confidence": "medium",
-          "periodDays": 28
+          "confidence": "high",
+          "periodDays": 28,
+          "usdPerMtok": 0.02118279569892473
         }
       ]
     },
@@ -1207,7 +1207,7 @@
       "provider": "anthropic",
       "providerName": "Anthropic",
       "defaultPlan": "Claude Ultra",
-      "dataDate": "2026-11-11",
+      "dataDate": "2026-12-03",
       "apiPrices": {
         "input": 8,
         "output": 40
@@ -1216,9 +1216,17 @@
         {
           "id": "Claude Ultra",
           "feeUsd": 200,
-          "confidence": "medium",
+          "confidence": "high",
           "periodDays": 28,
-          "apiRatio": 0.0367281045,
+          "apiRatio": 0.04065040650406504,
+          "reading": "Shared limit"
+        },
+        {
+          "id": "Claude Max 5x",
+          "feeUsd": 100,
+          "confidence": "high",
+          "periodDays": 28,
+          "apiRatio": 0.04065040650406504,
           "reading": "Shared limit"
         }
       ]
@@ -1229,11 +1237,10 @@
       "provider": "google",
       "providerName": "Google",
       "defaultPlan": "Google AI Pro",
-      "dataDate": "2026-11-23",
-      "sameAs": "Gemini 3.8 Flash",
+      "dataDate": "2026-12-03",
       "mix": {
-        "cache": 0.97,
-        "input": 0.025,
+        "cache": 0.94,
+        "input": 0.055,
         "output": 0.005,
         "cacheWrite": 0
       },
@@ -1247,9 +1254,23 @@
         {
           "id": "Google AI Pro",
           "feeUsd": 19.99,
-          "confidence": "assumed",
+          "confidence": "high",
           "periodDays": 28,
-          "usdPerMtok": 0.005284166
+          "usdPerMtok": 0.05839080459770116
+        },
+        {
+          "id": "Google AI Ultra 20x",
+          "feeUsd": 199.99,
+          "confidence": "high",
+          "periodDays": 28,
+          "usdPerMtok": 0.02919540229885058
+        },
+        {
+          "id": "Google AI Ultra 5x",
+          "feeUsd": 99.99,
+          "confidence": "high",
+          "periodDays": 28,
+          "usdPerMtok": 0.05839080459770116
         }
       ]
     },
@@ -1259,11 +1280,10 @@
       "provider": "google",
       "providerName": "Google",
       "defaultPlan": "Google AI Pro",
-      "dataDate": "2026-11-16",
-      "sameAs": "Gemini 3.8 Flash",
+      "dataDate": "2026-12-03",
       "mix": {
-        "cache": 0.97,
-        "input": 0.025,
+        "cache": 0.94,
+        "input": 0.055,
         "output": 0.005,
         "cacheWrite": 0
       },
@@ -1277,9 +1297,23 @@
         {
           "id": "Google AI Pro",
           "feeUsd": 19.99,
-          "usdPerMtok": 0.005284166,
-          "confidence": "assumed",
-          "periodDays": 28
+          "confidence": "high",
+          "periodDays": 28,
+          "usdPerMtok": 0.007298850574712643
+        },
+        {
+          "id": "Google AI Ultra 20x",
+          "feeUsd": 199.99,
+          "confidence": "high",
+          "periodDays": 28,
+          "usdPerMtok": 0.0036494252873563214
+        },
+        {
+          "id": "Google AI Ultra 5x",
+          "feeUsd": 99.99,
+          "confidence": "high",
+          "periodDays": 28,
+          "usdPerMtok": 0.007298850574712643
         }
       ]
     },
@@ -1289,10 +1323,10 @@
       "provider": "google",
       "providerName": "Google",
       "defaultPlan": "Google AI Ultra 20x",
-      "dataDate": "2026-11-18",
+      "dataDate": "2026-12-03",
       "mix": {
-        "cache": 0.97,
-        "input": 0.025,
+        "cache": 0.94,
+        "input": 0.055,
         "cacheWrite": 0,
         "output": 0.005
       },
@@ -1306,23 +1340,23 @@
         {
           "id": "Google AI Ultra 20x",
           "feeUsd": 199.99,
-          "confidence": "preliminary",
+          "confidence": "high",
           "periodDays": 28,
-          "usdPerMtok": 0.006151503724807179
+          "usdPerMtok": 0.007298850574712643
         },
         {
           "id": "Google AI Ultra 5x",
           "feeUsd": 99.99,
-          "confidence": "preliminary",
+          "confidence": "high",
           "periodDays": 28,
-          "usdPerMtok": 0.012302392268482818
+          "usdPerMtok": 0.014597701149425286
         },
         {
           "id": "Google AI Pro",
           "feeUsd": 19.99,
-          "confidence": "preliminary",
+          "confidence": "high",
           "periodDays": 28,
-          "usdPerMtok": 0.014223360783698753
+          "usdPerMtok": 0.014597701149425286
         }
       ]
     }
@@ -1990,6 +2024,13 @@
           "scope": "all",
           "source": "https://x.com/thsottiaux/status/2131602423676641488",
           "providerConfirmed": true
+        },
+        {
+          "at": "2026-12-14T18:16:54.779Z",
+          "kind": "reset",
+          "scope": "all",
+          "source": "https://x.com/thsottiaux/status/2132540349994438860",
+          "providerConfirmed": false
         }
       ]
     }
