@@ -676,3 +676,20 @@ test('compare keeps each effort with its model when swapping, sharing, and compa
   await expect(timeChart.locator('svg path')).toHaveCount(1);
   await expect(timeChart.getByText('Medium')).toHaveCount(0);
 });
+
+test('open models chart labels never overlap at any tier, on desktop or phone', async ({ page }) => {
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/?page=open-models');
+    for (const tier of ['All', '24 GB', '16 GB']) {
+      await page.getByRole('group', { name: 'VRAM tier' }).getByRole('button', { name: tier, exact: true }).click();
+      const overlaps = await page.locator('#open-models-workspace .om-label').evaluateAll((groups) => {
+        const boxes = groups.flatMap((group) => [...(group.tagName === 'text' ? [group] : group.querySelectorAll('text'))])
+          .map((text) => text.getBoundingClientRect());
+        return boxes.filter((a, i) => boxes.some((b, j) => j > i && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)).length;
+      });
+      expect(overlaps, `${tier} at ${width}px`).toBe(0);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+});

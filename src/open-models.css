@@ -1,0 +1,43 @@
+@import 'tailwindcss/theme.css' layer(theme);
+@import './tailwind-config.css';
+@import 'tailwindcss/utilities.css' layer(utilities) source(none);
+@source './OpenModels.tsx';
+
+/* Open models: Bob's BBW scatter and BBC run chart. */
+.open-models-workspace {
+  --tier-24gb: var(--accent);
+  --tier-16gb: #c27a0c;
+  --tier-cloud: #138a72;
+  overflow: hidden;
+  box-shadow: 0 1px 3px #101c3510, 0 0 0 1px var(--line);
+}
+:root[data-theme='dark'] .open-models-workspace {
+  --tier-16gb: #eda646;
+  --tier-cloud: #46c4a5;
+}
+
+/* The stage is measured, so its height must not depend on the chart inside it. */
+.om-stage { position: relative; height: 400px; margin-top: 14px; }
+.om-stage-bbc { height: 380px; }
+.om-stage > svg { position: absolute; inset: 0; display: block; overflow: visible; }
+
+/* Halo keeps labels readable where they cross gridlines and frontier lines. */
+.om-label, .om-label text { font-size: 12px; fill: var(--fg); paint-order: stroke; stroke: var(--panel); stroke-width: 3px; stroke-linejoin: round; }
+
+.om-key { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; padding-top: 10px; font-size: 12px; line-height: 18px; color: var(--fg-2); }
+.om-key span { display: flex; align-items: center; gap: 6px; }
+.om-key span::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--c); }
+.om-key .om-key-square::before { border-radius: 2px; }
+.om-key .om-key-open::before { box-sizing: border-box; background: none; border: 2px solid var(--fg-3); }
+
+.om-legend { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 2px 16px; margin: 10px 0 0; padding: 0; list-style: none; font-size: 12.5px; line-height: 20px; }
+.om-legend li::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: var(--c); vertical-align: 0; }
+.om-legend b { font-weight: 650; font-variant-numeric: tabular-nums; }
+.om-legend span { color: var(--fg-2); }
+
+.om-note { margin: 10px 0 0; font-size: 12px; line-height: 18px; color: var(--fg-3); text-wrap: pretty; }
+
+@media (width <= 600px) {
+  .om-stage { height: 320px; }
+  .om-stage-bbc { height: 300px; }
+}
