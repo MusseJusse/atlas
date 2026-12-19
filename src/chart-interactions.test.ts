@@ -15,7 +15,7 @@ it('shares preview and pin precedence with keyed efficiency records', () => {
 });
 
 it('lets a visible hover replace a filtered pin and restores the pin when re-enabled', () => {
-  const selected = ['claude-fable-5-1', 'gpt-6-1-sol'];
+  const selected = ['claude-fable-5-2', 'gpt-6-2-sol'];
   const rows = scatterRows(visibleModels(selected, []), 'cost', false);
   const pin = rows.find((row) => row.family === selected[0])!;
   const hover = rows.find((row) => row.family === selected[1])!;
@@ -31,10 +31,10 @@ it('lets a visible hover replace a filtered pin and restores the pin when re-ena
 });
 
 it('resolves bar pins and previews after reasoning filters change', () => {
-  const rows = visibleModels(['claude-fable-5-1'], []).filter((row) => row.intelligence !== null);
+  const rows = visibleModels(['claude-fable-5-2'], []).filter((row) => row.intelligence !== null);
   const pin = rows.find((row) => row.effort === 'high')!;
   const hover = rows.find((row) => row.effort !== pin.effort)!;
-  const filtered = visibleModels(['claude-fable-5-1'], [pin.effort])
+  const filtered = visibleModels(['claude-fable-5-2'], [pin.effort])
     .filter((row) => row.intelligence !== null);
   expect(resolveChartInteraction(filtered, pin.id, hover.id)).toEqual({
     pinned: null,

@@ -1,9 +1,9 @@
 {
-  "capturedAt": "2026-12-18T11:27:32.812Z",
-  "sourceGeneratedAt": "2026-12-18T09:41:16.199Z",
+  "capturedAt": "2026-12-19T01:08:45.554Z",
+  "sourceGeneratedAt": "2026-12-18T22:41:08.982Z",
   "source": "https://mypriors.com/api/snapshot?view=core",
-  "sourceHash": "4bb8e63444b9602d9aff47a47e7d000c6639b56a2368547b14e877842e58ec48",
-  "benchmarkSourceHash": "513f30da3e8c34313b921a7d88bed642abd97f8f9ca1df05df1bdb2c67fd3ef9",
+  "sourceHash": "a813718290def932ba9c8cd55995055262866e46343b23be199278b1ce0e87d8",
+  "benchmarkSourceHash": "48d1319b15c200f36a6b280845197d1c0f65032d9263cca1446c1c3ae9cc5dd5",
   "methodology": "https://github.com/Fei2411/real-api-pricing/blob/main/CONVENTIONS.md",
   "models": [
     {
@@ -1359,6 +1359,50 @@
           "usdPerMtok": 0.014597701149425286
         }
       ]
+    },
+    {
+      "family": "gemini-helium",
+      "sourceModel": "gemini-4-helium",
+      "provider": "google",
+      "providerName": "Google",
+      "defaultPlan": "Google AI Ultra 20x",
+      "dataDate": "2026-12-18",
+      "mix": {
+        "cache": 0.94,
+        "input": 0.055,
+        "output": 0.005,
+        "cacheWrite": 0
+      },
+      "apiPrices": {
+        "input": 1.5,
+        "output": 7.5,
+        "cached": 0.075,
+        "cacheWrite": 1.875
+      },
+      "plans": [
+        {
+          "id": "Google AI Ultra 20x",
+          "feeUsd": 199.99,
+          "confidence": "preliminary",
+          "periodDays": 28,
+          "usdPerMtok": 0.0036494252873563214
+        },
+        {
+          "id": "Google AI Ultra 5x",
+          "feeUsd": 99.99,
+          "confidence": "preliminary",
+          "periodDays": 28,
+          "usdPerMtok": 0.007298850574712643
+        },
+        {
+          "id": "Google AI Pro",
+          "feeUsd": 19.99,
+          "confidence": "preliminary",
+          "periodDays": 28,
+          "usdPerMtok": 0.007298850574712643
+        }
+      ],
+      "sameAs": "Gemini 4 Hydrogen"
     }
   ],
   "resets": [

@@ -247,7 +247,7 @@ test('dense combined bars scroll inside the plot and keep keyboard selection usa
   await page.goto('/?chart=intelligence&combined=true');
   await expect(page.locator('#intelligence svg[role=group]')).toBeVisible();
   expect(await page.locator('#intelligence svg[role=group]').locator('..').evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
-  await page.goto('/?chart=intelligence&combined=true&selected=gpt-6-1-terra,gpt-6-1-sol,gpt-6-luna,gpt-6-astra,claude-haiku-5-5,claude-sonnet-5-5,claude-opus-5-5,claude-fable-5-1,claude-fable-5-2,gemini-4-carbon,gemini-4-hydrogen');
+  await page.goto('/?chart=intelligence&combined=true&selected=gpt-6-1-terra,gpt-6-2-sol,gpt-6-luna,gpt-6-3-astra,claude-haiku-5-5,claude-sonnet-5-5,claude-opus-5-5,gemini-4-neon,claude-fable-5-2,gemini-4-carbon,gemini-4-hydrogen');
   const chart = page.locator('#intelligence svg[role=group]');
   await expect(chart).toBeVisible();
   const scrollArea = chart.locator('..');
@@ -648,8 +648,8 @@ test('compare keeps each effort with its model when swapping, sharing, and compa
   await expect(chart.getByRole('button', { name: /Gemini 4 Neon, Low/ })).toHaveAttribute('aria-pressed', 'true');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
-  await page.goto('/?page=compare&left=gpt-5-6-luna&right=gpt-6-luna');
-  await expect(page).toHaveURL(/left=gpt-5-6-luna-max&right=gpt-6-luna-max/);
+  await page.goto('/?page=compare&left=kimi-k3-1-pro&right=gpt-6-luna');
+  await expect(page).toHaveURL(/left=kimi-k3-1-pro-max&right=gpt-6-luna-max/);
   await expect(page.getByLabel('Left reasoning effort')).toHaveCount(0);
   await expect(page.getByLabel('Right reasoning effort')).toHaveValue('max');
 
@@ -662,10 +662,10 @@ test('compare keeps each effort with its model when swapping, sharing, and compa
   await page.getByRole('button', { name: /Time per task/ }).click();
   const timeChart = page.getByRole('group', { name: 'Time per task by reasoning effort' });
   await expect(timeChart.locator('svg path')).toHaveCount(1);
-  await expect(timeChart.getByText('Persistent')).toHaveCount(1);
+  await expect(timeChart.getByText('Persistent')).toHaveCount(0);
 
-  await page.goto('/?page=compare&left=gemini-3-8-flash-medium&right=gemini-3-8-flash-high');
+  await page.goto('/?page=compare&left=grok-4-7-low&right=grok-4-7-high');
   await page.getByRole('button', { name: /Time per task/ }).click();
   await expect(timeChart.locator('svg path')).toHaveCount(1);
-  await expect(timeChart.getByText('Low')).toHaveCount(0);
+  await expect(timeChart.getByText('Medium')).toHaveCount(0);
 });

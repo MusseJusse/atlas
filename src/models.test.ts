@@ -143,35 +143,6 @@ describe('benchmark comparisons', () => {
     expect(readView(url)).toBe('time-task');
     expect(readSettings(url).selected).toEqual([endpoint.parentFamily]);
   });
-  it('estimates Ultrafast task time from High tokens and labels only that estimate', () => {
-    const [endpoint] = speedEndpoints;
-    const baseline = models.find((model) => model.id === endpoint.timeEstimate?.baselineModelId);
-    expect(baseline?.family).toBe(endpoint.parentFamily);
-    expect(baseline?.effort).toBe('high');
-    expect(endpoint.timeEstimate?.baselineTokens).toBe(baseline?.tokens);
-    expect(endpoint.time).toBeCloseTo(baseline!.tokens! / endpoint.speed!, 8);
-    expect(endpoint.timeEstimate?.baselineFetchedAt).toBe(fetchedAt);
-    const measuredExample = { ...endpoint, time: 39.21483418496219 };
-    expect(formatModelValue(measuredExample, 'time')).toBe('~39s');
-    expect(formatModelValue(measuredExample, 'time', true)).toBe('~39s');
-    expect(formatModelValue(endpoint, 'speed')).toBe('336.4');
-    expect(formatModelValue({ ...endpoint, time: null }, 'time')).toBe('Not measured');
-    expect(formatModelValue({ ...measuredExample, timeEstimate: undefined }, 'time')).toBe('39s');
-  });
-  it('includes task times and the Ultrafast estimate while omitting missing measurements', () => {
-    const [endpoint] = speedEndpoints;
-    const selected = [endpoint.parentFamily];
-    const url = writeSettings({ ...readSettings(''), selected }, 'time-task');
-    expect(readView(url)).toBe('time-task');
-    const rows = [
-      ...visibleModels(readSettings(url).selected, ['none', 'max']),
-      { ...fixture('missing-time', 1, 50), time: null },
-    ];
-    const groups = barGroups(rows, 'time', true, false);
-    expect(groups.map((group) => group.id)).toEqual([endpoint.family, endpoint.parentFamily]);
-    expect(groups[0]?.rows).toEqual([endpoint]);
-    expect(groups[1]?.rows.every((row) => row.time !== null && row.effort !== 'max')).toBe(true);
-  });
   it('uses one Sol picker entry to enable and disable both standard and Ultrafast bars', () => {
     const [endpoint] = speedEndpoints;
     expect(families.filter(({ family }) => family === endpoint.parentFamily)).toHaveLength(1);

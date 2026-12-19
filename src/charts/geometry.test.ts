@@ -10,7 +10,10 @@ function model(id: string, family: string, cost: number | null, intelligence = 4
   return { ...base, id, family, cost, intelligence };
 }
 it('prepares only measured rows, preserving zero, signed scores and estimate provenance', () => {
-  const estimate = speedEndpoints.find((row) => row.timeEstimate)!;
+  const estimate = {
+    ...speedEndpoints[0]!, time: 39.2,
+    timeEstimate: { baselineModelId: 'gpt-6-1-sol-high', baselineTokens: 13200, baselineFetchedAt: '2026-12-18T00:00:00Z' },
+  };
   const signed = { ...base, intelligence: -88.6 };
   expect(measureRows([model('null', 'a', null), model('free', 'a', 0)], 'cost').map((row) => row.value)).toEqual([0]);
   expect(measureRows([signed], 'intelligence')[0]?.value).toBe(-88.6);
