@@ -8,4 +8,5 @@ export const defaultSelected = [
   'claude-opus-5-5',
   'claude-fable-5-2',
   'gemini-4-neon',
+  'gemini-helium',
 ];

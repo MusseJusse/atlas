@@ -142,7 +142,7 @@ it('reserves distinct reasoning targets when grouped charts need horizontal scro
 });
 
 
-it('fits the default four-effort selection without an arbitrary column floor', () => {
+it('fits nine families with four efforts each without an arbitrary column floor', () => {
   const rows = Array.from({ length: 9 }, (_, family) => Array.from({ length: 4 }, (_, effortOrder) => ({
     ...base, family: `${family}`, id: `${family}-${effortOrder}`, effortOrder,
   }))).flat();
@@ -153,7 +153,7 @@ it('scrolls separate bars only when captions would no longer fit, as with the Al
   const selection = (families: number) => measureRows(Array.from({ length: families }, (_, family) => Array.from({ length: 4 }, (_, effortOrder) => ({
     ...base, family: `${family}`, id: `${family}-${effortOrder}`, effortOrder, intelligence: effortOrder + 1,
   }))).flat(), 'intelligence');
-  // The default nine-model selection stays unscrolled in the narrowest desktop plot, at a 901px viewport.
+  // A nine-model selection stays unscrolled in the narrowest desktop plot, at a 901px viewport.
   expect(separateBarWidth(selection(9), 577, true)).toBe(577);
   const all = selection(34);
   const width = separateBarWidth(all, 1100, true);

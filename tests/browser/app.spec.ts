@@ -145,8 +145,10 @@ test('the model picker opens from its button or the slash key and closes outside
   await page.keyboard.press('/');
   await expect(picker).toBeVisible();
   await expect(picker.getByRole('searchbox', { name: 'Search models' })).toBeFocused();
-  await picker.getByRole('button', { name: /Gemini 4 Neon/ }).click();
-  await expect(page.locator('button[aria-controls="model-filters"]:visible')).toContainText('8 models');
+  const helium = picker.locator('[data-section="Frontier"]').getByRole('button', { name: /Gemini Helium/ });
+  await expect(helium).toHaveAttribute('aria-pressed', 'true');
+  await helium.click();
+  await expect(page.locator('button[aria-controls="model-filters"]:visible')).toContainText('9 models');
   // The click that closes the picker must not also flip the control under it.
   const frontier = page.getByRole('button', { name: 'Frontier', exact: true });
   const box = (await frontier.boundingBox())!;
@@ -187,7 +189,7 @@ test('phones search models from a field and change chart settings in a sheet', a
   await expect(picker.getByRole('group', { name: 'Model selection' })).toHaveCount(0);
   await picker.getByRole('button', { name: /Gemini 4 Carbon/ }).click();
   await picker.getByRole('button', { name: 'Done', exact: true }).click();
-  await expect(field).toContainText('10 selected');
+  await expect(field).toContainText('11 selected');
   await expect(field).toBeFocused();
 
   await page.getByRole('button', { name: 'Chart settings' }).filter({ visible: true }).click();
@@ -244,10 +246,11 @@ test('desktop efficiency rows expand without clipping inside the sheet', async (
 
 test('dense combined bars scroll inside the plot and keep keyboard selection usable', async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 900 });
-  await page.goto('/?chart=intelligence&combined=true');
+  const selection = 'gpt-6-1-terra,gpt-6-2-sol,gpt-6-luna,gpt-6-3-astra,claude-haiku-5-5,claude-sonnet-5-5,claude-opus-5-5,gemini-4-neon,claude-fable-5-2';
+  await page.goto(`/?chart=intelligence&combined=true&selected=${selection}`);
   await expect(page.locator('#intelligence svg[role=group]')).toBeVisible();
   expect(await page.locator('#intelligence svg[role=group]').locator('..').evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
-  await page.goto('/?chart=intelligence&combined=true&selected=gpt-6-1-terra,gpt-6-2-sol,gpt-6-luna,gpt-6-3-astra,claude-haiku-5-5,claude-sonnet-5-5,claude-opus-5-5,gemini-4-neon,claude-fable-5-2,gemini-4-carbon,gemini-4-hydrogen');
+  await page.goto(`/?chart=intelligence&combined=true&selected=${selection},gemini-4-carbon,gemini-4-hydrogen`);
   const chart = page.locator('#intelligence svg[role=group]');
   await expect(chart).toBeVisible();
   const scrollArea = chart.locator('..');
