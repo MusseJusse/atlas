@@ -10,7 +10,10 @@ function model(id: string, family: string, cost: number | null, intelligence = 4
   return { ...base, id, family, cost, intelligence };
 }
 it('prepares only measured rows, preserving zero, signed scores and estimate provenance', () => {
-  const estimate = speedEndpoints.find((row) => row.timeEstimate)!;
+  const estimate = {
+    ...speedEndpoints[0]!, time: 39.2,
+    timeEstimate: { baselineModelId: 'gpt-6-1-sol-high', baselineTokens: 13200, baselineFetchedAt: '2026-12-18T00:00:00Z' },
+  };
   const signed = { ...base, intelligence: -88.6 };
   expect(measureRows([model('null', 'a', null), model('free', 'a', 0)], 'cost').map((row) => row.value)).toEqual([0]);
   expect(measureRows([signed], 'intelligence')[0]?.value).toBe(-88.6);
@@ -128,29 +131,25 @@ it('combines endpoints rather than summing and preserves signed, tied and non-mo
   expect(separate.positioned).toHaveLength(rows.length);
 });
 
-it('reserves distinct reasoning targets when grouped charts need horizontal scrolling', () => {
-  const rows = measureRows(Array.from({ length: 30 }, (_, family) =>
-    Array.from({ length: 7 }, (_, effortOrder) => ({ ...base, id: `${family}-${effortOrder}`, family: `${family}`, effortOrder, intelligence: effortOrder })),
+it('fits ten combined columns at the smallest desktop width, including a fifth effort', () => {
+  const rows = measureRows(Array.from({ length: 10 }, (_, family) =>
+    Array.from({ length: family === 0 ? 5 : 4 }, (_, effortOrder) => ({
+      ...base, id: `${family}-${effortOrder}`, family: String(family), effortOrder, intelligence: effortOrder + 1,
+    })),
   ).flat(), 'intelligence');
-  const width = combinedBarWidth(rows, 640);
-  expect(width).toBeGreaterThan(640);
+  const width = combinedBarWidth(rows, 537);
+  expect(width).toBe(537);
   const { positioned } = barGeometry(rows, 'intelligence', width, 640, true, false, true);
-  expect(positioned.every((group) => group.barWidth / group.rows.length >= 12)).toBe(true);
-});
-
-
-it('fits the default four-effort selection without an arbitrary column floor', () => {
-  const rows = Array.from({ length: 9 }, (_, family) => Array.from({ length: 4 }, (_, effortOrder) => ({
-    ...base, family: `${family}`, id: `${family}-${effortOrder}`, effortOrder,
-  }))).flat();
-  expect(combinedBarWidth(rows, 680)).toBe(680);
+  expect(positioned).toHaveLength(10);
+  expect(positioned.flatMap((group) => group.bars)).toHaveLength(rows.length);
+  expect(positioned.every((group) => group.barWidth >= 30 && group.barWidth < group.groupWidth)).toBe(true);
 });
 
 it('scrolls separate bars only when captions would no longer fit, as with the All preset', () => {
   const selection = (families: number) => measureRows(Array.from({ length: families }, (_, family) => Array.from({ length: 4 }, (_, effortOrder) => ({
     ...base, family: `${family}`, id: `${family}-${effortOrder}`, effortOrder, intelligence: effortOrder + 1,
   }))).flat(), 'intelligence');
-  // The default nine-model selection stays unscrolled in the narrowest desktop plot, at a 901px viewport.
+  // A nine-model selection stays unscrolled in the narrowest desktop plot, at a 901px viewport.
   expect(separateBarWidth(selection(9), 577, true)).toBe(577);
   const all = selection(34);
   const width = separateBarWidth(all, 1100, true);

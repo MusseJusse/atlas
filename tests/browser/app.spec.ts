@@ -145,8 +145,10 @@ test('the model picker opens from its button or the slash key and closes outside
   await page.keyboard.press('/');
   await expect(picker).toBeVisible();
   await expect(picker.getByRole('searchbox', { name: 'Search models' })).toBeFocused();
-  await picker.getByRole('button', { name: /Gemini 4 Neon/ }).click();
-  await expect(page.locator('button[aria-controls="model-filters"]:visible')).toContainText('8 models');
+  const helium = picker.locator('[data-section="Frontier"]').getByRole('button', { name: /Gemini Helium/ });
+  await expect(helium).toHaveAttribute('aria-pressed', 'true');
+  await helium.click();
+  await expect(page.locator('button[aria-controls="model-filters"]:visible')).toContainText('9 models');
   // The click that closes the picker must not also flip the control under it.
   const frontier = page.getByRole('button', { name: 'Frontier', exact: true });
   const box = (await frontier.boundingBox())!;
@@ -187,7 +189,7 @@ test('phones search models from a field and change chart settings in a sheet', a
   await expect(picker.getByRole('group', { name: 'Model selection' })).toHaveCount(0);
   await picker.getByRole('button', { name: /Gemini 4 Carbon/ }).click();
   await picker.getByRole('button', { name: 'Done', exact: true }).click();
-  await expect(field).toContainText('10 selected');
+  await expect(field).toContainText('11 selected');
   await expect(field).toBeFocused();
 
   await page.getByRole('button', { name: 'Chart settings' }).filter({ visible: true }).click();
@@ -242,15 +244,19 @@ test('desktop efficiency rows expand without clipping inside the sheet', async (
   expect(clipped).toBe(false);
 });
 
-test('dense combined bars scroll inside the plot and keep keyboard selection usable', async ({ page }) => {
-  await page.setViewportSize({ width: 800, height: 900 });
+test('combined bars fit the defaults and keep keyboard selection usable when more models scroll', async ({ page }) => {
+  await page.setViewportSize({ width: 601, height: 900 });
   await page.goto('/?chart=intelligence&combined=true');
-  await expect(page.locator('#intelligence svg[role=group]')).toBeVisible();
-  expect(await page.locator('#intelligence svg[role=group]').locator('..').evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
-  await page.goto('/?chart=intelligence&combined=true&selected=gpt-6-1-terra,gpt-6-1-sol,gpt-6-luna,gpt-6-astra,claude-haiku-5-5,claude-sonnet-5-5,claude-opus-5-5,claude-fable-5-1,claude-fable-5-2,gemini-4-carbon,gemini-4-hydrogen');
   const chart = page.locator('#intelligence svg[role=group]');
-  await expect(chart).toBeVisible();
   const scrollArea = chart.locator('..');
+  const families = chart.locator('[data-bar-family]');
+  await expect(families).toHaveCount(10);
+  await expect(chart.locator('[data-bar-family="gemini-helium"] [data-bar-segment]')).toHaveCount(5);
+  expect(await scrollArea.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+
+  const selection = await families.evaluateAll((groups) => groups.map((group) => group.getAttribute('data-bar-family')).join(','));
+  await page.goto(`/?chart=intelligence&combined=true&selected=${selection},gemini-4-carbon,gemini-4-hydrogen`);
+  await expect(families).toHaveCount(12);
   expect(await scrollArea.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
   const axis = page.locator('#intelligence [data-fixed-bar-axis]');
   const axisX = (await axis.boundingBox())!.x;
@@ -348,6 +354,7 @@ test('score rows pin the same point across layouts and restore focus on close', 
   await expect(details).toContainText(score);
   const endpoint = curve.locator('[data-point]').last();
   await expect(endpoint).toHaveAttribute('aria-pressed', 'true');
+  await expect(details).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(row).toBeFocused();
 
@@ -648,8 +655,8 @@ test('compare keeps each effort with its model when swapping, sharing, and compa
   await expect(chart.getByRole('button', { name: /Gemini 4 Neon, Low/ })).toHaveAttribute('aria-pressed', 'true');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
-  await page.goto('/?page=compare&left=gpt-5-6-luna&right=gpt-6-luna');
-  await expect(page).toHaveURL(/left=gpt-5-6-luna-max&right=gpt-6-luna-max/);
+  await page.goto('/?page=compare&left=kimi-k3-1-pro&right=gpt-6-luna');
+  await expect(page).toHaveURL(/left=kimi-k3-1-pro-max&right=gpt-6-luna-max/);
   await expect(page.getByLabel('Left reasoning effort')).toHaveCount(0);
   await expect(page.getByLabel('Right reasoning effort')).toHaveValue('max');
 
@@ -662,10 +669,10 @@ test('compare keeps each effort with its model when swapping, sharing, and compa
   await page.getByRole('button', { name: /Time per task/ }).click();
   const timeChart = page.getByRole('group', { name: 'Time per task by reasoning effort' });
   await expect(timeChart.locator('svg path')).toHaveCount(1);
-  await expect(timeChart.getByText('Persistent')).toHaveCount(1);
+  await expect(timeChart.getByText('Persistent')).toHaveCount(0);
 
-  await page.goto('/?page=compare&left=gemini-3-8-flash-medium&right=gemini-3-8-flash-high');
+  await page.goto('/?page=compare&left=grok-4-7-low&right=grok-4-7-high');
   await page.getByRole('button', { name: /Time per task/ }).click();
   await expect(timeChart.locator('svg path')).toHaveCount(1);
-  await expect(timeChart.getByText('Low')).toHaveCount(0);
+  await expect(timeChart.getByText('Medium')).toHaveCount(0);
 });

@@ -6,6 +6,7 @@ it('shows the default selection in Frontier and Grok in Notable', () => {
   const [frontier, notable] = curatedSections;
   expect(defaultSelected).toContain('claude-sonnet-5-5');
   expect(defaultSelected).toContain('gemini-4-neon');
+  expect(defaultSelected).toContain('gemini-helium');
   expect(frontier.items.map((item) => item.family)).toEqual(defaultSelected);
   expect(notable.items.map((item) => item.family)).toContain('grok-4-7');
 });

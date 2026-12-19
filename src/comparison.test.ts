@@ -28,8 +28,8 @@ it('excludes speed-only families and falls back to the nearest measured effort',
   expect(choices.every((model) => variants(model).every((row) => row.intelligence !== null))).toBe(true);
   expect(choices.some((model) => model.family === 'claude-opus-4-6')).toBe(false);
 
-  const opus5 = choices.find((model) => model.family === 'claude-opus-5')!;
-  expect(chooseEffort(opus5, 'high').effort).toBe('max');
+  const kimi = choices.find((model) => model.family === 'kimi-k3-1-pro')!;
+  expect(chooseEffort(kimi, 'high').effort).toBe('max');
   const neon = choices.find((model) => model.family === 'gemini-4-neon')!;
   expect(chooseEffort(neon, 'max').effort).toBe('xhigh');
 });
@@ -44,13 +44,13 @@ it('matches search queries even without punctuation', () => {
 });
 
 it('always includes the reasoning effort suffix and allows comparing one family across two efforts', () => {
-  const pair = readPair('?page=compare&left=gpt-5-6-luna-max&right=gpt-6-luna-max');
+  const pair = readPair('?page=compare&left=kimi-k3-1-pro-max&right=gpt-6-luna-max');
   expect(pair.map((model) => [model.family, model.effort])).toEqual([
-    ['gpt-5-6-luna', 'max'],
+    ['kimi-k3-1-pro', 'max'],
     ['gpt-6-luna', 'max'],
   ]);
-  expect(writePairUrl('https://atlas.example/?page=compare&left=gpt-5-6-luna&right=gpt-6-luna', pair).search).toBe(
-    '?page=compare&left=gpt-5-6-luna-max&right=gpt-6-luna-max',
+  expect(writePairUrl('https://atlas.example/?page=compare&left=kimi-k3-1-pro&right=gpt-6-luna', pair).search).toBe(
+    '?page=compare&left=kimi-k3-1-pro-max&right=gpt-6-luna-max',
   );
 
   const sameModel = readPair('?page=compare&left=gpt-6-3-astra-medium&right=gpt-6-3-astra-max');
@@ -65,8 +65,8 @@ it('supports legacy variant ids, unmeasured effort fallbacks, and single-side pa
     ['gpt-6-3-astra', 'medium'],
     ['gemini-4-neon', 'xhigh'],
   ]);
-  expect(readPair('?page=compare&left=gpt-5-6-luna-high&right=gpt-6-luna').map((m) => [m.family, m.effort])).toEqual([
-    ['gpt-5-6-luna', 'max'],
+  expect(readPair('?page=compare&left=kimi-k3-1-pro-high&right=gpt-6-luna').map((m) => [m.family, m.effort])).toEqual([
+    ['kimi-k3-1-pro', 'max'],
     ['gpt-6-luna', 'max'],
   ]);
   expect(readPair('?page=compare&right=gpt-6-3-astra-low').map((m) => [m.family, m.effort])).toEqual([

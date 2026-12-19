@@ -139,9 +139,10 @@ const BarGroup = memo(function BarGroup({
         const effortMark =
           row.effort === 'max' ? 'Mx' : row.effortLabel.charAt(0).toUpperCase();
         const fullEffort = row.effortLabel;
-        const abbreviatedEffort = fullEffort === 'medium' ? 'med' : effortMark;
-        const effortLabel = fullEffort.length * 7 + 16 <= group.barWidth ? fullEffort : abbreviatedEffort;
-        const showEffort = combined && segmentHeight >= 28 && effortLabel.length * 7 + 16 <= group.barWidth;
+        const abbreviatedEffort = fullEffort === 'medium' ? 'med' : fullEffort === 'minimal' ? 'min' : effortMark;
+        const availableTextWidth = group.barWidth - 8;
+        const effortLabel = fullEffort.length * 7 <= availableTextWidth ? fullEffort : abbreviatedEffort;
+        const showEffort = combined && segmentHeight >= 28 && effortLabel.length * 7 <= availableTextWidth;
         const visibleLabel = !combined && group.barWidth > 6 ? `${effortMark}${text}, ` : '';
         const color = modelColor(row);
         return (

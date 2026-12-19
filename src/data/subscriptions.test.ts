@@ -14,13 +14,13 @@ it('validates the captured source and named default plans', () => {
 
 const settings = { ...defaults, pricingMode: 'subscription' as const };
 // Exercise a matching capture independently of the live benchmark snapshot.
-const captured = subscriptionSource.models.find((model) => model.family === 'gpt-6-1-sol')!;
-const sol = { ...models.find((model) => model.id === 'gpt-6-1-sol-xhigh')!,
+const captured = subscriptionSource.models.find((model) => model.family === 'gpt-6-2-sol')!;
+const sol = { ...models.find((model) => model.id === 'gpt-6-2-sol-xhigh')!,
   inputPrice: captured.apiPrices.input, outputPrice: captured.apiPrices.output };
 
 it('uses the exact external mix and selected plan without rounding or mutating measured values', () => {
   const data = captured;
-  if (!('mix' in data)) throw new Error('Expected a token-price estimate for GPT-6.1 Sol.');
+  if (!('mix' in data)) throw new Error('Expected a token-price estimate for GPT-6.2 Sol.');
   expect(blendedApiPrice(data)).toBeCloseTo(0.197, 12);
   const selected = { ...settings, subscriptionPlans: { openai: 'ChatGPT Plus' } };
   const [priced] = subscriptionRows([sol], selected);
@@ -102,10 +102,10 @@ it('applies the captured reset boost and scopes conversion to full-index cost vi
 });
 
 it('estimates costs from the current benchmark without overriding its source hash or rates', () => {
-  const current = models.find((model) => model.id === 'gpt-6-1-sol-xhigh')!;
+  const current = models.find((model) => model.id === 'gpt-6-2-sol-xhigh')!;
   const [priced] = subscriptionRows([current], settings);
   const data = captured;
-  if (!('mix' in data)) throw new Error('Expected a token-price estimate for GPT-6.1 Sol.');
+  if (!('mix' in data)) throw new Error('Expected a token-price estimate for GPT-6.2 Sol.');
   const plan = data.plans.find((plan) => plan.id === data.defaultPlan)!;
   expect(current.cost).toBeGreaterThan(0);
   expect(priced?.taskPricing?.basis).toBe('subscription');

@@ -7,7 +7,7 @@ import { durationTicks } from '../scales';
 import type { Metric } from '../chart-definitions';
 import type { MeasuredRow } from './scatter-geometry';
 
-export const barLayout = { left: 64, narrowLeft: 46, right: 18, padding: 16, gap: 4, gapRatio: 0.025, markerWidth: 12 };
+export const barLayout = { left: 64, narrowLeft: 46, right: 18, padding: 16, gap: 4, gapRatio: 0.025, minCombinedColumn: 44 };
 
 // Approximate 13px IBM Plex Sans Medium widths for model names.
 function captionGlyph(char: string) {
@@ -87,16 +87,10 @@ export function separateBarWidth(rows: Model[], width: number, grouped: boolean)
   return Math.max(width, Math.ceil(total * maxShare + barLayout.left + barLayout.right));
 }
 
-/** Dense grouped bar plots scroll only when configuration targets cannot fit. */
+/** Efforts stack vertically, so each family needs just one column regardless of its effort count. */
 export function combinedBarWidth(rows: Model[], width: number) {
-  const counts = new Map<string, number>();
-  for (const row of rows) counts.set(row.family, (counts.get(row.family) ?? 0) + 1);
-  let maxCount = 0;
-  for (const count of counts.values()) if (count > maxCount) maxCount = count;
-  const target = maxCount * barLayout.markerWidth;
-  const groupWidth = Math.min((target + barLayout.padding) / (1 - barLayout.gapRatio), target + barLayout.padding + barLayout.gap);
-  const left = barLayout.left;
-  return Math.max(width, Math.ceil(counts.size * groupWidth + left + barLayout.right));
+  const families = new Set(rows.map((row) => row.family));
+  return Math.max(width, families.size * barLayout.minCombinedColumn + barLayout.left + barLayout.right);
 }
 
 export function barGeometry(
@@ -156,8 +150,11 @@ export function barGeometry(
     const center = groupStart + groupWidth / 2;
     groupStart += groupWidth;
     const gap = Math.min(barLayout.gap, groupWidth * barLayout.gapRatio);
-    const barWidth = Math.max(1, Math.min(combined ? Math.max(74, group.rows.length * barLayout.markerWidth) : 38, (groupWidth - barLayout.padding) / (combined ? 1 : group.rows.length) - gap));
-    const start = center - ((combined ? 1 : group.rows.length) * (barWidth + gap) - gap) / 2;
+    // Combined bars keep a proportional gap as columns narrow.
+    const barWidth = combined
+      ? Math.min(74, groupWidth * 0.8)
+      : Math.max(1, Math.min(38, (groupWidth - barLayout.padding) / group.rows.length - gap));
+    const start = center - (combined ? barWidth : group.rows.length * (barWidth + gap) - gap) / 2;
     // Values are endpoints, not additive scores. Sort by distance from zero so
     // non-monotonic reasoning results and signed scores keep their true heights.
     const ordered = combined ? group.rows.toSorted((a, b) => Math.abs(a.value) - Math.abs(b.value) || a.effortOrder - b.effortOrder) : group.rows;
@@ -173,8 +170,7 @@ export function barGeometry(
       const text = barWidth > 6 && endpoint && (!combined || ordered.findLast((item) => item.value === row.value)?.id === row.id) ? valueLabel(row, metric) : '';
       return { row, x, baseline, labelX: x + barWidth / 2, labelY: 0, text };
     });
-    // Keep DOM and keyboard order aligned with the effort markers, independently
-    // of the value order used to calculate segment baselines and shading.
+    // Keep keyboard navigation in effort order, independent of segment height.
     const effortOrder = new Map(group.rows.map((row, index) => [row.id, index]));
     bars.sort((a, b) => effortOrder.get(a.row.id)! - effortOrder.get(b.row.id)!);
     return { ...group, center, groupWidth, barWidth, bars };

@@ -34,7 +34,10 @@ it('shows the full model identity and accessible measurement labels', () => {
 });
 
 it('shows missing values as unavailable and preserves the estimate marker and source', () => {
-  const endpoint = { ...speedEndpoints[0]!, time: 39.2 };
+  const endpoint = {
+    ...speedEndpoints[0]!, time: 39.2,
+    timeEstimate: { baselineModelId: 'gpt-6-1-sol-high', baselineTokens: 13200, baselineFetchedAt: '2026-12-18T00:00:00Z' },
+  };
   const markup = render(endpoint, 'time');
   expect(markup).toContain('Not measured');
   expect(markup).toContain('~39s');
