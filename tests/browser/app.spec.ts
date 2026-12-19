@@ -244,16 +244,19 @@ test('desktop efficiency rows expand without clipping inside the sheet', async (
   expect(clipped).toBe(false);
 });
 
-test('dense combined bars scroll inside the plot and keep keyboard selection usable', async ({ page }) => {
-  await page.setViewportSize({ width: 800, height: 900 });
-  const selection = 'gpt-6-1-terra,gpt-6-2-sol,gpt-6-luna,gpt-6-3-astra,claude-haiku-5-5,claude-sonnet-5-5,claude-opus-5-5,gemini-4-neon,claude-fable-5-2';
-  await page.goto(`/?chart=intelligence&combined=true&selected=${selection}`);
-  await expect(page.locator('#intelligence svg[role=group]')).toBeVisible();
-  expect(await page.locator('#intelligence svg[role=group]').locator('..').evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
-  await page.goto(`/?chart=intelligence&combined=true&selected=${selection},gemini-4-carbon,gemini-4-hydrogen`);
+test('combined bars fit the defaults and keep keyboard selection usable when more models scroll', async ({ page }) => {
+  await page.setViewportSize({ width: 601, height: 900 });
+  await page.goto('/?chart=intelligence&combined=true');
   const chart = page.locator('#intelligence svg[role=group]');
-  await expect(chart).toBeVisible();
   const scrollArea = chart.locator('..');
+  const families = chart.locator('[data-bar-family]');
+  await expect(families).toHaveCount(10);
+  await expect(chart.locator('[data-bar-family="gemini-helium"] [data-bar-segment]')).toHaveCount(5);
+  expect(await scrollArea.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+
+  const selection = await families.evaluateAll((groups) => groups.map((group) => group.getAttribute('data-bar-family')).join(','));
+  await page.goto(`/?chart=intelligence&combined=true&selected=${selection},gemini-4-carbon,gemini-4-hydrogen`);
+  await expect(families).toHaveCount(12);
   expect(await scrollArea.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
   const axis = page.locator('#intelligence [data-fixed-bar-axis]');
   const axisX = (await axis.boundingBox())!.x;
@@ -351,6 +354,7 @@ test('score rows pin the same point across layouts and restore focus on close', 
   await expect(details).toContainText(score);
   const endpoint = curve.locator('[data-point]').last();
   await expect(endpoint).toHaveAttribute('aria-pressed', 'true');
+  await expect(details).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(row).toBeFocused();
 

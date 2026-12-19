@@ -131,22 +131,18 @@ it('combines endpoints rather than summing and preserves signed, tied and non-mo
   expect(separate.positioned).toHaveLength(rows.length);
 });
 
-it('reserves distinct reasoning targets when grouped charts need horizontal scrolling', () => {
-  const rows = measureRows(Array.from({ length: 30 }, (_, family) =>
-    Array.from({ length: 7 }, (_, effortOrder) => ({ ...base, id: `${family}-${effortOrder}`, family: `${family}`, effortOrder, intelligence: effortOrder })),
+it('fits ten combined columns at the smallest desktop width, including a fifth effort', () => {
+  const rows = measureRows(Array.from({ length: 10 }, (_, family) =>
+    Array.from({ length: family === 0 ? 5 : 4 }, (_, effortOrder) => ({
+      ...base, id: `${family}-${effortOrder}`, family: String(family), effortOrder, intelligence: effortOrder + 1,
+    })),
   ).flat(), 'intelligence');
-  const width = combinedBarWidth(rows, 640);
-  expect(width).toBeGreaterThan(640);
+  const width = combinedBarWidth(rows, 537);
+  expect(width).toBe(537);
   const { positioned } = barGeometry(rows, 'intelligence', width, 640, true, false, true);
-  expect(positioned.every((group) => group.barWidth / group.rows.length >= 12)).toBe(true);
-});
-
-
-it('fits nine families with four efforts each without an arbitrary column floor', () => {
-  const rows = Array.from({ length: 9 }, (_, family) => Array.from({ length: 4 }, (_, effortOrder) => ({
-    ...base, family: `${family}`, id: `${family}-${effortOrder}`, effortOrder,
-  }))).flat();
-  expect(combinedBarWidth(rows, 680)).toBe(680);
+  expect(positioned).toHaveLength(10);
+  expect(positioned.flatMap((group) => group.bars)).toHaveLength(rows.length);
+  expect(positioned.every((group) => group.barWidth >= 30 && group.barWidth < group.groupWidth)).toBe(true);
 });
 
 it('scrolls separate bars only when captions would no longer fit, as with the All preset', () => {
