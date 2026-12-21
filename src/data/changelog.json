@@ -3,6 +3,3174 @@
   "baselineFetchedAt": "2026-10-13T20:47:14.735Z",
   "updates": [
     {
+      "checkedAt": "2026-12-21T22:29:20.517Z",
+      "previousFetchedAt": "2026-12-21T20:28:20.607Z",
+      "fetchedAt": "2026-12-21T22:29:21.112Z",
+      "changes": [
+        {
+          "id": "agnes-2-5-pro-theta",
+          "name": "Agnes 2.5 Pro Theta",
+          "effortLabel": "Default",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 146.845737418884,
+              "after": 144.831027729161
+            }
+          ]
+        },
+        {
+          "id": "amazon-ergo",
+          "name": "Amazon Ergo",
+          "effortLabel": "Default",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 348.376729059627,
+              "after": 344.534594254235
+            },
+            {
+              "field": "time",
+              "before": 534.7584979824677,
+              "after": 540.7219462742854
+            }
+          ]
+        },
+        {
+          "id": "apodex-1-1",
+          "name": "Apodex 1.1",
+          "effortLabel": "Default",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 116.012623695236,
+              "after": 113.901662404798
+            }
+          ]
+        },
+        {
+          "id": "celeris-1",
+          "name": "Celeris-1",
+          "effortLabel": "Non-reasoning",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 748.038807162318,
+              "after": 742.343266923055
+            }
+          ]
+        },
+        {
+          "id": "claude-fable-5-2",
+          "name": "Claude Fable 5.2",
+          "effortLabel": "max",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 109.912795542756,
+              "after": 108.83464724036
+            },
+            {
+              "field": "time",
+              "before": 3033.7904346885025,
+              "after": 3063.8440627373066
+            }
+          ]
+        },
+        {
+          "id": "claude-fable-5-2-high",
+          "name": "Claude Fable 5.2",
+          "effortLabel": "high",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 110.21535494467,
+              "after": 109.630222859181
+            },
+            {
+              "field": "time",
+              "before": 1103.495626572273,
+              "after": 1109.3853409271696
+            }
+          ]
+        },
+        {
+          "id": "claude-fable-5-2-low",
+          "name": "Claude Fable 5.2",
+          "effortLabel": "low",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 110.10531542429,
+              "after": 109.711762786494
+            },
+            {
+              "field": "time",
+              "before": 415.7697518757585,
+              "after": 417.26118067437244
+            }
+          ]
+        },
+        {
+          "id": "claude-fable-5-2-medium",
+          "name": "Claude Fable 5.2",
+          "effortLabel": "medium",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 108.492575066373,
+              "after": 108.216366190557
+            },
+            {
+              "field": "time",
+              "before": 507.47292256591277,
+              "after": 508.768184367646
+            }
+          ]
+        },
+        {
+          "id": "claude-fable-5-2-xhigh",
+          "name": "Claude Fable 5.2",
+          "effortLabel": "xhigh",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 110.150325687483,
+              "after": 109.762001037966
+            },
+            {
+              "field": "time",
+              "before": 1802.1142108819304,
+              "after": 1808.4898724288466
+            }
+          ]
+        },
+        {
+          "id": "claude-haiku-5-5",
+          "name": "Claude Haiku 5.5",
+          "effortLabel": "max",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 259.965455522698,
+              "after": 259.630559696956
+            },
+            {
+              "field": "time",
+              "before": 1082.3407734764628,
+              "after": 1083.7368780316845
+            }
+          ]
+        },
+        {
+          "id": "claude-haiku-5-5-high",
+          "name": "Claude Haiku 5.5",
+          "effortLabel": "high",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 231.354847125828,
+              "after": 230.065426897416
+            },
+            {
+              "field": "time",
+              "before": 472.9879579008607,
+              "after": 475.6388570339347
+            }
+          ]
+        },
+        {
+          "id": "claude-haiku-5-5-low",
+          "name": "Claude Haiku 5.5",
+          "effortLabel": "low",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 228.424865383331,
+              "after": 227.938364776341
+            },
+            {
+              "field": "time",
+              "before": 174.34702296468157,
+              "after": 174.7191408070748
+            }
+          ]
+        },
+        {
+          "id": "claude-haiku-5-5-medium",
+          "name": "Claude Haiku 5.5",
+          "effortLabel": "medium",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 230.45989622866,
+              "after": 229.56094745914
+            },
+            {
+              "field": "time",
+              "before": 304.5778622057666,
+              "after": 305.7705733244626
+            }
+          ]
+        },
+        {
+          "id": "claude-haiku-5-5-xhigh",
+          "name": "Claude Haiku 5.5",
+          "effortLabel": "xhigh",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 242.147784460072,
+              "after": 241.624337941366
+            },
+            {
+              "field": "time",
+              "before": 677.6411317222907,
+              "after": 679.1091497802154
+            }
+          ]
+        },
+        {
+          "id": "claude-opus-5-5",
+          "name": "Claude Opus 5.5",
+          "effortLabel": "max",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "deprecated",
+              "before": false,
+              "after": true
+            },
+            {
+              "field": "speed",
+              "before": 119.376474316827,
+              "after": 118.920598447934
+            },
+            {
+              "field": "time",
+              "before": 1690.774129002968,
+              "after": 1697.2556228334797
+            }
+          ]
+        },
+        {
+          "id": "claude-opus-5-5-high",
+          "name": "Claude Opus 5.5",
+          "effortLabel": "high",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "deprecated",
+              "before": false,
+              "after": true
+            },
+            {
+              "field": "speed",
+              "before": 109.574447550682,
+              "after": 109.71089684294
+            },
+            {
+              "field": "time",
+              "before": 665.3861565729476,
+              "after": 664.5586045908265
+            }
+          ]
+        },
+        {
+          "id": "claude-opus-5-5-low",
+          "name": "Claude Opus 5.5",
+          "effortLabel": "low",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "deprecated",
+              "before": false,
+              "after": true
+            },
+            {
+              "field": "speed",
+              "before": 109.026528692047,
+              "after": 109.301899078793
+            },
+            {
+              "field": "time",
+              "before": 216.39000914346263,
+              "after": 215.84484569243372
+            }
+          ]
+        },
+        {
+          "id": "claude-opus-5-5-medium",
+          "name": "Claude Opus 5.5",
+          "effortLabel": "medium",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "deprecated",
+              "before": false,
+              "after": true
+            },
+            {
+              "field": "speed",
+              "before": 111.156980703835,
+              "after": 111.135445961438
+            },
+            {
+              "field": "time",
+              "before": 479.7999007359915,
+              "after": 479.89287167946566
+            }
+          ]
+        },
+        {
+          "id": "claude-opus-5-5-xhigh",
+          "name": "Claude Opus 5.5",
+          "effortLabel": "xhigh",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "deprecated",
+              "before": false,
+              "after": true
+            },
+            {
+              "field": "speed",
+              "before": 113.507693300308,
+              "after": 112.656380321868
+            },
+            {
+              "field": "time",
+              "before": 1100.0055108656481,
+              "after": 1108.3179470106757
+            }
+          ]
+        },
+        {
+          "id": "claude-opus-5-6",
+          "name": "Claude Opus 5.6",
+          "effortLabel": "max",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "cost",
+              "before": 11.371138948543853,
+              "after": 11.557824559869363
+            },
+            {
+              "field": "costTotal",
+              "before": 7724.995536880836,
+              "after": 7844.127749076866
+            }
+          ]
+        },
+        {
+          "id": "claude-opus-5-6-high",
+          "name": "Claude Opus 5.6",
+          "effortLabel": "high",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "cost",
+              "before": 2.1218829370946524,
+              "after": 2.198452817470491
+            },
+            {
+              "field": "costTotal",
+              "before": 1507.0980002330834,
+              "after": 1561.2082861984097
+            }
+          ]
+        },
+        {
+          "id": "claude-opus-5-6-low",
+          "name": "Claude Opus 5.6",
+          "effortLabel": "low",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "cost",
+              "before": 1.4167031659158091,
+              "after": 1.443153901265391
+            },
+            {
+              "field": "costTotal",
+              "before": 1011.4847031331115,
+              "after": 1029.639156504705
+            }
+          ]
+        },
+        {
+          "id": "claude-opus-5-6-medium",
+          "name": "Claude Opus 5.6",
+          "effortLabel": "medium",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "cost",
+              "before": 1.5772212910247205,
+              "after": 1.6224370061720166
+            },
+            {
+              "field": "costTotal",
+              "before": 1138.744486717985,
+              "after": 1173.363440448616
+            }
+          ]
+        },
+        {
+          "id": "claude-opus-5-6-xhigh",
+          "name": "Claude Opus 5.6",
+          "effortLabel": "xhigh",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "cost",
+              "before": 3.350451146545223,
+              "after": 3.4770609930777407
+            },
+            {
+              "field": "costTotal",
+              "before": 2326.4818832079973,
+              "after": 2410.053757518533
+            }
+          ]
+        },
+        {
+          "id": "claude-sonnet-5-5",
+          "name": "Claude Sonnet 5.5",
+          "effortLabel": "max",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "deprecated",
+              "before": false,
+              "after": true
+            },
+            {
+              "field": "speed",
+              "before": 153.401094844805,
+              "after": 153.16210507343
+            },
+            {
+              "field": "time",
+              "before": 2265.092689923744,
+              "after": 2268.6270758206238
+            }
+          ]
+        },
+        {
+          "id": "claude-sonnet-5-5-high",
+          "name": "Claude Sonnet 5.5",
+          "effortLabel": "high",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "deprecated",
+              "before": false,
+              "after": true
+            },
+            {
+              "field": "speed",
+              "before": 142.3523504585,
+              "after": 141.249091938597
+            },
+            {
+              "field": "time",
+              "before": 513.3483903131246,
+              "after": 517.3580159858875
+            }
+          ]
+        },
+        {
+          "id": "claude-sonnet-5-5-low",
+          "name": "Claude Sonnet 5.5",
+          "effortLabel": "low",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "deprecated",
+              "before": false,
+              "after": true
+            },
+            {
+              "field": "speed",
+              "before": 133.854183364056,
+              "after": 133.132683639706
+            },
+            {
+              "field": "time",
+              "before": 202.76755264434712,
+              "after": 203.86643181766829
+            }
+          ]
+        },
+        {
+          "id": "claude-sonnet-5-5-medium",
+          "name": "Claude Sonnet 5.5",
+          "effortLabel": "medium",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "deprecated",
+              "before": false,
+              "after": true
+            },
+            {
+              "field": "speed",
+              "before": 142.898093237628,
+              "after": 140.817270607987
+            },
+            {
+              "field": "time",
+              "before": 272.0425030694441,
+              "after": 276.0624091091438
+            }
+          ]
+        },
+        {
+          "id": "claude-sonnet-5-5-xhigh",
+          "name": "Claude Sonnet 5.5",
+          "effortLabel": "xhigh",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "deprecated",
+              "before": false,
+              "after": true
+            },
+            {
+              "field": "speed",
+              "before": 142.029927707646,
+              "after": 140.341590851043
+            },
+            {
+              "field": "time",
+              "before": 1068.4516008808328,
+              "after": 1081.3052831451178
+            }
+          ]
+        },
+        {
+          "id": "claude-sonnet-5-6",
+          "name": "Claude Sonnet 5.6",
+          "effortLabel": "max",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "cost",
+              "before": 7.818412496032229,
+              "after": 7.886194832494178
+            },
+            {
+              "field": "costTotal",
+              "before": 4912.324201576392,
+              "after": 4953.5822102687
+            }
+          ]
+        },
+        {
+          "id": "claude-sonnet-5-6-high",
+          "name": "Claude Sonnet 5.6",
+          "effortLabel": "high",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "cost",
+              "before": 1.4044975794236005,
+              "after": 1.4245657091622699
+            },
+            {
+              "field": "costTotal",
+              "before": 952.4226943330127,
+              "after": 964.6259504322556
+            }
+          ]
+        },
+        {
+          "id": "claude-sonnet-5-6-low",
+          "name": "Claude Sonnet 5.6",
+          "effortLabel": "low",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "cost",
+              "before": 0.552712577679632,
+              "after": 0.5561813470750244
+            },
+            {
+              "field": "costTotal",
+              "before": 388.5587620371872,
+              "after": 390.64138880785777
+            }
+          ]
+        },
+        {
+          "id": "claude-sonnet-5-6-medium",
+          "name": "Claude Sonnet 5.6",
+          "effortLabel": "medium",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "cost",
+              "before": 0.7302983840656481,
+              "after": 0.7409643101756117
+            },
+            {
+              "field": "costTotal",
+              "before": 503.44512660515386,
+              "after": 509.9117480692576
+            }
+          ]
+        },
+        {
+          "id": "claude-sonnet-5-6-xhigh",
+          "name": "Claude Sonnet 5.6",
+          "effortLabel": "xhigh",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "cost",
+              "before": 2.795148868242641,
+              "after": 2.829016964280915
+            },
+            {
+              "field": "costTotal",
+              "before": 1841.3649139823392,
+              "after": 1862.1337429835776
+            }
+          ]
+        },
+        {
+          "id": "command-a-plus",
+          "name": "Command A+",
+          "effortLabel": "Default",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 180.402971760846,
+              "after": 180.046038151245
+            },
+            {
+              "field": "time",
+              "before": 195.54176523919406,
+              "after": 195.9294184683973
+            }
+          ]
+        },
+        {
+          "id": "deepseek-v4-1-flash",
+          "name": "DeepSeek V4.1 Flash 1214",
+          "effortLabel": "max",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 239.804956360477,
+              "after": 239.616309692855
+            },
+            {
+              "field": "time",
+              "before": 981.4753178414364,
+              "after": 982.2480200347944
+            }
+          ]
+        },
+        {
+          "id": "deepseek-v4-1-flash-1214-high",
+          "name": "DeepSeek V4.1 Flash 1214",
+          "effortLabel": "high",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": null,
+              "after": 220.956797651025
+            },
+            {
+              "field": "time",
+              "before": null,
+              "after": 1013.5705172918588
+            }
+          ]
+        },
+        {
+          "id": "deepseek-v4-flash-vision",
+          "name": "DeepSeek V4 Flash Vision",
+          "effortLabel": "max",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 218.383735600599,
+              "after": 217.901624097861
+            }
+          ]
+        },
+        {
+          "id": "deepseek-v4-pro",
+          "name": "DeepSeek V4 Pro 0813",
+          "effortLabel": "max",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 97.0673663847598,
+              "after": 96.3627482054557
+            }
+          ]
+        },
+        {
+          "id": "deepseek-v4-pro-high",
+          "name": "DeepSeek V4 Pro 0813",
+          "effortLabel": "high",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 93.4094432881212,
+              "after": 92.9930145186996
+            }
+          ]
+        },
+        {
+          "id": "deepseek-v4-pro-non-reasoning",
+          "name": "DeepSeek V4 Pro 0813",
+          "effortLabel": "Non-reasoning",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 90.0260407521387,
+              "after": 89.4499276030709
+            }
+          ]
+        },
+        {
+          "id": "ernie-5-5-flash",
+          "name": "ERNIE 5.5 Flash Preview",
+          "effortLabel": "high",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 178.855470295211,
+              "after": 179.814344395038
+            },
+            {
+              "field": "time",
+              "before": 833.8998710090929,
+              "after": 829.453034518657
+            }
+          ]
+        },
+        {
+          "id": "gemini-3-1-pro-preview",
+          "name": "Gemini 3.1 Pro Preview",
+          "effortLabel": "Default",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 123.692377495569,
+              "after": 123.280433238777
+            }
+          ]
+        },
+        {
+          "id": "gemini-3-5-flash-lite",
+          "name": "Gemini 3.5 Flash-Lite",
+          "effortLabel": "high",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 330.061064451933,
+              "after": 333.117040585002
+            }
+          ]
+        },
+        {
+          "id": "gemini-4-argon",
+          "name": "Gemini 4 Argon",
+          "effortLabel": "high",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 93.7288880489514,
+              "after": 93.3823140972032
+            }
+          ]
+        },
+        {
+          "id": "gemini-4-argon-medium",
+          "name": "Gemini 4 Argon",
+          "effortLabel": "medium",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 91.3658425308516,
+              "after": 89.3654902976507
+            }
+          ]
+        },
+        {
+          "id": "gemini-4-carbon",
+          "name": "Gemini 4 Carbon",
+          "effortLabel": "high",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 93.2018554039295,
+              "after": 91.3326131749521
+            },
+            {
+              "field": "time",
+              "before": 1434.9896369488056,
+              "after": 1464.3585899907102
+            }
+          ]
+        },
+        {
+          "id": "gemini-4-carbon-low",
+          "name": "Gemini 4 Carbon",
+          "effortLabel": "low",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 79.4255867852332,
+              "after": 78.8844353391377
+            },
+            {
+              "field": "time",
+              "before": 1154.0875298035348,
+              "after": 1162.0046319921855
+            }
+          ]
+        },
+        {
+          "id": "gemini-4-carbon-medium",
+          "name": "Gemini 4 Carbon",
+          "effortLabel": "medium",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 92.709443247501,
+              "after": 90.3177095337748
+            },
+            {
+              "field": "time",
+              "before": 1236.3165169091194,
+              "after": 1269.055831375706
+            }
+          ]
+        },
+        {
+          "id": "gemini-4-hydrogen",
+          "name": "Gemini 4 Hydrogen",
+          "effortLabel": "xhigh",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 213.572047202399,
+              "after": 212.198805382174
+            },
+            {
+              "field": "time",
+              "before": 790.442634384644,
+              "after": 795.557973653736
+            }
+          ]
+        },
+        {
+          "id": "gemini-4-hydrogen-high",
+          "name": "Gemini 4 Hydrogen",
+          "effortLabel": "high",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 199.129981249255,
+              "after": 197.255790734471
+            },
+            {
+              "field": "time",
+              "before": 483.4636603543441,
+              "after": 488.05720360650946
+            }
+          ]
+        },
+        {
+          "id": "gemini-4-hydrogen-low",
+          "name": "Gemini 4 Hydrogen",
+          "effortLabel": "low",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 187.630097152065,
+              "after": 187.352944152542
+            },
+            {
+              "field": "time",
+              "before": 85.05423233920278,
+              "after": 85.18005387737804
+            }
+          ]
+        },
+        {
+          "id": "gemini-4-hydrogen-medium",
+          "name": "Gemini 4 Hydrogen",
+          "effortLabel": "medium",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 201.782937421073,
+              "after": 200.199097069724
+            },
+            {
+              "field": "time",
+              "before": 221.0592337105156,
+              "after": 222.80810540631086
+            }
+          ]
+        },
+        {
+          "id": "gemini-4-neon",
+          "name": "Gemini 4 Neon",
+          "effortLabel": "xhigh",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 131.302817248184,
+              "after": 129.694788960718
+            },
+            {
+              "field": "time",
+              "before": 1202.652428252821,
+              "after": 1217.563583435825
+            }
+          ]
+        },
+        {
+          "id": "gemini-4-neon-high",
+          "name": "Gemini 4 Neon",
+          "effortLabel": "high",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 128.525475814267,
+              "after": 127.000131893767
+            },
+            {
+              "field": "time",
+              "before": 800.061003262503,
+              "after": 809.6701916086726
+            }
+          ]
+        },
+        {
+          "id": "gemini-4-neon-low",
+          "name": "Gemini 4 Neon",
+          "effortLabel": "low",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 123.948405207382,
+              "after": 122.907164028586
+            },
+            {
+              "field": "time",
+              "before": 206.6561767705233,
+              "after": 208.40692029151097
+            }
+          ]
+        },
+        {
+          "id": "gemini-4-neon-medium",
+          "name": "Gemini 4 Neon",
+          "effortLabel": "medium",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 129.318685771012,
+              "after": 128.458906810562
+            },
+            {
+              "field": "time",
+              "before": 441.0084766633919,
+              "after": 443.9601584037204
+            }
+          ]
+        },
+        {
+          "id": "gemini-helium",
+          "name": "Gemini Helium",
+          "effortLabel": "xhigh",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 243.481055645713,
+              "after": 241.253584094158
+            },
+            {
+              "field": "time",
+              "before": 681.0614353151836,
+              "after": 687.3496112099457
+            }
+          ]
+        },
+        {
+          "id": "gemini-helium-high",
+          "name": "Gemini Helium",
+          "effortLabel": "high",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 248.375462804132,
+              "after": 246.909402760003
+            },
+            {
+              "field": "time",
+              "before": 390.48764793365945,
+              "after": 392.8062244316063
+            }
+          ]
+        },
+        {
+          "id": "gemini-helium-low",
+          "name": "Gemini Helium",
+          "effortLabel": "low",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 219.996651671107,
+              "after": 217.6225337552
+            },
+            {
+              "field": "time",
+              "before": 63.25669544950542,
+              "after": 63.946784161259316
+            }
+          ]
+        },
+        {
+          "id": "gemini-helium-medium",
+          "name": "Gemini Helium",
+          "effortLabel": "medium",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 244.101381191678,
+              "after": 241.897823955839
+            },
+            {
+              "field": "time",
+              "before": 181.3860617305157,
+              "after": 183.03838981792995
+            }
+          ]
+        },
+        {
+          "id": "gemini-helium-minimal",
+          "name": "Gemini Helium",
+          "effortLabel": "minimal",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 225.179927063547,
+              "after": 222.176642749937
+            },
+            {
+              "field": "time",
+              "before": 48.130483041658565,
+              "after": 48.78108934723758
+            }
+          ]
+        },
+        {
+          "id": "gemma-4-26b-a4b",
+          "name": "Gemma 4 26B A4B",
+          "effortLabel": "Default",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 118.379847672905,
+              "after": 118.658533911747
+            }
+          ]
+        },
+        {
+          "id": "gemma-4-26b-a4b-non-reasoning",
+          "name": "Gemma 4 26B A4B",
+          "effortLabel": "Non-reasoning",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 99.1799460297392,
+              "after": 99.26610396577595
+            }
+          ]
+        },
+        {
+          "id": "gemma-4-31b",
+          "name": "Gemma 4 31B",
+          "effortLabel": "Default",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 34.9246378890749,
+              "after": 34.930488153963
+            }
+          ]
+        },
+        {
+          "id": "gemma-4-31b-non-reasoning",
+          "name": "Gemma 4 31B",
+          "effortLabel": "Non-reasoning",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 84.0348074788208,
+              "after": 84.046479304319
+            }
+          ]
+        },
+        {
+          "id": "glm-5-2",
+          "name": "GLM-5.2",
+          "effortLabel": "max",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 94.0733263774422,
+              "after": 94.0733263774423
+            }
+          ]
+        },
+        {
+          "id": "glm-5-3-flash",
+          "name": "GLM-5.3-Flash",
+          "effortLabel": "max",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 64.4440218199392,
+              "after": 64.1560775550916
+            },
+            {
+              "field": "time",
+              "before": 2073.263888310456,
+              "after": 2082.5690776067
+            }
+          ]
+        },
+        {
+          "id": "glm-5-4",
+          "name": "GLM-5.4",
+          "effortLabel": "max",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 101.624916864866,
+              "after": 101.161815373652
+            },
+            {
+              "field": "time",
+              "before": 857.7731429420653,
+              "after": 861.6998817036476
+            }
+          ]
+        },
+        {
+          "id": "glm-5-4-high",
+          "name": "GLM-5.4",
+          "effortLabel": "high",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 91.8127998466483,
+              "after": 90.7530475732042
+            }
+          ]
+        },
+        {
+          "id": "glm-5-4-low",
+          "name": "GLM-5.4",
+          "effortLabel": "low",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 85.7989078657188,
+              "after": 85.5198383404661
+            },
+            {
+              "field": "time",
+              "before": 558.2880250378532,
+              "after": 560.1098382817149
+            }
+          ]
+        },
+        {
+          "id": "gpt-5-3-codex",
+          "name": "GPT-5.3 Codex",
+          "effortLabel": "xhigh",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 96.6754037902905,
+              "after": 96.2504758824841
+            }
+          ]
+        },
+        {
+          "id": "gpt-5-5-instant-06-26",
+          "name": "GPT-5.5 Instant (June 2026)",
+          "effortLabel": "Default",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 144.78527258175,
+              "after": 143.77429916747
+            }
+          ]
+        },
+        {
+          "id": "gpt-5-6-luna-medium",
+          "name": "GPT-5.6 Luna",
+          "effortLabel": "medium",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 95.267739916343,
+              "after": 95.2677399163429
+            }
+          ]
+        },
+        {
+          "id": "gpt-6-1-terra",
+          "name": "GPT-6.1 Terra",
+          "effortLabel": "max",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 60.2880103917344,
+              "after": 58.8821261073506
+            },
+            {
+              "field": "time",
+              "before": 1101.450312889003,
+              "after": 1127.748814442719
+            }
+          ]
+        },
+        {
+          "id": "gpt-6-1-terra-high",
+          "name": "GPT-6.1 Terra",
+          "effortLabel": "high",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 58.7901799026699,
+              "after": 57.6188640072104
+            },
+            {
+              "field": "time",
+              "before": 348.30869870503847,
+              "after": 355.3893574849299
+            }
+          ]
+        },
+        {
+          "id": "gpt-6-1-terra-low",
+          "name": "GPT-6.1 Terra",
+          "effortLabel": "low",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 59.4999769715778,
+              "after": 58.5885247453199
+            },
+            {
+              "field": "time",
+              "before": 93.70647415254797,
+              "after": 95.16425065148499
+            }
+          ]
+        },
+        {
+          "id": "gpt-6-1-terra-medium",
+          "name": "GPT-6.1 Terra",
+          "effortLabel": "medium",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 56.2609463284049,
+              "after": 55.189745757789
+            },
+            {
+              "field": "time",
+              "before": 243.9066449897772,
+              "after": 248.64072980395096
+            }
+          ]
+        },
+        {
+          "id": "gpt-6-1-terra-non-reasoning",
+          "name": "GPT-6.1 Terra",
+          "effortLabel": "Non-reasoning",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 58.5081774846102,
+              "after": 57.3291528589419
+            },
+            {
+              "field": "time",
+              "before": 203.98686562045032,
+              "after": 208.18203554509867
+            }
+          ]
+        },
+        {
+          "id": "gpt-6-1-terra-xhigh",
+          "name": "GPT-6.1 Terra",
+          "effortLabel": "xhigh",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 58.4842083201779,
+              "after": 57.1550648632063
+            },
+            {
+              "field": "time",
+              "before": 516.6736888839848,
+              "after": 528.6889574277814
+            }
+          ]
+        },
+        {
+          "id": "gpt-6-2-sol",
+          "name": "GPT-6.2 Sol",
+          "effortLabel": "max",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 67.9862608265291,
+              "after": 66.2596131468349
+            },
+            {
+              "field": "time",
+              "before": 667.4611972357737,
+              "after": 684.8544519313472
+            }
+          ]
+        },
+        {
+          "id": "gpt-6-2-sol-high",
+          "name": "GPT-6.2 Sol",
+          "effortLabel": "high",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 68.6700984909734,
+              "after": 67.8221240251037
+            },
+            {
+              "field": "time",
+              "before": 347.44420394947076,
+              "after": 351.7882703953185
+            }
+          ]
+        },
+        {
+          "id": "gpt-6-2-sol-low",
+          "name": "GPT-6.2 Sol",
+          "effortLabel": "low",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 64.5515722267793,
+              "after": 63.8617971661167
+            },
+            {
+              "field": "time",
+              "before": 125.35389577101759,
+              "after": 126.70785063756846
+            }
+          ]
+        },
+        {
+          "id": "gpt-6-2-sol-medium",
+          "name": "GPT-6.2 Sol",
+          "effortLabel": "medium",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 69.1266557254456,
+              "after": 68.1765613452092
+            },
+            {
+              "field": "time",
+              "before": 243.18920727603796,
+              "after": 246.5782414926096
+            }
+          ]
+        },
+        {
+          "id": "gpt-6-2-sol-xhigh",
+          "name": "GPT-6.2 Sol",
+          "effortLabel": "xhigh",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 69.030800193246,
+              "after": 68.3443860151609
+            },
+            {
+              "field": "time",
+              "before": 403.8211224793455,
+              "after": 407.87688418914524
+            }
+          ]
+        },
+        {
+          "id": "gpt-6-3-astra",
+          "name": "GPT-6.3 Astra",
+          "effortLabel": "max",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 54.6645358387107,
+              "after": 53.8041311120553
+            },
+            {
+              "field": "time",
+              "before": 961.9677777097397,
+              "after": 977.3510132666504
+            }
+          ]
+        },
+        {
+          "id": "gpt-6-3-astra-high",
+          "name": "GPT-6.3 Astra",
+          "effortLabel": "high",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 56.8612573270509,
+              "after": 55.9522943680874
+            },
+            {
+              "field": "time",
+              "before": 300.04939093198385,
+              "after": 304.92378947626025
+            }
+          ]
+        },
+        {
+          "id": "gpt-6-3-astra-low",
+          "name": "GPT-6.3 Astra",
+          "effortLabel": "low",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 54.6371705236546,
+              "after": 53.6491756363143
+            },
+            {
+              "field": "time",
+              "before": 71.79998893819435,
+              "after": 73.1222463846631
+            }
+          ]
+        },
+        {
+          "id": "gpt-6-3-astra-medium",
+          "name": "GPT-6.3 Astra",
+          "effortLabel": "medium",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 56.7882094397329,
+              "after": 55.76892742842
+            },
+            {
+              "field": "time",
+              "before": 173.36260171191955,
+              "after": 176.53112923266423
+            }
+          ]
+        },
+        {
+          "id": "gpt-6-3-astra-persistent",
+          "name": "GPT-6.3 Astra",
+          "effortLabel": "persistent",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 56.5133176811675,
+              "after": 55.3572709324728
+            }
+          ]
+        },
+        {
+          "id": "gpt-6-3-astra-xhigh",
+          "name": "GPT-6.3 Astra",
+          "effortLabel": "xhigh",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 54.263095998318,
+              "after": 53.363706178694
+            },
+            {
+              "field": "time",
+              "before": 441.03769380155427,
+              "after": 448.4709258665703
+            }
+          ]
+        },
+        {
+          "id": "gpt-6-luna",
+          "name": "GPT-6 Luna",
+          "effortLabel": "max",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 143.699395927648,
+              "after": 141.414699438938
+            },
+            {
+              "field": "time",
+              "before": 622.6721363941598,
+              "after": 632.7320300917847
+            }
+          ]
+        },
+        {
+          "id": "gpt-6-luna-high",
+          "name": "GPT-6 Luna",
+          "effortLabel": "high",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 133.094714549648,
+              "after": 131.210159407105
+            },
+            {
+              "field": "time",
+              "before": 305.71734523108387,
+              "after": 310.10832530246864
+            }
+          ]
+        },
+        {
+          "id": "gpt-6-luna-low",
+          "name": "GPT-6 Luna",
+          "effortLabel": "low",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 122.73608583697,
+              "after": 120.303101963358
+            },
+            {
+              "field": "time",
+              "before": 28.80116719828701,
+              "after": 29.383635764691707
+            }
+          ]
+        },
+        {
+          "id": "gpt-6-luna-medium",
+          "name": "GPT-6 Luna",
+          "effortLabel": "medium",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 130.807011398891,
+              "after": 128.504492923192
+            },
+            {
+              "field": "time",
+              "before": 180.02046371708667,
+              "after": 183.24603532383387
+            }
+          ]
+        },
+        {
+          "id": "gpt-6-luna-non-reasoning",
+          "name": "GPT-6 Luna",
+          "effortLabel": "Non-reasoning",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 116.530241919214,
+              "after": 115.497316232666
+            },
+            {
+              "field": "time",
+              "before": 123.13575156131799,
+              "after": 124.23698996986991
+            }
+          ]
+        },
+        {
+          "id": "gpt-6-luna-xhigh",
+          "name": "GPT-6 Luna",
+          "effortLabel": "xhigh",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 130.970099438563,
+              "after": 129.317510211229
+            },
+            {
+              "field": "time",
+              "before": 402.40994304412516,
+              "after": 407.552466556684
+            }
+          ]
+        },
+        {
+          "id": "gpt-oss-120b",
+          "name": "gpt-oss-120b",
+          "effortLabel": "high",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 243.877843375658,
+              "after": 243.800364796886
+            }
+          ]
+        },
+        {
+          "id": "gpt-oss-120b-low",
+          "name": "gpt-oss-120b",
+          "effortLabel": "low",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 199.553230531365,
+              "after": 201.3207040920895
+            }
+          ]
+        },
+        {
+          "id": "gpt-oss-20b",
+          "name": "gpt-oss-20b",
+          "effortLabel": "high",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 199.808172804536,
+              "after": 199.762106202752
+            }
+          ]
+        },
+        {
+          "id": "gpt-oss-20b-low",
+          "name": "gpt-oss-20b",
+          "effortLabel": "low",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 180.633210881126,
+              "after": 179.150581314258
+            }
+          ]
+        },
+        {
+          "id": "granite-4-2-8b",
+          "name": "Granite 4.2 8B",
+          "effortLabel": "Default",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 55.1302594180576,
+              "after": 54.9089598428284
+            }
+          ]
+        },
+        {
+          "id": "grok-4-7",
+          "name": "Grok 4.7",
+          "effortLabel": "xhigh",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 78.2964432343246,
+              "after": 78.1961237124307
+            },
+            {
+              "field": "time",
+              "before": 1516.611983169169,
+              "after": 1518.557677940557
+            }
+          ]
+        },
+        {
+          "id": "grok-4-7-high",
+          "name": "Grok 4.7",
+          "effortLabel": "high",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 82.4677237987521,
+              "after": 83.5107009821735
+            },
+            {
+              "field": "time",
+              "before": 1227.2267383426315,
+              "after": 1211.8997266911633
+            }
+          ]
+        },
+        {
+          "id": "grok-4-7-low",
+          "name": "Grok 4.7",
+          "effortLabel": "low",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 75.193203294413,
+              "after": 74.3519682359705
+            },
+            {
+              "field": "time",
+              "before": 647.2485946261827,
+              "after": 654.5717122550144
+            }
+          ]
+        },
+        {
+          "id": "hermes-4-llama-3-1-405b",
+          "name": "Hermes 4 - Llama-3.1 405B",
+          "effortLabel": "Non-reasoning",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 31.4887166722752,
+              "after": 31.7512915288252
+            }
+          ]
+        },
+        {
+          "id": "hermes-4-llama-3-1-405b-reasoning",
+          "name": "Hermes 4 - Llama-3.1 405B",
+          "effortLabel": "Default",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 35.0449731618181,
+              "after": 35.3863175409081
+            }
+          ]
+        },
+        {
+          "id": "inkling",
+          "name": "Inkling",
+          "effortLabel": "xhigh",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 130.865383734187,
+              "after": 131.79807347373
+            }
+          ]
+        },
+        {
+          "id": "inkling-2-mini",
+          "name": "Inkling 2 Mini",
+          "effortLabel": "Default",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 96.2758528539736,
+              "after": 93.1235450729142
+            },
+            {
+              "field": "time",
+              "before": 2296.6060247475284,
+              "after": 2374.348007574439
+            }
+          ]
+        },
+        {
+          "id": "inkling-2-small",
+          "name": "Inkling 2 Small",
+          "effortLabel": "Default",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 145.698427624102,
+              "after": 145.363500339158
+            },
+            {
+              "field": "time",
+              "before": 1364.3777996845765,
+              "after": 1367.5214179313857
+            }
+          ]
+        },
+        {
+          "id": "k2-horizon-375b-a23b",
+          "name": "K2 Horizon 375B A23B",
+          "effortLabel": "high",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 135.8468204994,
+              "after": 133.977952964329
+            }
+          ]
+        },
+        {
+          "id": "kimi-k2-7-code",
+          "name": "Kimi K2.7 Code",
+          "effortLabel": "Default",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 85.8832652024814,
+              "after": 85.785920032167
+            }
+          ]
+        },
+        {
+          "id": "kimi-k3-1-pro",
+          "name": "Kimi K3.1 Pro",
+          "effortLabel": "max",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 36.3703747197825,
+              "after": 36.1648800174935
+            },
+            {
+              "field": "time",
+              "before": 2232.1402733151017,
+              "after": 2244.823655665887
+            }
+          ]
+        },
+        {
+          "id": "kimi-k3-1-pro-high",
+          "name": "Kimi K3.1 Pro",
+          "effortLabel": "high",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 35.7646827045299,
+              "after": 35.3929584189769
+            }
+          ]
+        },
+        {
+          "id": "lfm3-1-7b",
+          "name": "LFM3-1.7B",
+          "effortLabel": "Default",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 311.72494193434,
+              "after": 310.695475410788
+            }
+          ]
+        },
+        {
+          "id": "lfm3-vl-2b",
+          "name": "LFM3-VL-2B",
+          "effortLabel": "Default",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 314.894075241926,
+              "after": 314.988110591057
+            }
+          ]
+        },
+        {
+          "id": "ling-3-0-tiny",
+          "name": "Ling 3.0 Tiny",
+          "effortLabel": "Default",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 176.83543025817,
+              "after": 176.376255512368
+            }
+          ]
+        },
+        {
+          "id": "ling-3-2-flash",
+          "name": "Ling 3.2 Flash",
+          "effortLabel": "Default",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 112.15340587414,
+              "after": 113.043461317793
+            },
+            {
+              "field": "time",
+              "before": 2397.8033945925085,
+              "after": 2378.9241251567737
+            }
+          ]
+        },
+        {
+          "id": "llama-3-3-instruct-70b",
+          "name": "Llama 3.3 Instruct 70B",
+          "effortLabel": "Non-reasoning",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 72.268779888915,
+              "after": 72.6528809329391
+            }
+          ]
+        },
+        {
+          "id": "llama-4-maverick",
+          "name": "Llama 4 Maverick",
+          "effortLabel": "Non-reasoning",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 128.566856987122,
+              "after": 128.158097604772
+            }
+          ]
+        },
+        {
+          "id": "llama-4-scout",
+          "name": "Llama 4 Scout",
+          "effortLabel": "Non-reasoning",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 79.89868327880964,
+              "after": 80.08509957625945
+            }
+          ]
+        },
+        {
+          "id": "longcat-2-0",
+          "name": "LongCat 2.0",
+          "effortLabel": "Default",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 58.341293076291,
+              "after": 58.0803001667136
+            }
+          ]
+        },
+        {
+          "id": "magistral-small-2509",
+          "name": "Magistral Small 1.2",
+          "effortLabel": "Default",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 90.6762755601557,
+              "after": 91.2798985262926
+            }
+          ]
+        },
+        {
+          "id": "mercury-2-5",
+          "name": "Mercury 2.5",
+          "effortLabel": "Default",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 352.405387778779,
+              "after": 351.628837305459
+            }
+          ]
+        },
+        {
+          "id": "mimo-v2-6-flash",
+          "name": "MiMo-V2.6-Flash",
+          "effortLabel": "Default",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 39.9629900473222,
+              "after": 39.5477209662769
+            }
+          ]
+        },
+        {
+          "id": "mimo-v2-6-pro",
+          "name": "MiMo-V2.6-Pro",
+          "effortLabel": "Default",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 50.3130253774324,
+              "after": 50.4196259681781
+            },
+            {
+              "field": "time",
+              "before": 2899.903281185444,
+              "after": 2893.772109108228
+            }
+          ]
+        },
+        {
+          "id": "minicpm5-15b-a2-5b",
+          "name": "MiniCPM5-15B-A2.5B",
+          "effortLabel": "Default",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 72.8036575245502,
+              "after": 72.3829360642171
+            }
+          ]
+        },
+        {
+          "id": "minimax-m3-1-flash",
+          "name": "MiniMax-M3.1-Flash",
+          "effortLabel": "max",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 151.709845558869,
+              "after": 148.117172944378
+            }
+          ]
+        },
+        {
+          "id": "minimax-m4",
+          "name": "MiniMax-M4",
+          "effortLabel": "max",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 84.5520405767948,
+              "after": 83.8337906626436
+            },
+            {
+              "field": "time",
+              "before": 2063.180922799421,
+              "after": 2080.8573216472596
+            }
+          ]
+        },
+        {
+          "id": "minimax-m4-high",
+          "name": "MiniMax-M4",
+          "effortLabel": "high",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 81.9171395683852,
+              "after": 81.7277926841194
+            }
+          ]
+        },
+        {
+          "id": "minimax-m4-low",
+          "name": "MiniMax-M4",
+          "effortLabel": "low",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 80.9281310616959,
+              "after": 80.5087220211984
+            },
+            {
+              "field": "time",
+              "before": 1496.0668885721127,
+              "after": 1503.8606277161884
+            }
+          ]
+        },
+        {
+          "id": "minimax-m4-medium",
+          "name": "MiniMax-M4",
+          "effortLabel": "medium",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 83.1823371315952,
+              "after": 83.0775457979117
+            }
+          ]
+        },
+        {
+          "id": "minimax-m4-xhigh",
+          "name": "MiniMax-M4",
+          "effortLabel": "xhigh",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 82.9033456958686,
+              "after": 82.3216011986623
+            }
+          ]
+        },
+        {
+          "id": "ministral-3-14b",
+          "name": "Ministral 3 14B",
+          "effortLabel": "Non-reasoning",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 66.5213088581862,
+              "after": 67.3625505148399
+            }
+          ]
+        },
+        {
+          "id": "ministral-3-3b",
+          "name": "Ministral 3 3B",
+          "effortLabel": "Non-reasoning",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 178.111912445771,
+              "after": 177.854150410754
+            }
+          ]
+        },
+        {
+          "id": "ministral-3-8b",
+          "name": "Ministral 3 8B",
+          "effortLabel": "Non-reasoning",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 83.9049309603853,
+              "after": 86.1664796629341
+            }
+          ]
+        },
+        {
+          "id": "mistral-5-0-flash",
+          "name": "Mistral 5 Flash",
+          "effortLabel": "max",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 173.478143442269,
+              "after": 170.688385201069
+            },
+            {
+              "field": "time",
+              "before": 780.8358899146875,
+              "after": 793.5979964654534
+            }
+          ]
+        },
+        {
+          "id": "mistral-5-0-nano",
+          "name": "Mistral 5 Nano",
+          "effortLabel": "max",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 315.903095801854,
+              "after": 314.835991271836
+            },
+            {
+              "field": "time",
+              "before": 432.3946299786479,
+              "after": 433.8601875425774
+            }
+          ]
+        },
+        {
+          "id": "mistral-large-4",
+          "name": "Mistral Large 4",
+          "effortLabel": "high",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 113.033224830837,
+              "after": 111.580398262186
+            },
+            {
+              "field": "time",
+              "before": 889.953972145069,
+              "after": 901.541569928783
+            }
+          ]
+        },
+        {
+          "id": "mistral-large-4-medium",
+          "name": "Mistral Large 4",
+          "effortLabel": "medium",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 109.056725365121,
+              "after": 108.882124169903
+            }
+          ]
+        },
+        {
+          "id": "mistral-medium-3-5",
+          "name": "Mistral Medium 3.5",
+          "effortLabel": "high",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 143.264162870869,
+              "after": 141.966293168646
+            }
+          ]
+        },
+        {
+          "id": "mistral-small-4",
+          "name": "Mistral Small 4",
+          "effortLabel": "Default",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 144.672437790087,
+              "after": 144.575590742883
+            }
+          ]
+        },
+        {
+          "id": "mistral-small-4-non-reasoning",
+          "name": "Mistral Small 4",
+          "effortLabel": "Non-reasoning",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 124.605461899756,
+              "after": 124.523769012164
+            }
+          ]
+        },
+        {
+          "id": "muse-ember-1-1",
+          "name": "Muse Ember 1.1",
+          "effortLabel": "max",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 287.916893200472,
+              "after": 285.773177996938
+            },
+            {
+              "field": "time",
+              "before": 376.9947644846888,
+              "after": 379.8227744957865
+            }
+          ]
+        },
+        {
+          "id": "muse-ember-1-1-high",
+          "name": "Muse Ember 1.1",
+          "effortLabel": "high",
+          "kind": "added",
+          "fields": []
+        },
+        {
+          "id": "muse-ember-1-1-xhigh",
+          "name": "Muse Ember 1.1",
+          "effortLabel": "xhigh",
+          "kind": "added",
+          "fields": []
+        },
+        {
+          "id": "muse-spark-open",
+          "name": "Muse Spark Open",
+          "effortLabel": "xhigh",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 193.664586683992,
+              "after": 195.391683173152
+            }
+          ]
+        },
+        {
+          "id": "muse-wonder",
+          "name": "Muse Wonder",
+          "effortLabel": "max",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 106.877223841459,
+              "after": 107.139023056737
+            },
+            {
+              "field": "time",
+              "before": 1012.2090284748328,
+              "after": 1009.7356483581252
+            }
+          ]
+        },
+        {
+          "id": "muse-wonder-high",
+          "name": "Muse Wonder",
+          "effortLabel": "high",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 114.286901343093,
+              "after": 113.609446112889
+            },
+            {
+              "field": "time",
+              "before": 684.5137623024228,
+              "after": 688.595530538117
+            }
+          ]
+        },
+        {
+          "id": "nemotron-3-5-lightning",
+          "name": "Nemotron 3.5 Lightning",
+          "effortLabel": "Default",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 266.345516294279,
+              "after": 265.833222949588
+            }
+          ]
+        },
+        {
+          "id": "nemotron-3-5-super-vl",
+          "name": "Nemotron 3.5 Super VL",
+          "effortLabel": "high",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 380.729460772912,
+              "after": 379.357237384836
+            },
+            {
+              "field": "time",
+              "before": 289.8884383205843,
+              "after": 290.9370322468227
+            }
+          ]
+        },
+        {
+          "id": "north-mini-code",
+          "name": "North Mini Code",
+          "effortLabel": "Default",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 214.618855554129,
+              "after": 214.746319929668
+            },
+            {
+              "field": "time",
+              "before": 145.50108680467548,
+              "after": 145.41472348456887
+            }
+          ]
+        },
+        {
+          "id": "nova-2-0-lite",
+          "name": "Nova 2.0 Lite",
+          "effortLabel": "Non-reasoning",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 119.735981058009,
+              "after": 120.42327478062
+            }
+          ]
+        },
+        {
+          "id": "nova-2-0-lite-reasoning",
+          "name": "Nova 2.0 Lite",
+          "effortLabel": "high",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 151.073862844796,
+              "after": 152.737419921538
+            }
+          ]
+        },
+        {
+          "id": "nova-2-0-lite-reasoning-low",
+          "name": "Nova 2.0 Lite",
+          "effortLabel": "low",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 153.466003424136,
+              "after": 154.966599711137
+            }
+          ]
+        },
+        {
+          "id": "nova-2-0-lite-reasoning-medium",
+          "name": "Nova 2.0 Lite",
+          "effortLabel": "medium",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 148.932625068439,
+              "after": 151.155270362759
+            }
+          ]
+        },
+        {
+          "id": "nova-2-0-pro",
+          "name": "Nova 2.0 Pro Preview",
+          "effortLabel": "Non-reasoning",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 105.379384810772,
+              "after": 105.680981069736
+            }
+          ]
+        },
+        {
+          "id": "nova-2-0-pro-reasoning-low",
+          "name": "Nova 2.0 Pro Preview",
+          "effortLabel": "low",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 87.9446860408853,
+              "after": 86.8981974251489
+            }
+          ]
+        },
+        {
+          "id": "nova-2-0-pro-reasoning-medium",
+          "name": "Nova 2.0 Pro Preview",
+          "effortLabel": "medium",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 96.0291907394131,
+              "after": 94.9858128910929
+            }
+          ]
+        },
+        {
+          "id": "nova-micro",
+          "name": "Nova Micro",
+          "effortLabel": "Non-reasoning",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 233.904133474085,
+              "after": 234.978700575332
+            }
+          ]
+        },
+        {
+          "id": "nvidia-nemotron-3-nano-30b-a3b",
+          "name": "NVIDIA Nemotron 3 Nano 30B A3B",
+          "effortLabel": "Non-reasoning",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 177.446085468084,
+              "after": 177.460635538012
+            }
+          ]
+        },
+        {
+          "id": "nvidia-nemotron-3-nano-30b-a3b-reasoning",
+          "name": "NVIDIA Nemotron 3 Nano 30B A3B",
+          "effortLabel": "Default",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 191.58799818819,
+              "after": 188.91218687038503
+            }
+          ]
+        },
+        {
+          "id": "nvidia-nemotron-3-ultra-550b-a55b",
+          "name": "Nemotron 3 Ultra 550B A55B",
+          "effortLabel": "Default",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 148.827410090879,
+              "after": 147.375278269114
+            }
+          ]
+        },
+        {
+          "id": "nvidia-nemotron-nano-12b-v2-vl",
+          "name": "NVIDIA Nemotron Nano 12B v2 VL",
+          "effortLabel": "Non-reasoning",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 126.68866269463,
+              "after": 124.383951131642
+            }
+          ]
+        },
+        {
+          "id": "nvidia-nemotron-nano-9b-v2",
+          "name": "NVIDIA Nemotron Nano 9B V2",
+          "effortLabel": "Non-reasoning",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 152.251182200926,
+              "after": 152.284381150433
+            }
+          ]
+        },
+        {
+          "id": "nvidia-nemotron-nano-9b-v2-reasoning",
+          "name": "NVIDIA Nemotron Nano 9B V2",
+          "effortLabel": "Default",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 150.802731691232,
+              "after": 150.957364554704
+            }
+          ]
+        },
+        {
+          "id": "phi-4",
+          "name": "Phi-4",
+          "effortLabel": "Non-reasoning",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 39.8354244080767,
+              "after": 39.7600834633198
+            }
+          ]
+        },
+        {
+          "id": "phi-4-mini",
+          "name": "Phi-4 Mini Instruct",
+          "effortLabel": "Non-reasoning",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 18.1546476965136,
+              "after": 18.2702924710682
+            }
+          ]
+        },
+        {
+          "id": "phi-4-multimodal",
+          "name": "Phi-4 Multimodal Instruct",
+          "effortLabel": "Non-reasoning",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 19.4486012696083,
+              "after": 19.2566116572469
+            }
+          ]
+        },
+        {
+          "id": "quasar-1-2-358b",
+          "name": "Quasar 1.2 358B",
+          "effortLabel": "max",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 138.636210202182,
+              "after": 138.955248010326
+            }
+          ]
+        },
+        {
+          "id": "qwen3-14b-instruct-reasoning",
+          "name": "Qwen3 14B",
+          "effortLabel": "Default",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 58.7444946295489,
+              "after": 58.7444946295488
+            }
+          ]
+        },
+        {
+          "id": "qwen3-5-122b-a10b",
+          "name": "Qwen3.5 122B A10B",
+          "effortLabel": "Default",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 109.766976911123,
+              "after": 109.205124488492
+            }
+          ]
+        },
+        {
+          "id": "qwen3-5-122b-a10b-non-reasoning",
+          "name": "Qwen3.5 122B A10B",
+          "effortLabel": "Non-reasoning",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 103.743314040573,
+              "after": 103.286041900887
+            }
+          ]
+        },
+        {
+          "id": "qwen3-5-397b-a17b",
+          "name": "Qwen3.5 397B A17B",
+          "effortLabel": "Default",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 44.0606743194116,
+              "after": 44.1775119187481
+            }
+          ]
+        },
+        {
+          "id": "qwen3-5-397b-a17b-non-reasoning",
+          "name": "Qwen3.5 397B A17B",
+          "effortLabel": "Non-reasoning",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 38.6563249545856,
+              "after": 38.3505857380706
+            }
+          ]
+        },
+        {
+          "id": "qwen3-5-9b",
+          "name": "Qwen3.5 9B",
+          "effortLabel": "Default",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 82.25423250262129,
+              "after": 81.2994176017622
+            }
+          ]
+        },
+        {
+          "id": "qwen3-5-9b-non-reasoning",
+          "name": "Qwen3.5 9B",
+          "effortLabel": "Non-reasoning",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 129.323130620586,
+              "after": 129.519205974515
+            }
+          ]
+        },
+        {
+          "id": "qwen3-5-omni-flash",
+          "name": "Qwen3.5 Omni Flash",
+          "effortLabel": "Non-reasoning",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 22.7431247967859,
+              "after": 22.7201583058421
+            }
+          ]
+        },
+        {
+          "id": "qwen3-5-omni-plus",
+          "name": "Qwen3.5 Omni Plus",
+          "effortLabel": "Non-reasoning",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 96.0765365830917,
+              "after": 95.6021632549671
+            }
+          ]
+        },
+        {
+          "id": "qwen3-7-plus",
+          "name": "Qwen3.7 Plus",
+          "effortLabel": "Default",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 57.2244503358314,
+              "after": 56.9407133586797
+            }
+          ]
+        },
+        {
+          "id": "qwen3-8-2-4t-a95b",
+          "name": "Qwen3.8 2.4T A95B",
+          "effortLabel": "Default",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 42.0725505440379,
+              "after": 41.9699263563084
+            }
+          ]
+        },
+        {
+          "id": "qwen3-8-27b-medium",
+          "name": "Qwen3.8 27B",
+          "effortLabel": "medium",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 63.9255804254108,
+              "after": 63.9255804254107
+            }
+          ]
+        },
+        {
+          "id": "qwen3-8-flash-next",
+          "name": "Qwen3.8-Flash-Next",
+          "effortLabel": "Default",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 93.8027816331777,
+              "after": 93.0687259664379
+            }
+          ]
+        },
+        {
+          "id": "qwen3-coder-next",
+          "name": "Qwen3 Coder Next",
+          "effortLabel": "Non-reasoning",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 59.17108643329765,
+              "after": 58.277637305070805
+            }
+          ]
+        },
+        {
+          "id": "qwen3-next-80b-a3b-instruct",
+          "name": "Qwen3 Next 80B A3B Instruct",
+          "effortLabel": "Non-reasoning",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 131.123350141502,
+              "after": 127.698043605592
+            }
+          ]
+        },
+        {
+          "id": "qwen3-omni-30b-a3b-instruct",
+          "name": "Qwen3 Omni 30B A3B Instruct",
+          "effortLabel": "Non-reasoning",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 76.8056395931192,
+              "after": 76.0615985913768
+            }
+          ]
+        },
+        {
+          "id": "qwen3-omni-30b-a3b-reasoning",
+          "name": "Qwen3 Omni 30B A3B (Reasoning)",
+          "effortLabel": "Default",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 84.4145343949129,
+              "after": 83.7907692457469
+            }
+          ]
+        },
+        {
+          "id": "qwen4-35b-a3b",
+          "name": "Qwen4 35B A3B",
+          "effortLabel": "xhigh",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 100.904859830013,
+              "after": 100.163344274422
+            },
+            {
+              "field": "time",
+              "before": 2761.7838142190267,
+              "after": 2782.229473998637
+            }
+          ]
+        },
+        {
+          "id": "qwen4-35b-a3b-high",
+          "name": "Qwen4 35B A3B",
+          "effortLabel": "high",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 97.7642870592328,
+              "after": 97.2263656140999
+            }
+          ]
+        },
+        {
+          "id": "qwen4-35b-a3b-low",
+          "name": "Qwen4 35B A3B",
+          "effortLabel": "low",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 97.4954349972777,
+              "after": 96.721522517411
+            }
+          ]
+        },
+        {
+          "id": "qwen4-35b-a3b-non-reasoning",
+          "name": "Qwen4 35B A3B",
+          "effortLabel": "Non-reasoning",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 82.2501880088071,
+              "after": 81.8962787264611
+            },
+            {
+              "field": "time",
+              "before": 1226.4655320651812,
+              "after": 1231.7656207019932
+            }
+          ]
+        },
+        {
+          "id": "qwen4-max",
+          "name": "Qwen4 Max",
+          "effortLabel": "xhigh",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 88.1981271632961,
+              "after": 87.5274743311453
+            },
+            {
+              "field": "time",
+              "before": 1361.7448031969957,
+              "after": 1372.1787614016566
+            }
+          ]
+        },
+        {
+          "id": "reflection-beam",
+          "name": "Beam 1.0",
+          "effortLabel": "Default",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 399.2624712573655,
+              "after": 395.559924176479
+            },
+            {
+              "field": "time",
+              "before": 95.64086624747257,
+              "after": 96.53609043095193
+            }
+          ]
+        },
+        {
+          "id": "reka-flash-3",
+          "name": "Reka Flash 3",
+          "effortLabel": "Default",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 146.431793069776,
+              "after": 147.221117187354
+            }
+          ]
+        },
+        {
+          "id": "sarvam-105b",
+          "name": "Sarvam 105B",
+          "effortLabel": "high",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 216.703777541226,
+              "after": 216.077968707187
+            }
+          ]
+        },
+        {
+          "id": "solar-mini-4-5",
+          "name": "Solar Mini 4.5",
+          "effortLabel": "Default",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 244.017716712829,
+              "after": 245.081604873335
+            },
+            {
+              "field": "time",
+              "before": 926.1586719458547,
+              "after": 922.1382590456603
+            }
+          ]
+        },
+        {
+          "id": "solar-pro4",
+          "name": "Solar Pro 4",
+          "effortLabel": "Default",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 133.156008691632,
+              "after": 133.165142306168
+            }
+          ]
+        },
+        {
+          "id": "step-5",
+          "name": "Step 5",
+          "effortLabel": "Default",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 158.356147412291,
+              "after": 158.515688435375
+            },
+            {
+              "field": "time",
+              "before": 391.9528335050278,
+              "after": 391.5583453841655
+            }
+          ]
+        },
+        {
+          "id": "tencent-hy4",
+          "name": "Tencent Hy4",
+          "effortLabel": "Default",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 97.9038665289406,
+              "after": 98.3887702046432
+            },
+            {
+              "field": "time",
+              "before": 874.9752519789887,
+              "after": 870.6629842786107
+            }
+          ]
+        },
+        {
+          "id": "tencent-hy4-flash",
+          "name": "Tencent Hy4 Flash",
+          "effortLabel": "high",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 122.615230780446,
+              "after": 121.984013376097
+            },
+            {
+              "field": "time",
+              "before": 384.8644660327636,
+              "after": 386.85598231880635
+            }
+          ]
+        },
+        {
+          "id": "tiny-aya-global",
+          "name": "Tiny Aya Global",
+          "effortLabel": "Non-reasoning",
+          "kind": "updated",
+          "fields": [
+            {
+              "field": "speed",
+              "before": 127.815848377412,
+              "after": 127.94375703762
+            }
+          ]
+        }
+      ]
+    },
+    {
       "checkedAt": "2026-12-21T20:28:20.012Z",
       "previousFetchedAt": "2026-12-21T10:40:02.352Z",
       "fetchedAt": "2026-12-21T20:28:20.607Z",
