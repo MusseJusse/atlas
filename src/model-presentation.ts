@@ -21,9 +21,9 @@ const colors: Record<string, [string, string]> = {
   'gpt-6-2-sol': ['#4b5868', '#a9b4c3'],
   'gpt-6-1-terra': ['#637184', '#929eb2'],
   'gpt-6-luna': ['#7e8b9c', '#7d8a9e'],
-  'claude-opus-5-5': ['#ae5235', '#df9477'],
+  'claude-opus-5-6': ['#ae5235', '#df9477'],
   'claude-fable-5-2': ['#903e2b', '#f0b99f'],
-  'claude-sonnet-5-5': ['#bd6948', '#cc785c'],
+  'claude-sonnet-5-6': ['#bd6948', '#cc785c'],
   // Light Haiku is the palest Anthropic step that still keeps mixed label text above 4.5:1.
   'claude-haiku-5-5': ['#bc7857', '#a87a66'],
   'gemini-4-neon': ['#1b6e3c', '#7ddb9f'],
