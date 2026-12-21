@@ -38,9 +38,10 @@ it('validates the Cyber snapshot and preserves its score and workload cost preci
 
 it('uses picker and reasoning filters, retaining the only measured Max tier', () => {
   expect(visibleCyberModels([], [])).toEqual([]);
-  const rows = visibleCyberModels(defaults.selected, defaults.excluded);
+  const selected = ['claude-opus-5-5', 'gpt-6-luna'];
+  const rows = visibleCyberModels(selected, defaults.excluded);
   expect(rows.some((row) => row.family === 'claude-opus-5-5' && row.effort === 'max')).toBe(true);
-  expect(rows.every((row) => defaults.selected.includes(row.family))).toBe(true);
+  expect(rows.every((row) => selected.includes(row.family))).toBe(true);
   expect(visibleCyberModels(['grok-4-7'], ['xhigh'])).toEqual([]);
   expect(visibleCyberModels(['kimi-k3-1-pro'], ['medium'])).toEqual([]);
   expect(visibleCyberModels(['gpt-6-1-sol'], [])).toEqual([]);

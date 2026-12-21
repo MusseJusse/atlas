@@ -4,6 +4,8 @@ registerModelColors({
   'gpt-6-astra': ['#2c343d', '#c3cbd7'],
   'gpt-6-1-sol': ['#4b5868', '#a9b4c3'],
   'gpt-6-1-sol-ultrafast': ['#4b5868', '#a9b4c3'],
+  'claude-opus-5-5': ['#ae5235', '#df9477'],
+  'claude-sonnet-5-5': ['#bd6948', '#cc785c'],
   'claude-fable-5-1': ['#903e2b', '#f0b99f'],
   'gemini-4-carbon': ['#2c8b4f', '#52bd7a'],
   'gemini-4-hydrogen': ['#3d9e62', '#3b9a5f'],

@@ -1,9 +1,9 @@
 {
-  "capturedAt": "2026-12-21T10:40:21.832Z",
-  "sourceGeneratedAt": "2026-12-21T05:10:48.859Z",
+  "capturedAt": "2026-12-21T20:29:18.420Z",
+  "sourceGeneratedAt": "2026-12-21T20:15:59.427Z",
   "source": "https://mypriors.com/api/snapshot?view=core",
-  "sourceHash": "3ffc02e8d59636f971f2e87337ed9f5d60ec5c18aa59eab503feb56e2287fe6d",
-  "benchmarkSourceHash": "ca2b13188136fac00fd7e788a57987a0ecdd279204b6135912d11b0c735acdb0",
+  "sourceHash": "20a23a9143a9f218f36031cf5954ccece52abcc16d0d1e2f7418b9a90b344e41",
+  "benchmarkSourceHash": "4ec5fdefc8dc709b070a6e46b89c3618c9167be3faa648acc869714756fd7a72",
   "methodology": "https://github.com/Fei2411/real-api-pricing/blob/main/CONVENTIONS.md",
   "models": [
     {
@@ -1366,7 +1366,7 @@
       "provider": "google",
       "providerName": "Google",
       "defaultPlan": "Google AI Ultra 20x",
-      "dataDate": "2026-12-18",
+      "dataDate": "2026-12-21",
       "mix": {
         "cache": 0.94,
         "input": 0.055,
@@ -1383,26 +1383,113 @@
         {
           "id": "Google AI Ultra 20x",
           "feeUsd": 199.99,
-          "confidence": "preliminary",
+          "confidence": "high",
           "periodDays": 28,
-          "usdPerMtok": 0.0036494252873563214
+          "usdPerMtok": 0.0036578341013824888
         },
         {
           "id": "Google AI Ultra 5x",
           "feeUsd": 99.99,
-          "confidence": "preliminary",
+          "confidence": "high",
           "periodDays": 28,
-          "usdPerMtok": 0.007298850574712643
+          "usdPerMtok": 0.0073044478527607365
         },
         {
           "id": "Google AI Pro",
           "feeUsd": 19.99,
+          "confidence": "high",
+          "periodDays": 28,
+          "usdPerMtok": 0.007312859884836852
+        }
+      ]
+    },
+    {
+      "family": "claude-opus-5-6",
+      "sourceModel": "claude-opus-5.6",
+      "provider": "anthropic",
+      "providerName": "Anthropic",
+      "defaultPlan": "Claude Max 5x",
+      "dataDate": "2026-12-21",
+      "mix": {
+        "cache": 0.97,
+        "input": 0,
+        "cacheWrite": 0.025,
+        "output": 0.005
+      },
+      "apiPrices": {
+        "cached": 0.2,
+        "input": 4,
+        "cacheWrite": 5,
+        "output": 20
+      },
+      "plans": [
+        {
+          "id": "Claude Max 5x",
+          "feeUsd": 100,
           "confidence": "preliminary",
           "periodDays": 28,
-          "usdPerMtok": 0.007298850574712643
+          "usdPerMtok": 0.00731239092495637
+        },
+        {
+          "id": "Claude Ultra",
+          "feeUsd": 200,
+          "confidence": "preliminary",
+          "periodDays": 28,
+          "usdPerMtok": 0.007150170648464165
+        },
+        {
+          "id": "Claude Pro",
+          "feeUsd": 20,
+          "confidence": "preliminary",
+          "periodDays": 28,
+          "usdPerMtok": 0.007113752122241087
         }
       ],
-      "sameAs": "Gemini 4 Hydrogen"
+      "sameAs": "Claude Opus 5.5"
+    },
+    {
+      "family": "claude-sonnet-5-6",
+      "sourceModel": "claude-sonnet-5.6",
+      "provider": "anthropic",
+      "providerName": "Anthropic",
+      "defaultPlan": "Claude Max 5x",
+      "dataDate": "2026-12-21",
+      "mix": {
+        "cache": 0.97,
+        "input": 0,
+        "cacheWrite": 0.025,
+        "output": 0.005
+      },
+      "apiPrices": {
+        "cached": 0.1,
+        "input": 2,
+        "cacheWrite": 2.5,
+        "output": 10
+      },
+      "plans": [
+        {
+          "id": "Claude Max 5x",
+          "feeUsd": 100,
+          "confidence": "preliminary",
+          "periodDays": 28,
+          "usdPerMtok": 0.00497624703087886
+        },
+        {
+          "id": "Claude Ultra",
+          "feeUsd": 200,
+          "confidence": "preliminary",
+          "periodDays": 28,
+          "usdPerMtok": 0.00490632318501171
+        },
+        {
+          "id": "Claude Pro",
+          "feeUsd": 20,
+          "confidence": "preliminary",
+          "periodDays": 28,
+          "usdPerMtok": 0.005000000000000001
+        }
+      ],
+      "sameAs": "Claude Sonnet 5.5"
     }
   ],
   "resets": [
@@ -1522,6 +1609,13 @@
           "scope": "Pro, Max, Ultra + Team",
           "source": "https://x.com/ClaudeDevs/status/2120275296637321476",
           "providerConfirmed": false
+        },
+        {
+          "at": "2026-12-21T19:00:00.000Z",
+          "kind": "banked",
+          "scope": "Pro, Max, Ultra + Team",
+          "source": "https://support.claude.com/en/articles/19096155",
+          "providerConfirmed": true
         }
       ]
     },
