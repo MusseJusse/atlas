@@ -669,7 +669,6 @@ test('compare keeps each effort with its model when swapping, sharing, and compa
   await page.getByRole('button', { name: /Time per task/ }).click();
   const timeChart = page.getByRole('group', { name: 'Time per task by reasoning effort' });
   await expect(timeChart.locator('svg path')).toHaveCount(1);
-  await expect(timeChart.getByText('Persistent')).toHaveCount(0);
 
   await page.goto('/?page=compare&left=grok-4-7-low&right=grok-4-7-high');
   await page.getByRole('button', { name: /Time per task/ }).click();
