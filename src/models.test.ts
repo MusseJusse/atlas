@@ -27,6 +27,7 @@ it('keeps number precision when reusing formatters across chart metrics', () => 
   expect(format(0.12345, 'cost')).toBe('$0.123');
   expect(format(2, 'cost')).toBe('$2.00');
   expect(format(2, 'cost', true)).toBe('$2');
+  expect(format(0.000357, 'cost')).toBe('$0.00036');
   expect(format(1234.5, 'costTotal')).toBe('$1,235');
   expect(format(52.35, 'intelligence')).toBe('52.4');
   expect(format(52.35, 'tokens', true)).toBe('52');

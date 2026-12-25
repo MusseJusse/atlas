@@ -63,8 +63,8 @@ export function format(
       '$' +
       formatNumber(
         value,
-        // Axis ticks below a tenth of a cent need more places, or neighbouring ticks read the same.
-        metric === 'costTotal' ? 0 : compact && value > 0 && value < 0.001 ? Math.ceil(-Math.log10(value)) + 1 : value < 1 ? 3 : 2,
+        // Costs below a tenth of a cent need more places, or they read as free and neighbouring ticks look the same.
+        metric === 'costTotal' ? 0 : value > 0 && value < 0.001 ? Math.ceil(-Math.log10(value)) + 1 : value < 1 ? 3 : 2,
         metric === 'cost' && !compact ? 2 : 0,
       )
     );
