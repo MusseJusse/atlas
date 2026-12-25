@@ -441,7 +441,7 @@
     .menu-btn, .seg-btn, .choice-option { min-height: 44px; }
     .choice-option { font-size: 14px; }
     .seg-scale { min-width: 56px; }
-    .chart-stage, .chart-wrap:has(.score-table.stacked) .chart-stage { aspect-ratio: 1 / 1.12; flex: none; }
+    .chart-stage, .chart-wrap:has(.score-table.stacked) .chart-stage { aspect-ratio: 1 / 1.05; flex: none; }
     .scatter-key { font-size: 11px; gap: 12px; }
     .score-header, .score-row { grid-template-columns: minmax(0, 1fr) 50px 74px; }
     .score-model { gap: 5px; }

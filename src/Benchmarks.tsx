@@ -30,7 +30,7 @@ import {
   writeSettings,
   type Settings,
 } from './state';
-import { isPhoneViewport, PHONE_MEDIA_QUERY } from './view-preference';
+import { COMPACT_SCATTER_FALLBACK_QUERY, isCompactViewport, PHONE_MEDIA_QUERY } from './view-preference';
 import { formatUtcDate } from './formatDate';
 import { SiteHeader } from './SiteHeader';
 import { isSearchShortcut, usePage } from './usePage';
@@ -56,7 +56,7 @@ export function Benchmarks() {
   const [settings, setSettings] = useState(() => readSettings(search));
   const [savedView, setSavedView] = useState<ViewId | null>(() => readSavedView());
   const [active, setActive] = useState<ViewId>(() =>
-    readView(search, { phone: isPhoneViewport(), saved: savedView }),
+    readView(search, { compact: isCompactViewport(), saved: savedView }),
   );
   const [pickerOpen, setPickerOpen] = useState<PickerOpen>(false);
   const [sidebarMod, warmSidebar] = useLazyModule(sidebarModule, pickerOpen);
@@ -65,6 +65,7 @@ export function Benchmarks() {
   const keyboardProxy = useRef<HTMLInputElement>(null);
   const [highlighted, setHighlighted] = useState<string | null>(null);
   const phone = useMediaQuery(PHONE_MEDIA_QUERY);
+  const compact = useMediaQuery(COMPACT_SCATTER_FALLBACK_QUERY);
   const update = useCallback(
     (patch: Partial<Settings>) => setSettings((current) => ({ ...current, ...patch })),
     [],
@@ -154,9 +155,9 @@ export function Benchmarks() {
 
   // A layout effect, so the URL is saved with the view. Any later and a quick Back or Forward gets overwritten.
   useLayoutEffect(() => {
-    const nextUrl = writeSettings(settings, active, defaultView(phone), savedView !== null && savedView !== active);
+    const nextUrl = writeSettings(settings, active, defaultView(compact), savedView !== null && savedView !== active);
     if (nextUrl !== (location.search || '/')) history.replaceState(null, '', nextUrl);
-  }, [settings, active, phone, savedView]);
+  }, [settings, active, compact, savedView]);
   useLayoutEffect(() => {
     let navigation = 0;
     const pop = () => {
@@ -171,7 +172,7 @@ export function Benchmarks() {
         const saved = readSavedView();
         setSavedView(saved);
         setSettings(readSettings(nextSearch));
-        setActive(readView(nextSearch, { phone: isPhoneViewport(), saved }));
+        setActive(readView(nextSearch, { compact: isCompactViewport(), saved }));
       };
       if (preload) void preload.catch(() => {}).finally(apply);
       else apply();
@@ -187,7 +188,7 @@ export function Benchmarks() {
       <a href="#benchmark-workspace" className="sr-only skip-link">
         Skip to benchmarks
       </a>
-      <SiteHeader current="benchmarks" onCurrent={() => selectView(defaultView(phone))} />
+      <SiteHeader current="benchmarks" onCurrent={() => selectView(defaultView(compact))} />
       {SidebarComponent ? (
         <SidebarComponent
           settings={settings}
@@ -256,18 +257,18 @@ export function Benchmarks() {
               <div className="seg-track phone-view-toggle" role="group" aria-label="Chart view">
                 <button
                   className="seg-btn"
+                  aria-pressed={scatter}
+                  onClick={() => { if (!scatter) selectView(matchingScatterView(view, lastScatterView.current)); }}
+                >
+                  Scatter
+                </button>
+                <button
+                  className="seg-btn"
                   aria-pressed={!scatter}
                   onTouchStart={scatter ? warmRanking : undefined}
                   onClick={() => { if (scatter) selectView(lastBarView.current); }}
                 >
                   Rankings
-                </button>
-                <button
-                  className="seg-btn"
-                  aria-pressed={scatter}
-                  onClick={() => { if (!scatter) selectView(matchingScatterView(view, lastScatterView.current)); }}
-                >
-                  Scatter
                 </button>
               </div>
             </div>

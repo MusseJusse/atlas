@@ -102,11 +102,11 @@ describe('view defaults, URL overrides, and local persistence', () => {
     vi.unstubAllGlobals();
   });
 
-  it('defaults to ranked intelligence on mobile and cost scatter on desktop', () => {
-    expect(defaultView(true)).toBe('intelligence');
+  it('defaults to cost scatter unless the viewport is too cramped to fit a scatter plot', () => {
     expect(defaultView(false)).toBe('cost-intelligence');
-    expect(readView('', { phone: true })).toBe('intelligence');
-    expect(readView('', { phone: false })).toBe('cost-intelligence');
+    expect(defaultView(true)).toBe('intelligence');
+    expect(readView('', { compact: false })).toBe('cost-intelligence');
+    expect(readView('', { compact: true })).toBe('intelligence');
   });
 
   it('prefers explicit URL params over saved preference and viewport defaults', () => {
@@ -115,12 +115,12 @@ describe('view defaults, URL overrides, and local persistence', () => {
     expect(readExplicitView('?chart=cost-intelligence')).toBe('cost-intelligence');
     expect(readExplicitView('?chart=tokens-task&scatter=false')).toBe('tokens-ranking');
 
-    expect(readView('', { phone: true, saved: 'cost-intelligence' })).toBe('cost-intelligence');
-    expect(readView('', { phone: false, saved: 'intelligence' })).toBe('intelligence');
-    expect(readView('?chart=time-intelligence', { phone: true, saved: 'cost-task' })).toBe('time-intelligence');
-    expect(readView('?chart=cost-intelligence', { phone: true, saved: 'intelligence' })).toBe('cost-intelligence');
-    expect(readView('?chart=intelligence', { phone: false, saved: 'cost-intelligence' })).toBe('intelligence');
-    expect(readView('?chart=unknown', { phone: true, saved: 'time-task' })).toBe('time-task');
+    expect(readView('', { compact: true, saved: 'cost-intelligence' })).toBe('cost-intelligence');
+    expect(readView('', { compact: false, saved: 'intelligence' })).toBe('intelligence');
+    expect(readView('?chart=time-intelligence', { compact: true, saved: 'cost-task' })).toBe('time-intelligence');
+    expect(readView('?chart=cost-intelligence', { compact: true, saved: 'intelligence' })).toBe('cost-intelligence');
+    expect(readView('?chart=intelligence', { compact: false, saved: 'cost-intelligence' })).toBe('intelligence');
+    expect(readView('?chart=unknown', { compact: true, saved: 'time-task' })).toBe('time-task');
   });
 
   it('omits chart param for the viewport default unless keeping an explicit override', () => {

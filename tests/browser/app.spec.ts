@@ -427,7 +427,7 @@ test('picker search results keep loading after browsing every model', async ({ p
 
 test('phones search models from a field and change chart settings in a sheet', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/?chart=cost-intelligence');
+  await page.goto('/');
   await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
   const field = page.getByRole('button', { name: /^Search models/ });
   const beforeCount = Number(((await field.textContent()) ?? '').match(/(\d+)\s+selected/)?.[1] ?? 0);
@@ -459,62 +459,70 @@ test('phones search models from a field and change chart settings in a sheet', a
   await expect(sheet).toHaveCount(0);
 });
 
-test('mobile defaults to rankings, switches cleanly to labelled scatter, remembers preference, and honors URL overrides', async ({ page }) => {
-  // 1. Mobile defaults to ranked intelligence across 360px, 375px, and 390px viewports with no overflow.
+test('mobile keeps labelled scatter default, falls back to rankings on ultra-cramped screens, remembers preference, and honors URL overrides', async ({ page }) => {
+  // 1. Standard phones (360px, 375px, 390px) open directly on labelled scatter with table below and zero overflow.
   for (const size of [{ width: 360, height: 740 }, { width: 375, height: 812 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(size);
     await page.goto('/');
-    await expect(page.locator('#intelligence .ranking-row').first()).toBeVisible();
+    await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
+    await expect(page.locator('#cost-intelligence .score-table.stacked .score-row').first()).toBeVisible();
     const viewToggle = page.getByRole('group', { name: 'Chart view' });
-    await expect(viewToggle.getByRole('button', { name: 'Rankings', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    await expect(viewToggle.getByRole('button', { name: 'Scatter', exact: true })).toHaveAttribute('aria-pressed', 'false');
+    await expect(viewToggle.getByRole('button', { name: 'Scatter', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(viewToggle.getByRole('button', { name: 'Rankings', exact: true })).toHaveAttribute('aria-pressed', 'false');
     expect(new URL(page.url()).search).toBe('');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+    const plotLabels = page.locator('#cost-intelligence [data-plot-label]');
+    expect(await plotLabels.count()).toBeGreaterThanOrEqual(4);
+    const labelOverlaps = await plotLabels.evaluateAll((elements) => {
+      const boxes = elements.map((el) => el.getBoundingClientRect());
+      let overlaps = 0;
+      for (let i = 0; i < boxes.length; i++) {
+        for (let j = i + 1; j < boxes.length; j++) {
+          const a = boxes[i]!;
+          const b = boxes[j]!;
+          if (a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top) overlaps++;
+        }
+      }
+      return overlaps;
+    });
+    expect(labelOverlaps).toBe(0);
   }
 
-  // 2. Switching to Scatter renders direct collision-free plot labels, keeps the table below, and saves preference.
-  const viewToggle = page.getByRole('group', { name: 'Chart view' });
-  await viewToggle.getByRole('button', { name: 'Scatter', exact: true }).click();
-  await expect(page).toHaveURL(/chart=cost-intelligence/);
-  await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
-  await expect(page.locator('#cost-intelligence .score-table.stacked .score-row').first()).toBeVisible();
-  const plotLabels = page.locator('#cost-intelligence [data-plot-label]');
-  expect(await plotLabels.count()).toBeGreaterThanOrEqual(4);
-  const labelOverlaps = await plotLabels.evaluateAll((elements) => {
-    const boxes = elements.map((el) => el.getBoundingClientRect());
-    let overlaps = 0;
-    for (let i = 0; i < boxes.length; i++) {
-      for (let j = i + 1; j < boxes.length; j++) {
-        const a = boxes[i]!;
-        const b = boxes[j]!;
-        if (a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top) overlaps++;
-      }
-    }
-    return overlaps;
-  });
-  expect(labelOverlaps).toBe(0);
-
-  // 3. Reopening `/` remembers the user's locally saved scatter preference.
+  // 2. Ultra-cramped viewports (<300px wide) where a scatter plot can't fit fall back to rankings by default,
+  // while explicit scatter URLs still override.
+  await page.setViewportSize({ width: 280, height: 653 });
   await page.goto('/');
-  await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
-  await expect(viewToggle.getByRole('button', { name: 'Scatter', exact: true })).toHaveAttribute('aria-pressed', 'true');
-
-  // 4. An explicit shared URL overrides both the saved preference and viewport default without clobbering the saved preference.
-  await page.goto('/?chart=time-task');
-  await expect(page.locator('#time-task .ranking-row').first()).toBeVisible();
-  await expect(viewToggle.getByRole('button', { name: 'Rankings', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await page.goto('/');
-  await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
-
-  // 5. Switching back to Rankings saves the ranked preference and returns to clean `/`.
-  await viewToggle.getByRole('button', { name: 'Rankings', exact: true }).click();
   await expect(page.locator('#intelligence .ranking-row').first()).toBeVisible();
   expect(new URL(page.url()).search).toBe('');
+  await page.goto('/?chart=cost-intelligence');
+  await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
+
+  // 3. Switching to Rankings on a standard phone updates URL and saves the user's preference locally.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  const viewToggle = page.getByRole('group', { name: 'Chart view' });
+  await viewToggle.getByRole('button', { name: 'Rankings', exact: true }).click();
+  await expect(page).toHaveURL(/chart=intelligence/);
+  await expect(page.locator('#intelligence .ranking-row').first()).toBeVisible();
+
+  // 4. Reopening `/` remembers the user's locally saved Rankings preference.
+  await page.goto('/');
+  await expect(page.locator('#intelligence .ranking-row').first()).toBeVisible();
+  await expect(viewToggle.getByRole('button', { name: 'Rankings', exact: true })).toHaveAttribute('aria-pressed', 'true');
+
+  // 5. An explicit shared URL overrides both the saved preference and viewport default without clobbering the saved preference.
+  await page.goto('/?chart=time-intelligence');
+  await expect(page.locator('#time-intelligence svg[role=group]')).toBeVisible();
+  await expect(viewToggle.getByRole('button', { name: 'Scatter', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.goto('/');
   await expect(page.locator('#intelligence .ranking-row').first()).toBeVisible();
 
-  // 6. Explicit scatter URL still overrides a saved ranked preference on mobile.
-  await page.goto('/?chart=cost-intelligence');
+  // 6. Switching back to Scatter saves the scatter preference and returns to clean `/`.
+  await viewToggle.getByRole('button', { name: 'Scatter', exact: true }).click();
+  await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
+  expect(new URL(page.url()).search).toBe('');
+  await page.goto('/');
   await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
 });
 

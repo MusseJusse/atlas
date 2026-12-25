@@ -1,9 +1,5 @@
 import { useCallback, useEffect, useRef } from 'preact/hooks';
-<<<<<<< HEAD
-import type { CSSProperties, MouseEvent } from 'react';
-=======
-import type { MouseEvent, MutableRefObject } from 'react';
->>>>>>> origin/main
+import type { CSSProperties, MouseEvent, MutableRefObject } from 'react';
 import { memo } from '../preact-lite';
 import { taskCostLabel } from '../pricing-store';
 import { modelColor } from '../model-presentation';

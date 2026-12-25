@@ -2,14 +2,20 @@ import { views, type ViewId } from './chart-definitions';
 
 export const VIEW_STORAGE_KEY = 'benchmark-view';
 export const PHONE_MEDIA_QUERY = '(max-width: 600px)';
+/** Only fall back from scatter to rankings when the viewport is too cramped to show a 2D scatter plot legibly. */
+export const COMPACT_SCATTER_FALLBACK_QUERY = '(max-width: 299px), (max-height: 359px)';
 
 export function isPhoneViewport() {
   return typeof matchMedia === 'function' && matchMedia(PHONE_MEDIA_QUERY).matches;
 }
 
-/** Mobile defaults to the ranked intelligence list; desktop opens on cost vs intelligence scatter. */
-export function defaultView(phone: boolean): ViewId {
-  return phone ? 'intelligence' : views[0].id;
+export function isCompactViewport() {
+  return typeof matchMedia === 'function' && matchMedia(COMPACT_SCATTER_FALLBACK_QUERY).matches;
+}
+
+/** Keep the scatter plot as default whenever the screen can fit it; fall back to rankings only on ultra-cramped viewports. */
+export function defaultView(compact: boolean): ViewId {
+  return compact ? 'intelligence' : views[0].id;
 }
 
 export function isKnownView(value: string | null): value is ViewId {
@@ -50,10 +56,10 @@ export function saveView(view: ViewId) {
  */
 export function readView(
   search: string,
-  options?: { phone?: boolean; saved?: ViewId | null },
+  options?: { compact?: boolean; saved?: ViewId | null },
 ): ViewId {
   const explicit = readExplicitView(search);
   if (explicit) return explicit;
   if (options?.saved) return options.saved;
-  return defaultView(options?.phone ?? false);
+  return defaultView(options?.compact ?? false);
 }
