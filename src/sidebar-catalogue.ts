@@ -1,5 +1,19 @@
 import { families, familyMap } from './models';
-import { frontierFamilies, notableFamilies } from './model-presentation';
+import { frontierFamilies, notableFamilies, searchRank } from './model-presentation';
+
+export function searchFamilies(query: string) {
+  return families
+    .flatMap((item) => {
+      const rank = searchRank(item.model, query);
+      return rank === null ? [] : [{ item, rank }];
+    })
+    .sort((a, b) =>
+      a.rank - b.rank ||
+      (b.item.model.released ?? '').localeCompare(a.item.model.released ?? '') ||
+      a.item.family.localeCompare(b.item.family),
+    )
+    .map(({ item }) => item);
+}
 
 function ordered(ids: string[]) {
   return ids.flatMap((id) => {
