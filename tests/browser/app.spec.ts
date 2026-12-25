@@ -17,6 +17,190 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/vitals.vercel-insights.com/**', (route) => route.fulfill({ status: 204, body: '' }));
 });
 
+test('changelog keeps Added whole, windows All changes with focus preserved, and recovers from archive errors', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  // Fail archive fetches until the Retry UI shows, then let the retry succeed. A failed hover
+  // prefetch can settle before the click's effect subscribes, so the first fetch alone is not enough.
+  let failArchive = true;
+  await page.route('**/*changelog-archive*.json', async (route) => {
+    if (failArchive) await route.abort();
+    else await route.continue();
+  });
+
+  await page.goto('/?page=changelog');
+  await expect(page.getByRole('heading', { name: 'Model changes', exact: true })).toBeVisible();
+  // Added mounts whole (no virtual feed wrapper) so native Ctrl+F reaches every entry.
+  await expect(page.locator('#changelog-workspace [role="feed"]')).toHaveCount(0);
+  expect(await page.locator('#changelog-workspace article').count()).toBeGreaterThan(50);
+
+  // First attempt fails cleanly with Retry UI (no uncaught errors).
+  await page.getByRole('button', { name: 'All', exact: true }).click();
+  const retry = page.getByRole('button', { name: 'Retry', exact: true });
+  await expect(retry).toBeVisible();
+  failArchive = false;
+  await retry.click();
+
+  // Archive loads into bounded virtual feed with speed & time hidden by default.
+  const feed = page.locator('#changelog-workspace [role="feed"]');
+  await expect(feed).toBeVisible();
+  const timingSwitch = page.getByRole('switch', { name: /Include speed & time/ });
+  await expect(timingSwitch).toHaveAttribute('aria-checked', 'false');
+  await timingSwitch.click();
+  await expect(timingSwitch).toHaveAttribute('aria-checked', 'true');
+  const mountedNodes = await page.evaluate(() => document.querySelectorAll('*').length);
+  expect(mountedNodes).toBeLessThan(2500);
+
+  // Focus the last exact-value button of the first expandable article, open it, scroll to 40,000px,
+  // verify focus stays on that button, and verify Tab moves to the next chronological expandable article (not one near 40,000px).
+  const expandableArticles = feed.locator('article', { has: page.locator('th button[aria-expanded]') });
+  const firstExpandable = expandableArticles.first();
+  const nextExpandableHeading = await expandableArticles.nth(1).locator('h3').textContent();
+  const exactBtn = firstExpandable.locator('th button[aria-expanded]').last();
+  await exactBtn.focus();
+  await exactBtn.click();
+  await expect(exactBtn).toHaveAttribute('aria-expanded', 'true');
+  await page.evaluate(() => window.scrollTo(0, 40000));
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  expect(await page.evaluate(() => document.activeElement?.tagName)).toBe('BUTTON');
+  await page.keyboard.press('Tab');
+  const tabbedHeading = await page.evaluate(() => document.activeElement?.closest('article')?.querySelector('h3')?.textContent ?? '');
+  expect(tabbedHeading).toBe(nextExpandableHeading);
+
+  // Resizing while scrolled deep (700,000px) between desktop, 390px, and 320px keeps virtualized archive rows,
+  // including a floating focused row, free of overlap in the frame that gets painted. The sampler is a
+  // ResizeObserver created after the list's own, so it reads layout after the list's resize handling runs and
+  // before paint. Each width gets its own wait so Playwright cannot coalesce the resizes.
+  const resizeSequence = async () => {
+    await page.evaluate(() => {
+      const win = window as unknown as { __worstOverlap: number; __sampler?: ResizeObserver };
+      win.__worstOverlap = 0;
+      win.__sampler = new ResizeObserver(() => {
+        const rects = [...document.querySelectorAll<HTMLElement>('[data-vkey]')]
+          .map((el) => el.getBoundingClientRect())
+          .sort((a, b) => a.top - b.top);
+        for (let i = 1; i < rects.length; i++) {
+          win.__worstOverlap = Math.max(win.__worstOverlap, rects[i - 1]!.bottom - rects[i]!.top);
+        }
+      });
+      win.__sampler.observe(document.querySelector('[role="feed"]')!);
+    });
+    for (const size of [{ width: 390, height: 844 }, { width: 320, height: 740 }, { width: 1280, height: 900 }]) {
+      await page.setViewportSize(size);
+      await settle();
+    }
+    const worst = await page.evaluate(() => {
+      const win = window as unknown as { __worstOverlap: number; __sampler?: ResizeObserver };
+      win.__sampler?.disconnect();
+      return Math.round(win.__worstOverlap);
+    });
+    expect(worst).toBeLessThanOrEqual(1);
+  };
+  const settle = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+
+  // Focus far above the window. Each width change also keeps the first visible row where the reader left it.
+  await page.evaluate(() => window.scrollTo(0, 700000));
+  await settle();
+  await resizeSequence();
+  const visibleRowTop = (key?: string) =>
+    page.evaluate((wanted) => {
+      const rows = [...document.querySelectorAll<HTMLElement>('[data-vkey]:not([data-vfloating="true"])')];
+      const row = wanted
+        ? rows.find((el) => el.dataset.vkey === wanted)
+        : rows.find((el) => el.getBoundingClientRect().bottom > 0);
+      return row ? { key: row.dataset.vkey!, top: row.getBoundingClientRect().top } : null;
+    }, key);
+  for (const size of [{ width: 390, height: 900 }, { width: 320, height: 900 }, { width: 1280, height: 900 }]) {
+    await page.evaluate(() => window.scrollBy(0, 50));
+    await settle();
+    const before = await visibleRowTop();
+    expect(before).not.toBeNull();
+    await page.setViewportSize(size);
+    await settle();
+    const after = await visibleRowTop(before!.key);
+    expect(Math.abs(after!.top - before!.top)).toBeLessThanOrEqual(2);
+  }
+
+  // Focus just below the mounted window: focus the last expandable row, then scroll up until it floats.
+  await page.evaluate(() => {
+    const buttons = [...document.querySelectorAll<HTMLButtonElement>('[role="feed"] [data-vkey] button[aria-expanded]')];
+    buttons.at(-1)?.focus({ preventScroll: true });
+  });
+  for (let i = 0; i < 60 && (await page.locator('[data-vfloating="true"]').count()) === 0; i++) {
+    await page.evaluate(() => window.scrollBy(0, -100));
+    await settle();
+  }
+  expect(await page.locator('[data-vfloating="true"]').count()).toBe(1);
+  await resizeSequence();
+
+  // A jump that lands partly past the mounted window paints rows over the whole viewport in the same frame.
+  await page.evaluate(() => window.scrollTo(0, 40000));
+  await settle();
+  const uncovered = await page.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        const rows = [...document.querySelectorAll<HTMLElement>('[data-vkey]:not([data-vfloating="true"])')];
+        const lastBottom = rows.at(-1)!.getBoundingClientRect().bottom;
+        window.scrollBy(0, lastBottom - 20);
+        requestAnimationFrame(() => {
+          const bottoms = [...document.querySelectorAll<HTMLElement>('[data-vkey]:not([data-vfloating="true"])')].map(
+            (el) => el.getBoundingClientRect().bottom,
+          );
+          resolve(Math.max(0, window.innerHeight - Math.max(...bottoms)));
+        });
+      }),
+  );
+  expect(uncovered).toBe(0);
+
+  // Growing the viewport height a lot paints rows into the new space in the same frame.
+  await page.setViewportSize({ width: 1280, height: 400 });
+  await page.evaluate(() => window.scrollTo(0, 40000));
+  await settle();
+  await page.evaluate(() => {
+    const win = window as unknown as { __uncovered: number };
+    win.__uncovered = 0;
+    window.addEventListener(
+      'resize',
+      () =>
+        requestAnimationFrame(() => {
+          const bottoms = [...document.querySelectorAll<HTMLElement>('[data-vkey]:not([data-vfloating="true"])')].map(
+            (el) => el.getBoundingClientRect().bottom,
+          );
+          win.__uncovered = Math.max(0, window.innerHeight - Math.max(...bottoms));
+        }),
+      { once: true },
+    );
+  });
+  await page.setViewportSize({ width: 1280, height: 1650 });
+  await settle();
+  expect(await page.evaluate(() => (window as unknown as { __uncovered: number }).__uncovered)).toBe(0);
+  await page.setViewportSize({ width: 1280, height: 900 });
+
+  // Switching from All changes back to Added must never spike DOM nodes by un-virtualizing the archive.
+  await page.evaluate(() => {
+    const win = window as unknown as { __peakNodes: number; __mo?: MutationObserver };
+    win.__peakNodes = document.querySelectorAll('*').length;
+    win.__mo = new MutationObserver(() => {
+      const n = document.querySelectorAll('*').length;
+      if (n > win.__peakNodes) win.__peakNodes = n;
+    });
+    win.__mo.observe(document.body, { childList: true, subtree: true });
+  });
+  await page.getByRole('button', { name: 'Added', exact: true }).click();
+  await expect(page.locator('#changelog-workspace [role="feed"]')).toHaveCount(0);
+  const peakNodes = await page.evaluate(() => {
+    const win = window as unknown as { __peakNodes: number; __mo?: MutationObserver };
+    win.__mo?.disconnect();
+    return win.__peakNodes;
+  });
+  expect(peakNodes).toBeLessThan(2500);
+
+  // Clear only the expected browser network log from our simulated route.abort(); any runtime/unhandled error still fails.
+  const errors = browserErrors.get(page) ?? [];
+  const unexpected = errors.filter((message) => !message.includes('Failed to load resource: net::ERR_FAILED'));
+  errors.length = 0;
+  errors.push(...unexpected);
+});
+
 test('production HTML includes content and CSS, and default hydration preserves its DOM', async ({ page }) => {
   let release = () => {};
   const scripts = new Promise<void>((resolve) => { release = resolve; });
@@ -304,7 +488,7 @@ test('combined bars are opt-in from chart settings and survive a reload', async 
 
 for (const combined of [false, true]) {
   test(`bar hover ignores empty space and value labels, combined=${combined}`, async ({ page }) => {
-    await page.goto(`/?chart=intelligence&combined=${combined}`);
+    await page.goto(`/?chart=intelligence&selected=${defaultSelected[0]}&combined=${combined}`);
     const section = page.locator('#intelligence');
     const bars = section.locator('rect[data-bar-segment]');
     await expect(bars.first()).toBeVisible();
@@ -424,190 +608,6 @@ test('phone ranking resets expansion on view change and keeps axis menu above ti
   await costOption.click();
   await expect(page).toHaveURL(/chart=cost-task/);
   await expect(page.locator('#cost-task .ranking-row[aria-expanded="true"]')).toHaveCount(0);
-});
-
-test('changelog keeps Added whole, windows All changes with focus preserved, and recovers from archive errors', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
-  // Fail archive fetches until the Retry UI shows, then let the retry succeed. A failed hover
-  // prefetch can settle before the click's effect subscribes, so the first fetch alone is not enough.
-  let failArchive = true;
-  await page.route('**/*changelog-archive*.json', async (route) => {
-    if (failArchive) await route.abort();
-    else await route.continue();
-  });
-
-  await page.goto('/?page=changelog');
-  await expect(page.getByRole('heading', { name: 'Model changes', exact: true })).toBeVisible();
-  // Added mounts whole (no virtual feed wrapper) so native Ctrl+F reaches every entry.
-  await expect(page.locator('#changelog-workspace [role="feed"]')).toHaveCount(0);
-  expect(await page.locator('#changelog-workspace article').count()).toBeGreaterThan(50);
-
-  // First attempt fails cleanly with Retry UI (no uncaught errors).
-  await page.getByRole('button', { name: 'All', exact: true }).click();
-  const retry = page.getByRole('button', { name: 'Retry', exact: true });
-  await expect(retry).toBeVisible();
-  failArchive = false;
-  await retry.click();
-
-  // Archive loads into bounded virtual feed with speed & time hidden by default.
-  const feed = page.locator('#changelog-workspace [role="feed"]');
-  await expect(feed).toBeVisible();
-  const timingSwitch = page.getByRole('switch', { name: /Include speed & time/ });
-  await expect(timingSwitch).toHaveAttribute('aria-checked', 'false');
-  await timingSwitch.click();
-  await expect(timingSwitch).toHaveAttribute('aria-checked', 'true');
-  const mountedNodes = await page.evaluate(() => document.querySelectorAll('*').length);
-  expect(mountedNodes).toBeLessThan(2500);
-
-  // Focus the last exact-value button of the first expandable article, open it, scroll to 40,000px,
-  // verify focus stays on that button, and verify Tab moves to the next chronological expandable article (not one near 40,000px).
-  const expandableArticles = feed.locator('article', { has: page.locator('th button[aria-expanded]') });
-  const firstExpandable = expandableArticles.first();
-  const nextExpandableHeading = await expandableArticles.nth(1).locator('h3').textContent();
-  const exactBtn = firstExpandable.locator('th button[aria-expanded]').last();
-  await exactBtn.focus();
-  await exactBtn.click();
-  await expect(exactBtn).toHaveAttribute('aria-expanded', 'true');
-  await page.evaluate(() => window.scrollTo(0, 40000));
-  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-  expect(await page.evaluate(() => document.activeElement?.tagName)).toBe('BUTTON');
-  await page.keyboard.press('Tab');
-  const tabbedHeading = await page.evaluate(() => document.activeElement?.closest('article')?.querySelector('h3')?.textContent ?? '');
-  expect(tabbedHeading).toBe(nextExpandableHeading);
-
-  // Resizing while scrolled deep (700,000px) between desktop, 390px, and 320px keeps virtualized archive rows,
-  // including a floating focused row, free of overlap in the frame that gets painted. The sampler is a
-  // ResizeObserver created after the list's own, so it reads layout after the list's resize handling runs and
-  // before paint. Each width gets its own wait so Playwright cannot coalesce the resizes.
-  const resizeSequence = async () => {
-    await page.evaluate(() => {
-      const win = window as unknown as { __worstOverlap: number; __sampler?: ResizeObserver };
-      win.__worstOverlap = 0;
-      win.__sampler = new ResizeObserver(() => {
-        const rects = [...document.querySelectorAll<HTMLElement>('[data-vkey]')]
-          .map((el) => el.getBoundingClientRect())
-          .sort((a, b) => a.top - b.top);
-        for (let i = 1; i < rects.length; i++) {
-          win.__worstOverlap = Math.max(win.__worstOverlap, rects[i - 1]!.bottom - rects[i]!.top);
-        }
-      });
-      win.__sampler.observe(document.querySelector('[role="feed"]')!);
-    });
-    for (const size of [{ width: 390, height: 844 }, { width: 320, height: 740 }, { width: 1280, height: 900 }]) {
-      await page.setViewportSize(size);
-      await settle();
-    }
-    const worst = await page.evaluate(() => {
-      const win = window as unknown as { __worstOverlap: number; __sampler?: ResizeObserver };
-      win.__sampler?.disconnect();
-      return Math.round(win.__worstOverlap);
-    });
-    expect(worst).toBeLessThanOrEqual(1);
-  };
-  const settle = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-
-  // Focus far above the window. Each width change also keeps the first visible row where the reader left it.
-  await page.evaluate(() => window.scrollTo(0, 700000));
-  await settle();
-  await resizeSequence();
-  const visibleRowTop = (key?: string) =>
-    page.evaluate((wanted) => {
-      const rows = [...document.querySelectorAll<HTMLElement>('[data-vkey]:not([data-vfloating="true"])')];
-      const row = wanted
-        ? rows.find((el) => el.dataset.vkey === wanted)
-        : rows.find((el) => el.getBoundingClientRect().bottom > 0);
-      return row ? { key: row.dataset.vkey!, top: row.getBoundingClientRect().top } : null;
-    }, key);
-  for (const size of [{ width: 390, height: 900 }, { width: 320, height: 900 }, { width: 1280, height: 900 }]) {
-    await page.evaluate(() => window.scrollBy(0, 50));
-    await settle();
-    const before = await visibleRowTop();
-    expect(before).not.toBeNull();
-    await page.setViewportSize(size);
-    await settle();
-    const after = await visibleRowTop(before!.key);
-    expect(Math.abs(after!.top - before!.top)).toBeLessThanOrEqual(2);
-  }
-
-  // Focus just below the mounted window: focus the last expandable row, then scroll up until it floats.
-  await page.evaluate(() => {
-    const buttons = [...document.querySelectorAll<HTMLButtonElement>('[role="feed"] [data-vkey] button[aria-expanded]')];
-    buttons.at(-1)?.focus({ preventScroll: true });
-  });
-  for (let i = 0; i < 60 && (await page.locator('[data-vfloating="true"]').count()) === 0; i++) {
-    await page.evaluate(() => window.scrollBy(0, -100));
-    await settle();
-  }
-  expect(await page.locator('[data-vfloating="true"]').count()).toBe(1);
-  await resizeSequence();
-
-  // A jump that lands partly past the mounted window paints rows over the whole viewport in the same frame.
-  await page.evaluate(() => window.scrollTo(0, 40000));
-  await settle();
-  const uncovered = await page.evaluate(
-    () =>
-      new Promise<number>((resolve) => {
-        const rows = [...document.querySelectorAll<HTMLElement>('[data-vkey]:not([data-vfloating="true"])')];
-        const lastBottom = rows.at(-1)!.getBoundingClientRect().bottom;
-        window.scrollBy(0, lastBottom - 20);
-        requestAnimationFrame(() => {
-          const bottoms = [...document.querySelectorAll<HTMLElement>('[data-vkey]:not([data-vfloating="true"])')].map(
-            (el) => el.getBoundingClientRect().bottom,
-          );
-          resolve(Math.max(0, window.innerHeight - Math.max(...bottoms)));
-        });
-      }),
-  );
-  expect(uncovered).toBe(0);
-
-  // Growing the viewport height a lot paints rows into the new space in the same frame.
-  await page.setViewportSize({ width: 1280, height: 400 });
-  await page.evaluate(() => window.scrollTo(0, 40000));
-  await settle();
-  await page.evaluate(() => {
-    const win = window as unknown as { __uncovered: number };
-    win.__uncovered = 0;
-    window.addEventListener(
-      'resize',
-      () =>
-        requestAnimationFrame(() => {
-          const bottoms = [...document.querySelectorAll<HTMLElement>('[data-vkey]:not([data-vfloating="true"])')].map(
-            (el) => el.getBoundingClientRect().bottom,
-          );
-          win.__uncovered = Math.max(0, window.innerHeight - Math.max(...bottoms));
-        }),
-      { once: true },
-    );
-  });
-  await page.setViewportSize({ width: 1280, height: 1650 });
-  await settle();
-  expect(await page.evaluate(() => (window as unknown as { __uncovered: number }).__uncovered)).toBe(0);
-  await page.setViewportSize({ width: 1280, height: 900 });
-
-  // Switching from All changes back to Added must never spike DOM nodes by un-virtualizing the archive.
-  await page.evaluate(() => {
-    const win = window as unknown as { __peakNodes: number; __mo?: MutationObserver };
-    win.__peakNodes = document.querySelectorAll('*').length;
-    win.__mo = new MutationObserver(() => {
-      const n = document.querySelectorAll('*').length;
-      if (n > win.__peakNodes) win.__peakNodes = n;
-    });
-    win.__mo.observe(document.body, { childList: true, subtree: true });
-  });
-  await page.getByRole('button', { name: 'Added', exact: true }).click();
-  await expect(page.locator('#changelog-workspace [role="feed"]')).toHaveCount(0);
-  const peakNodes = await page.evaluate(() => {
-    const win = window as unknown as { __peakNodes: number; __mo?: MutationObserver };
-    win.__mo?.disconnect();
-    return win.__peakNodes;
-  });
-  expect(peakNodes).toBeLessThan(2500);
-
-  // Clear only the expected browser network log from our simulated route.abort(); any runtime/unhandled error still fails.
-  const errors = browserErrors.get(page) ?? [];
-  const unexpected = errors.filter((message) => !message.includes('Failed to load resource: net::ERR_FAILED'));
-  errors.length = 0;
-  errors.push(...unexpected);
 });
 
 test('compare keeps each effort with its model when swapping, sharing, and comparing efforts of one model', async ({ page }) => {
