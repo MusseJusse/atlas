@@ -108,16 +108,20 @@
   @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
 }
 
+/* Above utilities, since lazy stylesheets repeat .sr-only there and would keep the focused link clipped. */
+@layer responsive {
+  .skip-link:focus {
+    position: absolute; top: 8px; left: 8px; z-index: 40; width: auto; height: auto;
+    padding: 12px; margin: 0; overflow: visible; clip-path: none; white-space: normal;
+    border-radius: 6px; background: var(--panel);
+  }
+}
+
 @layer components {
   .hidden { display: none; }
   .sr-only {
     position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
     overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
-  }
-  .skip-link:focus {
-    position: absolute; top: 8px; left: 8px; z-index: 40; width: auto; height: auto;
-    padding: 12px; margin: 0; overflow: visible; clip-path: none; white-space: normal;
-    border-radius: 6px; background: var(--panel);
   }
   .route-loading { padding: 28px; font-size: 14px; color: var(--fg-2); }
   .route-loading button { font-weight: 550; color: var(--accent); }

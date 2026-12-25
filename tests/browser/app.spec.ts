@@ -344,6 +344,14 @@ test('switching a log chart to linear plots models that only fit a linear axis',
   await expect(page.getByText('No models to display')).toHaveCount(0);
 });
 
+test('the skip link is visible when focused after lazy styles load', async ({ page }) => {
+  await page.goto('/?chart=intelligence');
+  await expect(page.locator('#intelligence svg[role=group]')).toBeVisible();
+  const skip = page.getByRole('link', { name: 'Skip to benchmarks' });
+  await skip.focus();
+  expect((await skip.boundingBox())!.width).toBeGreaterThan(100);
+});
+
 test('axis menus switch between scatter plots and rankings', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
