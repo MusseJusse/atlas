@@ -451,7 +451,8 @@ export const Sidebar = memo(function Sidebar({
                 ))}
               </div>
             </div>
-            <div className="flex flex-col gap-2.5 border-t border-line pt-3.5">
+            {/* A search already covers every model. */}
+            {!query && <div className="flex flex-col gap-2.5 border-t border-line pt-3.5">
               <button
                 className="inline-flex min-h-10 items-center gap-1.5 self-start text-left text-[13px] font-[550] text-accent hover:underline mobile:min-h-11 mobile:text-[14px]"
                 aria-expanded={browse}
@@ -485,7 +486,7 @@ export const Sidebar = memo(function Sidebar({
                   </button>
                 </div>
               )}
-            </div>
+            </div>}
             </>}
           </>
         )}
