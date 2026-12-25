@@ -41,7 +41,7 @@ export function scatterLabels({ points, left, bottom }: ScatterGeometry, width: 
     }
     positions.push({ x: center, y: Math.max(12, py - 36) });
     // Search nearby rows before giving up a label. Never displace a higher scorer.
-    for (const dy of [-18, -7, 12, 32, 52]) {
+    for (const dy of [-18, -7, 12, 32, 52, -48]) {
       for (let gap = 24; gap <= 112; gap += 8) {
         positions.push({ x: px - halfWidth - gap, y: py + dy }, { x: px + halfWidth + gap, y: py + dy });
       }

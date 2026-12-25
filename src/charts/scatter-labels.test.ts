@@ -34,11 +34,14 @@ it('breaks equal scores by the horizontal measurement and then by ID regardless 
   expect(labLeaders(points.toReversed())).toEqual([points[1]]);
 });
 
-it.each([360, 375, 390, 480])('fits the default leaders inside the plot without covering dots at %ipx', (phoneWidth) => {
+it.each([
+  ...[360, 375, 390, 480].map((phoneWidth) => ({ phoneWidth, view: views[0], settings: defaults })),
+  { phoneWidth: 375, view: views.find((v) => v.id === 'tokens-task')!, settings: { ...defaults, excluded: ['none'] } },
+])('fits the leaders on $view.id without covering dots at $phoneWidth px', ({ phoneWidth, view, settings }) => {
   const width = phoneWidth - 32;
-  const selected = visibleModels(defaults.selected, []);
-  const rows = measureScatterRows(visibleChartRows(selected, views[0], defaults), 'cost', false);
-  const geometry = scatterGeometry(rows, 'cost', width, Math.floor(width * 1.12), true, false, false);
+  const selected = visibleModels(settings.selected, []);
+  const rows = measureScatterRows(visibleChartRows(selected, view, settings), view.metric, false);
+  const geometry = scatterGeometry(rows, view.metric, width, Math.floor(width * 1.12), true, false, false);
   const labels = scatterLabels(geometry, width);
   const labs = new Set(selected.filter((row) => frontierFamilies.includes(row.family)).map((row) => row.lab));
   expect(labels.map(({ point }) => point.row.lab).sort()).toEqual([...labs].sort());
