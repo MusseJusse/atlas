@@ -5,7 +5,7 @@ import { chartDescending, type Settings } from '../state';
 import { useScrollEdges } from '../useScrollEdges';
 import type { Interactions } from './interactions';
 import type { MeasuredRow } from './scatter-geometry';
-import { barGeometry, barLayout, combinedBarWidth, separateBarWidth } from './bar-geometry';
+import { barGeometry, combinedBarWidth, separateBarWidth } from './bar-geometry';
 import { Bars, FixedBarAxis } from './Bars';
 import './chart-extras.css';
 
@@ -61,7 +61,7 @@ export function BarChartView({
         className={`absolute inset-0 ${scrollable ? 'overflow-x-auto overflow-y-hidden [scrollbar-width:thin]' : 'overflow-hidden'} focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent`}
         onScroll={(event) => updateOverflow(event.currentTarget)}
         ref={scrollerRef}
-        style={{ scrollPaddingInline: `${barLayout.left + 8}px 8px` }}
+        style={{ scrollPaddingInline: `${barGeo.left + 8}px 8px` }}
         {...(scrollable ? { tabIndex: 0, role: 'region', 'aria-label': `${view.label}, scrolls sideways to show all ${barGeo.positioned.length} models` } : {})}
       >
         <svg
@@ -87,7 +87,7 @@ export function BarChartView({
           />
         </svg>
       </div>
-      {scrollable && overflow.start && <div aria-hidden="true" className="pointer-events-none absolute top-[25px] bottom-0 z-[1] w-3 bg-linear-to-r from-[var(--scroll-shadow)] to-transparent" style={{ left: barLayout.left }} />}
+      {scrollable && overflow.start && <div aria-hidden="true" className="pointer-events-none absolute top-[25px] bottom-0 z-[1] w-3 bg-linear-to-r from-[var(--scroll-shadow)] to-transparent" style={{ left: barGeo.left }} />}
       {scrollable && overflow.end && <div aria-hidden="true" className="pointer-events-none absolute top-[25px] right-0 bottom-0 z-[1] w-3 bg-linear-to-l from-[var(--scroll-shadow)] to-transparent" />}
       {scrollable && (
         <FixedBarAxis left={barGeo.left} y={barGeo.y} ticks={barGeo.ticks} metric={view.metric} width={width} height={height} />
