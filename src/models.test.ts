@@ -132,6 +132,11 @@ describe('benchmark comparisons', () => {
   });
 });
 
+it('rounds before choosing a compact unit', () => {
+  expect([59.4, 59.7, 90, 3599, 5400].map((value) => format(value, 'time', true))).toEqual(['59s', '1m', '1.5m', '1h', '1.5h']);
+  expect([999.6, 1200, 999_600, 1.2e9].map((value) => format(value, 'tokens', true))).toEqual(['1k', '1k', '1M', '1B']);
+});
+
 describe('chart ordering', () => {
   it.each(['cost', 'costTotal', 'tokens', 'tokensTotal', 'time'] as const)(
     'sorts overlapping mobile %s ranges by their lowest measured value',
