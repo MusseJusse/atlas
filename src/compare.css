@@ -9,9 +9,9 @@
   --right: light-dark(#ac4621, #ffa882);
   --expanded: light-dark(#f4f7fc, #1f3049);
   --gutter: 3%;
-  line-height: 1.32; box-shadow: 0 1px 3px #101c3510, 0 0 0 1px var(--line);
+  line-height: 1.32; box-shadow: var(--shadow-card);
 }
-#compare .side-0, #compare .side-shared, #compare .side-both { --ink: var(--left); }
+#compare .side-0, #compare .side-shared { --ink: var(--left); }
 #compare .side-1 { --ink: var(--right); }
 .compare-pair, .compare-score {
   display: grid; grid-template-columns: minmax(0, 1fr) 23% minmax(0, 1fr); align-items: center; text-align: center;
@@ -54,9 +54,9 @@
 .compare-query button { width: 40px; height: 40px; }
 .compare-options { height: min(420px, 55dvh); padding: 8px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .compare-options button { min-height: 44px; width: 100%; text-align: left; padding: 6px 8px; border-radius: 6px; font-size: 14px; overflow-wrap: anywhere; }
-.compare-options button[aria-current=true] { background: var(--accent-soft); }
+.compare-options button[aria-selected=true] { background: var(--accent-soft); }
 .compare-options button[data-active=true] { background: var(--hover); }
-.compare-options button[aria-current=true][data-active=true] { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.compare-options button[aria-selected=true][data-active=true] { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); }
 .compare-options button:disabled { opacity: 0.5; cursor: not-allowed; }
 .compare-options small { margin-left: auto; color: var(--fg-2); text-align: right; flex-shrink: 0; }
 .compare-options p { text-align: center; color: var(--fg-2); }
@@ -134,7 +134,7 @@
   .compare-pair { grid-template-columns: minmax(0, 1fr) 36px minmax(0, 1fr); padding-block: 12px 14px; }
   .compare-name { gap: 4px; padding-inline: 0; min-height: 36px; font-size: clamp(14px, 4.25vw, 20px); }
   .compare-name > :first-child { width: 1.08em !important; height: 1.08em !important; }
-  .compare-effort { font-size: 12.5px; min-height: 33px; padding: 0 7px 0 9px; gap: 5px; }
+  .compare-effort { font-size: 12.5px; padding: 0 7px 0 9px; gap: 5px; }
   .compare-swap { width: 33px; height: 33px; }
   .compare-summary { flex-direction: column; gap: 2px; font-size: clamp(14px, 4vw, 17px); padding-block: 13px; }
   .compare-score { grid-template-columns: minmax(0, 1fr) 45% minmax(0, 1fr); min-height: 76px; }

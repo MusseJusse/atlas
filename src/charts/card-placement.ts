@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 
-export type PlotPoint = { x: number; y: number; selected: boolean };
+type PlotPoint = { x: number; y: number; selected: boolean };
 
 /**
  * Place a details card over a plot, in the corner that covers the fewest points and never the selected one.

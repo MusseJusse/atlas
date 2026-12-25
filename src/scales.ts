@@ -4,8 +4,9 @@ const e10 = Math.sqrt(50);
 const e5 = Math.sqrt(10);
 const e2 = Math.sqrt(2);
 
+/** D3's tick step for an ascending domain. Every axis asks for at least three ticks. */
 function tickSpec(start: number, stop: number, count: number): [number, number, number] {
-  const step = (stop - start) / Math.max(0, count);
+  const step = (stop - start) / count;
   const power = Math.floor(Math.log10(step));
   const error = step / 10 ** power;
   const factor = error >= e10 ? 10 : error >= e5 ? 5 : error >= e2 ? 2 : 1;
@@ -26,26 +27,13 @@ function tickSpec(start: number, stop: number, count: number): [number, number, 
     if (i1 * inc < start) ++i1;
     if (i2 * inc > stop) --i2;
   }
-  if (i2 < i1 && 0.5 <= count && count < 2) return tickSpec(start, stop, count * 2);
   return [i1, i2, inc];
 }
 
 function ticks(start: number, stop: number, count: number): number[] {
-  if (!(count > 0)) return [];
   if (start === stop) return [start];
-  const reverse = stop < start;
-  const [i1, i2, inc] = reverse ? tickSpec(stop, start, count) : tickSpec(start, stop, count);
-  if (!(i2 >= i1)) return [];
-  const n = i2 - i1 + 1;
-  const out = new Array<number>(n);
-  if (reverse) {
-    if (inc < 0) for (let i = 0; i < n; ++i) out[i] = (i2 - i) / -inc;
-    else for (let i = 0; i < n; ++i) out[i] = (i2 - i) * inc;
-  } else {
-    if (inc < 0) for (let i = 0; i < n; ++i) out[i] = (i1 + i) / -inc;
-    else for (let i = 0; i < n; ++i) out[i] = (i1 + i) * inc;
-  }
-  return out;
+  const [i1, i2, inc] = tickSpec(start, stop, count);
+  return Array.from({ length: i2 - i1 + 1 }, (_, i) => (inc < 0 ? (i1 + i) / -inc : (i1 + i) * inc));
 }
 
 function nice(start: number, stop: number, count: number): [number, number] {

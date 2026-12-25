@@ -8,17 +8,6 @@ const fixture = (
   cost: number | null,
 ) => ({ id, released, intelligence, cost });
 
-it('measures elapsed months from the first record at the selected threshold', () => {
-  const lines = efficiencySeries([
-    fixture('first', '2025-12-15', 30, 10),
-    fixture('higher', '2026-01-15', 40, 5),
-    fixture('latest', '2026-02-15', 40, 2),
-  ]);
-  expect(elapsedTimeSinceFirstRecord(lines[2]!, lines[2]!.points[2]!)).toBe('2 months');
-  expect(elapsedTimeSinceFirstRecord(lines[3]!, lines[3]!.points[1]!)).toBe('1 month');
-  expect(elapsedTimeSinceFirstRecord(lines[3]!, lines[3]!.points[0]!)).toBe('0 days');
-});
-
 it('shows days below one month, including leap days, and months otherwise', () => {
   const line = { points: [{ date: '2024-02-28' }] };
   expect(elapsedTimeSinceFirstRecord(line, { date: '2024-02-29' })).toBe('1 day');

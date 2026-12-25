@@ -1,10 +1,10 @@
-import { PricingDetails, taskCostLabel } from './PricingDetails';
+import { PricingDetails } from './PricingDetails';
+import { taskCostLabel } from '../pricing-store';
 import { X } from '../IconsExtra';
 import { Logo } from '../Logo';
 import type { Model } from '../models';
 import { modelColor } from '../model-presentation';
 import { format, formatModelValue, metrics, shortName, type Metric } from '../formatModel';
-import { formatUtcDate } from '../formatDate';
 
 /** The same compact selection overlay on desktop and mobile. */
 export function ConfigurationDetails({
@@ -20,18 +20,14 @@ export function ConfigurationDetails({
 }) {
   // Keep the active chart metric and two supporting values without duplicate rows.
   const displayMetrics = [...new Set<Metric>(['intelligence', metric, 'cost', 'tokensTotal'])].slice(0, model.taskPricing?.basis === 'subscription' ? 2 : 3);
-  const measurements = model.codingAgent
-    ? [['Coding Agent Index v2.0', format(model.codingScore ?? null, 'intelligence')], ['Cost per task', format(model.cost, 'cost')]]
-    : model.cyber
-    ? [['Cyber Index', format(model.cyberScore ?? null, 'intelligence')], ['Cost per task', format(model.cost, 'cost')]]
-    : displayMetrics.map((measurement) => [
-        measurement === 'cost' ? taskCostLabel(model) : metrics[measurement].label,
-        measurement === 'intelligence' && model.intelligence != null
-          ? model.intelligence.toFixed(2)
-          : formatModelValue(model, measurement),
-      ]);
+  const measurements = displayMetrics.map((measurement) => [
+    measurement === 'cost' ? taskCostLabel(model) : metrics[measurement].label,
+    measurement === 'intelligence' && model.intelligence != null
+      ? model.intelligence.toFixed(2)
+      : formatModelValue(model, measurement),
+  ]);
   return (
-    <div className="configuration-inspector">
+    <div>
       <div className="flex items-start justify-between gap-2">
         <strong className="flex min-w-0 items-center gap-2 text-[14px] font-[600] tracking-[-0.1px]" style={{ color: `color-mix(in srgb, ${modelColor(model)} 80%, var(--fg))` }}>
           <Logo model={model} size={19} />
@@ -48,7 +44,7 @@ export function ConfigurationDetails({
         )}
       </div>
       <div className="mt-1 flex items-baseline justify-between gap-3 text-[12px] text-fg-2">
-        <span>{model.codingAgent?.configuration ?? model.cyber?.configuration ?? (model.effort === 'none' ? 'No reasoning' : `Reasoning: ${model.effortLabel.toLowerCase()}`)}</span>
+        <span>{model.effort === 'none' ? 'No reasoning' : `Reasoning: ${model.effortLabel.toLowerCase()}`}</span>
         {!pinned && <span className="text-fg-3">Select to pin</span>}
       </div>
       {model.taskPricing?.basis === 'subscription' && (
@@ -68,22 +64,9 @@ export function ConfigurationDetails({
         </div>
       )}
       <PricingDetails model={model} pinned={pinned} />
-      {pinned && model.speedSource && (
-        <p className="mt-3 mb-2 text-[11px] text-fg-2">
-          Speed measured {formatUtcDate(model.speedSource.fetchedAt, 'short')}.
-        </p>
-      )}
-      {pinned && model.timeEstimate && (
-        <p className="mt-3 mb-2 text-[11px] leading-5 text-fg-2">
-          Local time estimate. Divides GPT-6.1 Sol High output tokens by this endpoint's Max output speed.
-          <br />
-          {model.timeEstimate.baselineTokens.toFixed(1)} tokens ÷ {format(model.speed, 'speed')} tokens/s.
-          Token count from {formatUtcDate(model.timeEstimate.baselineFetchedAt, 'short')}.
-        </p>
-      )}
       <a
         className="inline-block py-1 text-[12px] text-fg-2 underline underline-offset-4 hover:text-accent"
-        href={model.codingAgent?.source ?? model.cyber?.source ?? model.speedSource?.url ?? `https://artificialanalysis.ai/models/${model.family}`}
+        href={`https://artificialanalysis.ai/models/${model.family}`}
         target="_blank"
         rel="noreferrer"
         aria-label={`View ${model.name} on Artificial Analysis`}

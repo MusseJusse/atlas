@@ -1,13 +1,13 @@
 import snapshot from 'virtual:benchmarks';
 import type { Model } from './data/schema';
 import { defaultSelected } from './default-selected';
-import { format, formatModelValue, metrics } from './formatModel';
+import { format, metrics } from './formatModel';
 
 export const comparisonMetrics = ['intelligence', 'cost', 'time', 'tokens'] as const;
 export type ComparisonMetric = typeof comparisonMetrics[number];
 export type Pair = readonly [Model, Model];
 
-export function modelParam(model: Model) {
+function modelParam(model: Model) {
   return `${model.family}-${model.effort}`;
 }
 
@@ -15,25 +15,12 @@ export function modelParam(model: Model) {
 const measured = snapshot.models.filter((row) => row.intelligence !== null);
 const byId = new Map(measured.map((row) => [row.id, row]));
 const byParam = new Map(measured.map((row) => [modelParam(row), row]));
-const families = new Map<string, Model[]>();
-for (const model of measured.toSorted((a, b) => a.effortOrder - b.effortOrder)) {
-  const rows = families.get(model.family);
-  if (rows) rows.push(model);
-  else families.set(model.family, [model]);
-}
+const families = Map.groupBy(
+  measured.toSorted((a, b) => a.effortOrder - b.effortOrder),
+  (model) => model.family,
+);
 
-const effortOrders: Record<string, number> = {
-  none: 0,
-  'non-reasoning': 0,
-  minimal: 10,
-  low: 20,
-  medium: 30,
-  default: 35,
-  high: 40,
-  xhigh: 50,
-  max: 60,
-  persistent: 70,
-};
+const effortOrders = new Map(snapshot.models.map((row) => [row.effort, row.effortOrder]));
 const trailingEffort = /-(non-reasoning|none|minimal|low|medium|default|high|xhigh|max|persistent)$/;
 
 export function variants(model: Model) {
@@ -46,7 +33,7 @@ export function chooseEffort(model: Model, target: Model | string, avoidId?: str
   const targetEffort = typeof target === 'string' ? (target === 'non-reasoning' ? 'none' : target) : target.effort;
   const exact = pool.find((row) => row.effort === targetEffort);
   if (exact) return exact;
-  const targetOrder = typeof target === 'string' ? (effortOrders[target] ?? effortOrders.high!) : target.effortOrder;
+  const targetOrder = typeof target === 'string' ? (effortOrders.get(targetEffort) ?? effortOrders.get('high')!) : target.effortOrder;
   return pool.reduce((best, candidate) => {
     const bestGap = Math.abs(best.effortOrder - targetOrder);
     const candidateGap = Math.abs(candidate.effortOrder - targetOrder);
@@ -57,12 +44,9 @@ export function chooseEffort(model: Model, target: Model | string, avoidId?: str
 
 const priority = new Map(defaultSelected.map((family, i) => [family, i]));
 const names = new Intl.Collator('en', { numeric: true });
-function latestRelease(family: string) {
-  return families.get(family)!.reduce((latest, row) => (row.released && row.released > latest ? row.released : latest), '');
-}
 export const choices = [...families.values()].map((rows) => rows[0]!).sort((a, b) =>
   (priority.get(a.family) ?? defaultSelected.length) - (priority.get(b.family) ?? defaultSelected.length) ||
-  latestRelease(b.family).localeCompare(latestRelease(a.family)) ||
+  (b.released ?? '').localeCompare(a.released ?? '') ||
   names.compare(a.name, b.name),
 );
 
@@ -86,13 +70,10 @@ export function readPair(search: string): Pair {
   const explicitRight = readSide(params.get('right'));
   const defaultLeft = byId.get('gpt-6-3-astra-high') ?? chooseEffort(choices[0]!, 'high');
   const defaultRight = byId.get('claude-fable-5-2-high') ?? chooseEffort(choices[1]!, 'high');
-  if (explicitLeft && explicitRight) return [explicitLeft, explicitRight];
   const left = explicitLeft
     ?? (explicitRight?.family === defaultLeft.family ? defaultRight : defaultLeft);
   const right = explicitRight
-    ?? (left.family === defaultRight.family
-      ? chooseEffort(choices.find((model) => model.family !== left.family)!, 'high')
-      : defaultRight);
+    ?? (left.family === defaultRight.family ? defaultLeft : defaultRight);
   return [left, right];
 }
 
@@ -103,16 +84,9 @@ export function writePairUrl(href: string, [left, right]: Pair) {
   return url;
 }
 
-export function measurement(value: number, metric: ComparisonMetric, compact = false) {
-  if (metric === 'tokens') return compact ? format(value, 'tokens', true) : Math.round(value).toLocaleString('en-US');
-  return format(value, metric, compact);
-}
-
-export function modelMeasurement(model: Model, metric: ComparisonMetric, compact = false) {
-  const value = model[metric];
-  if (value === null) return 'Not measured';
-  if (metric === 'tokens') return measurement(value, 'tokens', compact);
-  return formatModelValue(model, metric, compact);
+export function measurement(value: number | null, metric: ComparisonMetric) {
+  if (metric === 'tokens' && value !== null) return Math.round(value).toLocaleString('en-US');
+  return format(value, metric);
 }
 
 export function costGap(left: number, right: number) {

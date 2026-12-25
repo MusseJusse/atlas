@@ -1,11 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import './preact-lite';
 import { LoadFailed } from './LoadFailed';
 import { markNavigation } from './usePage';
 import { getLoadedPage, preloadPage } from './routes';
 
 function currentPage() {
-  return typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('page');
+  return new URLSearchParams(location.search).get('page');
 }
 
 export function App() {

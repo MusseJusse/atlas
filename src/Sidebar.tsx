@@ -1,11 +1,12 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { CSSProperties } from 'react';
-import { memo, useDeferredValue } from './preact-lite';
+import { memo } from './preact-lite';
 import { Check, ChevronDown, Search } from './Icons';
 import { RotateCcw, X } from './IconsExtra';
 import { defaults, type Settings } from './state';
 import { efforts, families, type Family } from './models';
-import { matchesSearch, modelColor, shortName } from './model-presentation';
+import { matchesSearch, modelColor } from './model-presentation';
+import { shortName } from './formatModel';
 import { Logo } from './Logo';
 import { browseFamilies, curatedSections, selectedOtherFamilies } from './sidebar-catalogue';
 import { useMediaQuery } from './useMediaQuery';
@@ -17,25 +18,25 @@ const allFamilyIds = families.map((family) => family.family);
 export type PickerOpen = false | 'list' | 'search';
 const INITIAL_CATALOG_LIMIT = 40;
 const CATALOG_STEP = 80;
+/** Dashed toggle that fills when pressed. Callers set the padding above 900px. */
+const chip = 'min-h-8 rounded-md border border-dashed border-line-2 text-[12px] text-fg-3 hover:bg-hover hover:text-fg aria-pressed:border-solid aria-pressed:border-transparent aria-pressed:bg-accent-soft aria-pressed:font-[550] aria-pressed:text-accent mobile:min-h-11 mobile:px-3 mobile:text-[14px]';
 
 const SidebarRow = memo(function SidebarRow({
   family,
   selected,
   dimmed,
-  emphasized,
   onToggle,
   onHighlight,
 }: {
   family: Family;
   selected: boolean;
   dimmed: boolean;
-  emphasized: boolean;
   onToggle: (id: string) => void;
   onHighlight: (id: string | null) => void;
 }) {
   return (
     <button
-      className={`group flex min-h-8 short:min-h-7 w-full items-center gap-2.5 rounded-md px-1.5 text-left text-[13px] text-fg-2 [content-visibility:auto] [contain-intrinsic-size:auto_32px] hover:bg-hover hover:text-fg aria-pressed:font-[550] aria-pressed:text-fg mobile:min-h-11 mobile:text-[15px] ${emphasized ? 'font-[550]' : dimmed ? 'opacity-50 hover:opacity-100 focus-visible:opacity-100' : ''}`}
+      className={`group flex min-h-8 short:min-h-7 w-full items-center gap-2.5 rounded-md px-1.5 text-left text-[13px] text-fg-2 [content-visibility:auto] [contain-intrinsic-size:auto_32px] hover:bg-hover hover:text-fg aria-pressed:font-[550] aria-pressed:text-fg mobile:min-h-11 mobile:text-[15px] ${dimmed ? 'opacity-50 hover:opacity-100 focus-visible:opacity-100' : ''}`}
       aria-pressed={selected}
       onClick={() => onToggle(family.family)}
       onPointerEnter={(event) => { if (event.pointerType !== 'touch') onHighlight(family.family); }}
@@ -74,8 +75,6 @@ export const Sidebar = memo(function Sidebar({
   onHighlight: (id: string | null) => void;
 }) {
   const [search, setSearch] = useState('');
-  const deferredSearch = useDeferredValue(search);
-  const deferredSelected = useDeferredValue(settings.selected);
   const [browse, setBrowse] = useState(false);
   const [showOpen, setShowOpen] = useState(false);
   const [showOlder, setShowOlder] = useState(false);
@@ -89,22 +88,18 @@ export const Sidebar = memo(function Sidebar({
   const sentinelRef = useRef<HTMLDivElement>(null);
   const touchY = useRef(0);
 
+  // Benchmarks handles `/` while the picker is closed.
   useEffect(() => {
+    if (!open) return;
     function keyboard(event: KeyboardEvent) {
-      const typing =
-        event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement
-        || event.target instanceof HTMLSelectElement || (event.target instanceof HTMLElement && event.target.isContentEditable);
-      // A modal sheet such as chart settings owns the keyboard while it's open.
-      const otherDialog = document.querySelector('dialog[open]') !== null;
-      if (event.key === '/' && !typing && !otherDialog && !event.metaKey && !event.ctrlKey && !event.altKey) {
+      if (event.key === '/' && event.target !== input.current && !event.metaKey && !event.ctrlKey && !event.altKey) {
         event.preventDefault();
-        if (open) input.current?.focus();
-        else setOpen('search');
+        input.current?.focus();
       }
-      if (event.key === 'Escape' && open) {
+      if (event.key === 'Escape') {
         setOpen(false);
       }
-      if (event.key === 'Tab' && open && panel.current) {
+      if (event.key === 'Tab' && panel.current) {
         const controls = [...panel.current.querySelectorAll<HTMLElement>('button,input,a')].filter(
           (element) => !element.hasAttribute('disabled'),
         );
@@ -145,12 +140,11 @@ export const Sidebar = memo(function Sidebar({
     viewport?.addEventListener('scroll', fitKeyboard);
     // iOS needs the root locked as well as the body to stop the page scrolling behind the sheet.
     const roots = [document.documentElement, document.body];
-    const overflows = roots.map((root) => root.style.overflow);
     for (const root of roots) root.style.overflow = 'hidden';
     return () => {
       viewport?.removeEventListener('resize', fitKeyboard);
       viewport?.removeEventListener('scroll', fitKeyboard);
-      roots.forEach((root, index) => { root.style.overflow = overflows[index]!; });
+      for (const root of roots) root.style.overflow = '';
       // Each visit starts fresh, so a finished search never hides the presets next time.
       setSearch('');
       setTurnedOff([]);
@@ -168,16 +162,14 @@ export const Sidebar = memo(function Sidebar({
   }, [opened, onHighlight]);
 
   const selectedSet = useMemo(() => new Set(settings.selected), [settings.selected]);
-  const listedOthers = useMemo(() => new Set([...deferredSelected, ...turnedOff]), [deferredSelected, turnedOff]);
+  const listedOthers = useMemo(() => new Set([...settings.selected, ...turnedOff]), [settings.selected, turnedOff]);
   const selectedRef = useRef(settings.selected);
   selectedRef.current = settings.selected;
-  const selectedSetRef = useRef(selectedSet);
-  selectedSetRef.current = selectedSet;
 
-  const toggle = useMemo(
-    () => (id: string) => {
+  const toggle = useCallback(
+    (id: string) => {
       const current = selectedRef.current;
-      const selected = selectedSetRef.current.has(id);
+      const selected = current.includes(id);
       if (selected) setTurnedOff((ids) => [...ids, id]);
       update({
         selected: selected
@@ -199,7 +191,7 @@ export const Sidebar = memo(function Sidebar({
     }
   }
 
-  const query = deferredSearch.trim().toLowerCase();
+  const query = search.trim().toLowerCase();
   const searching = phone && query !== '';
   const sections = useMemo(() => {
     if (!open) return [];
@@ -222,10 +214,8 @@ export const Sidebar = memo(function Sidebar({
     ];
   }, [open, query, listedOthers, browse, showOpen, showOlder]);
 
-  const hasMoreRows = useMemo(
-    () => sections.some((section) => (section.name === 'Other' || section.name === 'Results') && section.items.length > catalogLimit),
-    [sections, catalogLimit],
-  );
+  // Curated sections are always shorter than the limit, so only Other and Results load in steps.
+  const hasMoreRows = sections.some((section) => section.items.length > catalogLimit);
 
   useEffect(() => {
     setCatalogLimit(INITIAL_CATALOG_LIMIT);
@@ -237,7 +227,7 @@ export const Sidebar = memo(function Sidebar({
   }, [opened, query]);
 
   useEffect(() => {
-    if (!open || !hasMoreRows || typeof IntersectionObserver === 'undefined') return;
+    if (!open || !hasMoreRows) return;
     const target = sentinelRef.current;
     if (!target) return;
     // Desktop scrolls inside .model-catalog; phones make .model-catalog overflow-visible and scroll the dialog panel.
@@ -258,7 +248,11 @@ export const Sidebar = memo(function Sidebar({
   const isDefaultSelected =
     settings.selected.length === defaults.selected.length &&
     defaults.selected.every((id) => selectedSet.has(id));
-  const excludedSet = useMemo(() => new Set(settings.excluded), [settings.excluded]);
+  const presets = [
+    { label: 'Default', selected: defaults.selected, pressed: isDefaultSelected },
+    { label: 'All', selected: allFamilyIds, pressed: settings.selected.length === families.length },
+    { label: 'Clear', selected: [], pressed: settings.selected.length === 0 },
+  ];
 
   return (
     <>
@@ -351,29 +345,18 @@ export const Sidebar = memo(function Sidebar({
             {!searching && <div
               role="group"
               aria-label="Model selection"
-              className="flex gap-0.5 rounded-lg bg-track p-0.5"
+              className="seg-track"
             >
-              <button
-                className="min-h-8 flex-1 rounded-md text-[12px] font-[500] text-fg-2 hover:text-fg aria-pressed:bg-thumb aria-pressed:text-accent aria-pressed:shadow-[var(--shadow-raised)] mobile:min-h-11 mobile:text-[13px]"
-                aria-pressed={isDefaultSelected}
-                onClick={() => update({ selected: defaults.selected })}
-              >
-                Default
-              </button>
-              <button
-                className="min-h-8 flex-1 rounded-md text-[12px] font-[500] text-fg-2 hover:text-fg aria-pressed:bg-thumb aria-pressed:text-accent aria-pressed:shadow-[var(--shadow-raised)] mobile:min-h-11 mobile:text-[13px]"
-                aria-pressed={settings.selected.length === families.length}
-                onClick={() => update({ selected: allFamilyIds })}
-              >
-                All
-              </button>
-              <button
-                className="min-h-8 flex-1 rounded-md text-[12px] font-[500] text-fg-2 hover:text-fg aria-pressed:bg-thumb aria-pressed:text-accent aria-pressed:shadow-[var(--shadow-raised)] mobile:min-h-11 mobile:text-[13px]"
-                aria-pressed={settings.selected.length === 0}
-                onClick={() => update({ selected: [] })}
-              >
-                Clear
-              </button>
+              {presets.map(({ label, selected, pressed }) => (
+                <button
+                  key={label}
+                  className="seg-btn mobile:min-h-11 mobile:text-[13px]"
+                  aria-pressed={pressed}
+                  onClick={() => update({ selected })}
+                >
+                  {label}
+                </button>
+              ))}
             </div>}
             <div ref={catalog}
               className="model-catalog scroll-fade min-h-0 flex-1 overflow-y-auto py-1 pr-1 [--fade-surface:var(--bg)] phone:flex-none phone:overflow-visible phone:[--fade-surface:var(--panel)]"
@@ -397,7 +380,7 @@ export const Sidebar = memo(function Sidebar({
                       </button>
                     )}
                   </div>
-                  {(section.name === 'Other' || section.name === 'Results' ? section.items.slice(0, catalogLimit) : section.items).map((family) => {
+                  {section.items.slice(0, catalogLimit).map((family) => {
                     const selected = selectedSet.has(family.family);
                     const frontierPick = selected ? frontier : null;
                     return (
@@ -405,14 +388,13 @@ export const Sidebar = memo(function Sidebar({
                         key={family.family}
                         family={family}
                         selected={selected}
-                        emphasized={frontierPick?.has(family.family) === true}
                         dimmed={frontierPick?.has(family.family) === false}
                         onToggle={toggle}
                         onHighlight={onHighlight}
                       />
                     );
                   })}
-                  {(section.name === 'Other' || section.name === 'Results') && section.items.length > catalogLimit && (
+                  {section.items.length > catalogLimit && (
                     <div ref={sentinelRef} className="py-1 text-center text-[11px] text-fg-3" aria-hidden="true">
                       Showing {catalogLimit} of {section.items.length}…
                     </div>
@@ -430,12 +412,12 @@ export const Sidebar = memo(function Sidebar({
               <div className="mt-2 grid grid-cols-3 gap-1">
                 {efforts.map((effort) => (
                   <button
-                    className="min-h-8 rounded-md border border-dashed border-line-2 px-2 text-[12px] text-fg-3 hover:bg-hover hover:text-fg aria-pressed:border-solid aria-pressed:border-transparent aria-pressed:bg-accent-soft aria-pressed:font-[550] aria-pressed:text-accent mobile:min-h-11 mobile:px-3 mobile:text-[14px]"
+                    className={`${chip} px-2`}
                     key={effort}
-                    aria-pressed={!excludedSet.has(effort)}
+                    aria-pressed={!settings.excluded.includes(effort)}
                     onClick={() =>
                       update({
-                        excluded: excludedSet.has(effort)
+                        excluded: settings.excluded.includes(effort)
                           ? settings.excluded.filter((value) => value !== effort)
                           : [...settings.excluded, effort],
                       })
@@ -466,14 +448,14 @@ export const Sidebar = memo(function Sidebar({
               {browse && (
                 <div className="flex gap-2">
                   <button
-                    className="min-h-8 rounded-md border border-dashed border-line-2 px-2.5 text-[12px] text-fg-3 hover:bg-hover hover:text-fg aria-pressed:border-solid aria-pressed:border-transparent aria-pressed:bg-accent-soft aria-pressed:font-[550] aria-pressed:text-accent mobile:min-h-11 mobile:px-3 mobile:text-[14px]"
+                    className={`${chip} px-2.5`}
                     aria-pressed={showOpen}
                     onClick={() => setShowOpen(!showOpen)}
                   >
                     Open weights
                   </button>
                   <button
-                    className="min-h-8 rounded-md border border-dashed border-line-2 px-2.5 text-[12px] text-fg-3 hover:bg-hover hover:text-fg aria-pressed:border-solid aria-pressed:border-transparent aria-pressed:bg-accent-soft aria-pressed:font-[550] aria-pressed:text-accent mobile:min-h-11 mobile:px-3 mobile:text-[14px]"
+                    className={`${chip} px-2.5`}
                     aria-pressed={showOlder}
                     onClick={() => setShowOlder(!showOlder)}
                   >

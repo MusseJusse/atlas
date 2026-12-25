@@ -1,8 +1,7 @@
-import { renderToStaticMarkup } from 'react-dom/server';
+import { renderToStaticMarkup } from 'preact-render-to-string';
 import { expect, it } from 'vitest';
 import { models, type Model } from '../models';
 import { formatModelValue } from '../formatModel';
-import { speedEndpoints } from '../data/speed-endpoints';
 import type { Metric } from '../chart-definitions';
 import { ConfigurationDetails } from './ConfigurationDetails';
 
@@ -34,16 +33,8 @@ it('shows the full model identity and accessible measurement labels', () => {
   expect(solMarkup).toContain('Artificial Analysis');
 });
 
-it('shows missing values as unavailable and preserves the estimate marker and source', () => {
-  const endpoint = {
-    ...speedEndpoints[0]!, time: 39.2,
-    timeEstimate: { baselineModelId: 'gpt-6-1-sol-high', baselineTokens: 13200, baselineFetchedAt: '2026-12-18T00:00:00Z' },
-  };
-  const markup = render(endpoint, 'time');
-  expect(markup).toContain('Not measured');
-  expect(markup).toContain('~39s');
-  expect(markup).toContain(endpoint.speedSource.url);
-  expect(markup).toContain('Local time estimate');
+it('shows missing values as unavailable', () => {
+  expect(render({ ...sol, time: null }, 'time')).toContain('Not measured');
 });
 
 it('shows the active chart metric and supporting values without duplicate rows', () => {
@@ -56,50 +47,6 @@ it('shows the active chart metric and supporting values without duplicate rows',
     expect(markup.match(/<dt /g)).toHaveLength(3);
     expect(markup.match(/Cost per task/g)).toHaveLength(1);
   }
-});
-
-it('shows the agent configuration, coding score and agent cost with the correct source', () => {
-  const agentRow: Model = {
-    ...sol,
-    codingScore: 54.1,
-    cost: 1.5,
-    codingAgent: {
-      name: 'Codex',
-      configuration: 'Codex - GPT-6.1 Sol (max)',
-      source: 'https://artificialanalysis.ai/agents/coding-agents',
-    },
-  };
-  const markup = render(agentRow);
-  expect(markup).toContain('Codex - GPT-6.1 Sol (max)');
-  expect(markup).toContain('Coding Agent Index v2.0');
-  expect(markup).toContain('54.1');
-  expect(markup).toContain('$1.50');
-  expect(markup).toContain('href="https://artificialanalysis.ai/agents/coding-agents"');
-  expect(markup).not.toContain('Intelligence index');
-  expect(markup).not.toContain('Total tokens');
-  expect(markup.match(/<dt /g)).toHaveLength(2);
-});
-
-it('shows Cyber scores and costs with the evaluation source and fallback settings', () => {
-  const cyberRow: Model = {
-    ...sol,
-    effortLabel: 'Max, Default Fallback',
-    cyberScore: 28.7,
-    cost: 9.75,
-    cyber: {
-      configuration: 'Claude Opus 5.5 (Max, Default Fallback)',
-      trustedAccess: false,
-      source: 'https://artificialanalysis.ai/evaluations/artificial-analysis-cyber-index',
-    },
-  };
-  const markup = render(cyberRow);
-  expect(markup).toContain('Max, Default Fallback');
-  expect(markup).toContain('Cyber Index');
-  expect(markup).toContain('28.7');
-  expect(markup).toContain('$9.75');
-  expect(markup).toContain('href="https://artificialanalysis.ai/evaluations/artificial-analysis-cyber-index"');
-  expect(markup).not.toContain('Intelligence index');
-  expect(markup.match(/<dt /g)).toHaveLength(2);
 });
 
 it('distinguishes subscription estimates and API fallbacks with provenance', async () => {

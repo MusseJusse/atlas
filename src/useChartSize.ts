@@ -15,18 +15,12 @@ export function useChartSize(enabled = true) {
         previous.width === width && previous.height === height ? previous : { width, height },
       );
     };
-    const measure = () => resize(element.clientWidth, element.clientHeight);
-    measure();
-    // Fonts can finish after React starts. Recheck chart dimensions without delaying controls.
-    document.fonts.addEventListener('loadingdone', measure);
+    resize(element.clientWidth, element.clientHeight);
     const observer = new ResizeObserver(([entry]) => {
       if (entry) resize(entry.contentRect.width, entry.contentRect.height);
     });
     observer.observe(element);
-    return () => {
-      observer.disconnect();
-      document.fonts.removeEventListener('loadingdone', measure);
-    };
+    return () => observer.disconnect();
   }, [enabled]);
   return { ref, ...size };
 }

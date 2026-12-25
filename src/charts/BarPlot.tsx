@@ -77,11 +77,8 @@ export function BarChartView({
           {pricingContext && <metadata>{JSON.stringify({ pricing: pricingContext })}</metadata>}
           <rect className="chart-background" width={plotWidth} height={height} fill="var(--panel)" />
           <Bars
-            rows={rows}
             metric={view.metric}
             settings={settings}
-            width={plotWidth}
-            height={height}
             interactions={interactions}
             geometry={barGeo}
           />

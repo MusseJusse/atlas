@@ -1,12 +1,10 @@
 import { expect, it } from 'vitest';
 import { models } from '../models';
-import source from './subscriptions.json';
-import { subscriptionSchema, type SubscriptionSnapshot } from './subscription-schema';
-import { allowanceResetBoost, blendedApiPrice, pricingDisclosure, readSubscriptionPlans, resetBoost, subscriptionRows, subscriptionSource, usesSubscriptionPricing } from './subscriptions';
+import type { SubscriptionSnapshot } from './subscription-schema';
+import { blendedApiPrice, pricingDisclosure, readSubscriptionPlans, resetBoost, subscriptionRows, subscriptionSource } from './subscriptions';
 import { defaults, readSettings, writeSettings } from '../state';
 
-it('validates the captured source and named default plans', () => {
-  expect(subscriptionSchema.parse(source)).toEqual(source);
+it('names an existing default plan for every model', () => {
   for (const data of subscriptionSource.models) {
     expect(data.plans.some((plan) => plan.id === data.defaultPlan)).toBe(true);
   }
@@ -22,7 +20,6 @@ const sol = {
   id: `${captured.family}-xhigh`,
   family: captured.family,
   cost: 0.4,
-  costTotal: 40,
   intelligence: 50,
   inputPrice: captured.apiPrices.input,
   outputPrice: captured.apiPrices.output,
@@ -40,7 +37,6 @@ it('uses the exact external mix and selected plan without rounding or mutating m
   const plan = data.plans.find((plan) => plan.id === 'ChatGPT Plus')!;
   expect(priced?.cost).toBe(sol.cost! * (plan.usdPerMtok / blendedApiPrice(data)));
   expect(priced?.taskPricing).toMatchObject({ basis: 'subscription', apiCost: sol.cost, plan: 'ChatGPT Plus' });
-  expect(priced?.costTotal).toBe(sol.costTotal);
   expect(sol.taskPricing).toBeUndefined();
   expect(subscriptionRows([sol], defaults)[0]).toBe(sol);
 });
@@ -66,18 +62,15 @@ it('round trips pricing controls and ignores unsupported URL plans', () => {
   expect(readSettings('?pricing=unknown').pricingMode).toBe('api');
 });
 
+type Tracker = SubscriptionSnapshot['resets'][number];
 const event = (at: string, extra = {}) => ({ at, kind: 'reset' as const, scope: 'all', source: 'https://example.com/reset', providerConfirmed: true, ...extra });
-function resetSource(clock: 'fixed' | 'restart', events: SubscriptionSnapshot['resets'][number]['events']): SubscriptionSnapshot {
-  return { ...subscriptionSource, sourceGeneratedAt: '2026-11-01T00:00:00.000Z', resets: [{ provider: 'test', clock, source: 'https://example.com', events }] };
+const generatedAt = '2026-11-01T00:00:00.000Z';
+function resetTracker(clock: 'fixed' | 'restart', events: Tracker['events']): Tracker {
+  return { provider: 'test', clock, source: 'https://example.com', events };
 }
 
-it('normalizes 30-day bonus tokens to a 28-day allowance period', () => {
-  expect(allowanceResetBoost(400, 28, 100)).toBeCloseTo(1 + 7 / 30, 14);
-  expect(allowanceResetBoost(400, 28, 0)).toBe(1);
-});
-
 it('counts only eligible fixed-clock bonus events inside the capture-ended window', () => {
-  const source = resetSource('fixed', [
+  const tracker = resetTracker('fixed', [
     event('2026-10-02T00:00:00.000Z'), // exact cutoff excluded
     event('2026-10-10T00:00:00.000Z'),
     event('2026-10-11T00:00:00.000Z', { kind: 'banked' }),
@@ -86,30 +79,24 @@ it('counts only eligible fixed-clock bonus events inside the capture-ended windo
     event('2026-11-01T00:00:00.000Z'), // exact end included
     event('2026-11-02T00:00:00.000Z'),
   ]);
-  expect(resetBoost('test', 28, source)).toBeCloseTo(1 + 2 * 7 / 30, 14);
-  expect(resetBoost('test', 30, source)).toBeCloseTo(resetBoost('test', 28, source), 14);
-  expect(resetBoost('unknown', 28, source)).toBe(1);
+  expect(resetBoost(tracker, generatedAt)).toBeCloseTo(1 + 2 * 7 / 30, 14);
 });
 
 it('subtracts displaced weekly allowance for restarted clocks and requires prior cycle evidence', () => {
-  const source = resetSource('restart', [event('2026-10-01T00:00:00.000Z'), event('2026-10-04T12:00:00.000Z')]);
-  expect(resetBoost('test', 28, source)).toBeCloseTo(1 + 0.5 * 7 / 30, 14);
-  expect(resetBoost('test', 28, resetSource('restart', [event('2026-10-10T00:00:00.000Z')]))).toBe(1);
-  expect(resetBoost('test', 28, resetSource('restart', [event('2026-10-01T00:00:00.000Z'), event('2026-10-08T00:00:00.000Z')]))).toBe(1);
-  expect(resetBoost('test', 28, resetSource('restart', [event('2026-10-01T00:00:00.000Z', { providerConfirmed: false }), event('2026-10-04T12:00:00.000Z')]))).toBe(1);
+  const tracker = resetTracker('restart', [event('2026-10-01T00:00:00.000Z'), event('2026-10-04T12:00:00.000Z')]);
+  expect(resetBoost(tracker, generatedAt)).toBeCloseTo(1 + 0.5 * 7 / 30, 14);
+  expect(resetBoost(resetTracker('restart', [event('2026-10-10T00:00:00.000Z')]), generatedAt)).toBe(1);
+  expect(resetBoost(resetTracker('restart', [event('2026-10-01T00:00:00.000Z'), event('2026-10-08T00:00:00.000Z')]), generatedAt)).toBe(1);
+  expect(resetBoost(resetTracker('restart', [event('2026-10-01T00:00:00.000Z', { providerConfirmed: false }), event('2026-10-04T12:00:00.000Z')]), generatedAt)).toBe(1);
 });
 
-it('applies the captured reset boost and scopes conversion to full-index cost views', () => {
+it('applies the captured reset boost', () => {
   const [baseline] = subscriptionRows([sol], settings);
   const [reset] = subscriptionRows([sol], { ...settings, countResets: true });
-  const periodDays = captured.plans.find((plan) => plan.id === captured.defaultPlan)!.periodDays;
-  const boost = resetBoost(captured.provider, periodDays);
+  const tracker = subscriptionSource.resets.find((reset) => reset.provider === captured.provider)!;
+  const boost = resetBoost(tracker, subscriptionSource.sourceGeneratedAt);
   expect(reset?.taskPricing).toMatchObject({ basis: 'subscription', resetBoost: boost });
   expect(reset?.cost).toBeCloseTo(baseline!.cost! / boost, 14);
-  expect(usesSubscriptionPricing('cost-intelligence', settings)).toBe(true);
-  expect(usesSubscriptionPricing('cost-task', settings)).toBe(true);
-  for (const id of ['tokens-task', 'intelligence', 'coding-agents', 'cyber-index', 'cost-total'])
-    expect(usesSubscriptionPricing(id, settings)).toBe(false);
   expect(pricingDisclosure([baseline!], false).join(' ')).toContain('External coding token mix');
 });
 

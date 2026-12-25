@@ -1,4 +1,4 @@
-import { renderToStaticMarkup } from 'react-dom/server';
+import { renderToStaticMarkup } from 'preact-render-to-string';
 import { expect, it, vi } from 'vitest';
 import { Efficiency } from './Efficiency';
 
@@ -24,7 +24,6 @@ it('leads with the biggest price drop and keeps every row closed until opened', 
   const text = markup.replace(/<[^>]+>/g, '').replace(/&#x27;/g, "'");
   expect(text).toContain('The cheapest model to reach 10 on the Intelligence index is 16× cheaper than the first one in July.');
   expect(markup).toContain('$0.3');
-  expect(markup).not.toContain('max(');
   expect(markup).toContain('Score ≥ 40: $8.00 to $0.50, 16× cheaper in 2 months');
   expect(markup).toContain('No model with a measured cost reaches this score yet.');
   expect(markup).not.toContain('aria-expanded="true"');

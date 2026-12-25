@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { parseGithubRepo, runCommandAsync, syncData, type CommandRunner } from './sync-data';
-import { historySchema, snapshotSchema, fetchSnapshot } from './model-updates';
+import { historySchema, snapshotSchema } from '../src/data/schema';
+import { fetchSnapshot } from './model-updates';
 import { aaModels, sourceFixture } from './fixtures/aa-source';
 
 const directories: string[] = [];

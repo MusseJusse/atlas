@@ -1,6 +1,6 @@
 import type { Model } from './data/schema.ts';
 
-export const efficiencyThresholds = [10, 20, 30, 40, 50, 60] as const;
+const efficiencyThresholds = [10, 20, 30, 40, 50, 60] as const;
 
 type EfficiencyModel = Pick<Model, 'id' | 'released' | 'intelligence' | 'cost'>;
 
@@ -13,8 +13,7 @@ export function efficiencySeries<Row extends EfficiencyModel>(rows: readonly Row
   const candidates = rows
     .flatMap((model) => {
       const value = model.cost;
-      return model.released !== null && model.intelligence !== null &&
-        Number.isFinite(model.intelligence) && value !== null && Number.isFinite(value) && value > 0
+      return model.released !== null && model.intelligence !== null && value !== null && value > 0
         ? [{ date: model.released, value, model }]
         : [];
     })
@@ -37,7 +36,6 @@ export function efficiencySeries<Row extends EfficiencyModel>(rows: readonly Row
 }
 
 export type EfficiencyLine = ReturnType<typeof efficiencySeries<Model>>[number];
-export type EfficiencyPoint = EfficiencyLine['points'][number];
 
 /** Compare a record with the first record at the same intelligence threshold. */
 export function costMultiplier(line: { points: readonly { value: number }[] }, point: { value: number }) {

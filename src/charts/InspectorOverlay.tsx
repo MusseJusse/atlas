@@ -3,30 +3,15 @@ import type { CSSProperties, MutableRefObject, RefObject } from 'react';
 import type { Metric } from '../chart-definitions';
 import type { Model } from '../data/schema';
 import type { ScatterGeometry } from './scatter-geometry';
-import { scatterLabelGutter } from './scatter-geometry';
 import { ConfigurationDetails } from './ConfigurationDetails';
 import { placeCard } from './card-placement';
 import './chart-extras.css';
 
-function shallowStyleEqual(a: CSSProperties, b: CSSProperties) {
-  const keysA = Object.keys(a) as (keyof CSSProperties)[];
-  const keysB = Object.keys(b) as (keyof CSSProperties)[];
-  if (keysA.length !== keysB.length) return false;
-  for (let i = 0; i < keysA.length; i++) {
-    const key = keysA[i]!;
-    if (a[key] !== b[key]) return false;
-  }
-  return true;
-}
-
 export function InspectorOverlay({
-  scatter,
-  phone,
   detailsBelow,
   activeModel,
   pinned,
   metric,
-  labels,
   descending,
   width,
   height,
@@ -35,13 +20,10 @@ export function InspectorOverlay({
   pinOrigin,
   onClose,
 }: {
-  scatter: boolean;
-  phone: boolean;
   detailsBelow: boolean;
   activeModel: Model;
   pinned: Model | null;
   metric: Metric;
-  labels: boolean;
   descending: boolean | null;
   width: number;
   height: number;
@@ -52,7 +34,7 @@ export function InspectorOverlay({
 }) {
   const belowCard = useRef<HTMLElement>(null);
   const overlay = useRef<HTMLElement>(null);
-  const gutter = scatterLabelGutter(width, labels) || 24;
+  const gutter = scatterGeo ? width - scatterGeo.right : 24;
   const compactCard = useMemo<CSSProperties>(() => (width < 760 ? { width: 200, padding: 12 } : {}), [width]);
   const corners = useMemo(
     () => ({
@@ -78,21 +60,20 @@ export function InspectorOverlay({
 
   useLayoutEffect(() => {
     const card = overlay.current;
-    if (!scatter || !scatterGeo || !card) return;
+    if (!scatterGeo || !card) return;
     const points = scatterGeo.points.map((point) => ({
       x: point.x,
       y: point.y,
       selected: point.row.id === activeModel.id,
     }));
-    const next = placeCard({
+    setPlacement(placeCard({
       corners: Object.values(corners),
       points,
       plot: { width, height },
       card: { width: card.offsetWidth, height: card.offsetHeight },
       compact: compactCard,
-    });
-    setPlacement((current) => (shallowStyleEqual(current, next) ? current : next));
-  }, [scatter, scatterGeo, activeModel.id, width, height, corners, compactCard]);
+    }));
+  }, [scatterGeo, activeModel.id, width, height, corners, compactCard]);
 
   if (detailsBelow && pinned) {
     return (
@@ -101,13 +82,12 @@ export function InspectorOverlay({
       </aside>
     );
   }
-  if (!(scatter || !phone)) return null;
   return (
     <aside
       ref={overlay}
       className={`configuration-details scroll-fade${pinned ? '' : ' pointer-events-none'}`}
-      data-placement={scatter ? undefined : descending ? 'top-right' : 'top-left'}
-      style={scatter ? placement : undefined}
+      data-placement={scatterGeo ? undefined : descending ? 'top-right' : 'top-left'}
+      style={scatterGeo ? placement : undefined}
       aria-label="Selected configuration"
       tabIndex={pinned ? 0 : undefined}
     >

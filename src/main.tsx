@@ -28,7 +28,7 @@ try {
 }
 
 const initialPage = new URLSearchParams(location.search).get('page');
-const canHydrate = initialPage === null && !location.search && defaultTheme && root.hasChildNodes();
+const canHydrate = !location.search && defaultTheme && root.hasChildNodes();
 
 function replaceRoot(content: typeof app) {
   delete document.documentElement.dataset.routePending;

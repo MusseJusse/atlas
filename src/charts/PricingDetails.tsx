@@ -1,8 +1,6 @@
 import type { Model } from '../data/schema';
-import { getSubscriptionCapturedAt, taskCostLabel } from '../pricing-store';
+import { getSubscriptionCapturedAt } from '../pricing-store';
 import { formatUtcDate } from '../formatDate';
-
-export { taskCostLabel };
 
 /** Allowance dates arrive as a day, a month, or a "start~end" range, and read like other Atlas dates ("8 Sep 2026 to 30 Oct 2026"). */
 export function allowanceDate(raw: string) {
@@ -12,8 +10,8 @@ export function allowanceDate(raw: string) {
         : part).join(' to ');
 }
 
-/** Keep estimate provenance available in both the desktop inspector and phone ranges. */
-export function PricingDetails({ model, pinned = true }: { model: Model; pinned?: boolean }) {
+/** Keep estimate provenance available in the configuration card, on desktop and in phone rankings. */
+export function PricingDetails({ model, pinned }: { model: Model; pinned: boolean }) {
   const pricing = model.taskPricing;
   if (!pricing) return null;
   if (pricing.basis === 'api-fallback') return <p className="mt-2 mb-0 text-[11px] leading-5 text-fg-2">API fallback. {pricing.reason}</p>;

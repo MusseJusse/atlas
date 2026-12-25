@@ -1,6 +1,6 @@
 import type { ChangeBatch, ChangeHistory, FieldChange, ModelChange } from './schema.ts';
 
-export type { ChangeKind, FieldChange, ModelChange, ChangeBatch, ChangeHistory } from './schema.ts';
+export type { ChangeKind, FieldChange, ModelChange, ChangeHistory } from './schema.ts';
 
 const timingFields = new Set<FieldChange['field']>(['speed', 'time', 'codingTime']);
 
@@ -13,8 +13,6 @@ export function isEpsilonChange(before: FieldChange['before'], after: FieldChang
   return (
     typeof before === 'number' &&
     typeof after === 'number' &&
-    Number.isFinite(before) &&
-    Number.isFinite(after) &&
     Math.abs(before - after) <= 1e-9 * Math.max(Math.abs(before), Math.abs(after))
   );
 }
@@ -42,11 +40,9 @@ export function countChanges(changes: readonly ModelChange[]) {
   return { added: added.size, removed: removed.size, updated: updated.size, nonTiming: nonTiming.size };
 }
 
-type SummaryChangeBatch = ChangeBatch & { counts?: ReturnType<typeof countChanges> };
+/** Bundled history: `counts` cover every change, but `updated` entries live in the lazily fetched archive asset. */
 export type SummaryChangeHistory = Omit<ChangeHistory, 'updates'> & {
-  updates: SummaryChangeBatch[];
-  /** True when `updated` entries live in the lazily fetched changelog archive asset. */
-  archiveSplit?: boolean;
+  updates: (Omit<ChangeBatch, 'previousFetchedAt'> & { counts: ReturnType<typeof countChanges> })[];
 };
 export type ChangelogArchive = Record<string, ModelChange[]>;
 

@@ -8,14 +8,8 @@ export function barGroups<Row extends Model>(
   descending: boolean,
   sortBy: 'minimum' | 'maximum' = 'maximum',
 ) {
-  const groups = new Map<string, Row[]>();
-  for (const row of rows) {
-    if (row[metric] == null) continue;
-    const id = grouped ? row.family : row.id;
-    const group = groups.get(id) ?? [];
-    group.push(row);
-    groups.set(id, group);
-  }
+  const measured = rows.filter((row) => row[metric] != null);
+  const groups = Map.groupBy(measured, (row) => (grouped ? row.family : row.id));
   return [...groups]
     .map(([id, variants]) => ({
       id,

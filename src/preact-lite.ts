@@ -62,18 +62,6 @@ export function memo<P extends object>(Comp: FC<P>): FC<P> {
   return Memoed as unknown as FC<P>;
 }
 
-const runTransition = (callback: () => void) => {
-  callback();
-};
-
-export function useDeferredValue<T>(value: T): T {
-  return value;
-}
-
-export function useTransition(): [boolean, (callback: () => void) => void] {
-  return [false, runTransition];
-}
-
 export function flushSync<R>(callback: () => R): R {
   let flush: (() => void) | undefined;
   const prev = options.debounceRendering;

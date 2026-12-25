@@ -27,32 +27,24 @@ export const modelSchema = z.strictObject({
   outputPrice: measurement,
   context: measurement,
 });
-// Accept old captures without carrying retired workloads and metrics into new snapshots.
-const retiredFields = {
-  omniscience: z.number().min(-100).max(100).nullable().optional(),
-  terminalBench40: z.number().min(0).max(1).nullable().optional(),
-  frontierCode20: z.number().min(0).max(1).nullable().optional(),
-  codingCost: measurement.optional(),
-  codingTokens: measurement.optional(),
-  codingTime: measurement.optional(),
-  codingTokensTotal: measurement.optional(),
-  codingCostTotal: measurement.optional(),
-};
-const retiredFieldKeys = Object.keys(retiredFields) as (keyof typeof retiredFields)[];
-const stripRetiredFields = (
-  model: z.infer<typeof modelSchema> & Partial<Record<keyof typeof retiredFields, unknown>>,
-): z.infer<typeof modelSchema> => {
-  const cleaned = { ...model };
-  for (const key of retiredFieldKeys) delete cleaned[key];
-  return cleaned;
-};
-const historicalField = z.union([modelSchema.keyof(), z.object(retiredFields).keyof()]);
+// The changelog still holds changes to fields that snapshots no longer have.
+const historicalField = z.enum([
+  ...modelSchema.keyof().options,
+  'omniscience',
+  'terminalBench40',
+  'frontierCode20',
+  'codingCost',
+  'codingTokens',
+  'codingTime',
+  'codingTokensTotal',
+  'codingCostTotal',
+]);
 export const snapshotSchema = z
   .object({
     fetchedAt: z.iso.datetime(),
     source: z.url().optional(),
     sourceHash: text.optional(),
-    models: z.array(modelSchema.extend(retiredFields).transform(stripRetiredFields)).nonempty(),
+    models: z.array(modelSchema).nonempty(),
   })
   .superRefine(({ models }, ctx) => {
     if (new Set(models.map((model) => model.id)).size !== models.length)
@@ -111,24 +103,14 @@ export const modelFields = [
   'cost',
   'inputPrice',
   'outputPrice',
-  'costTotal',
   'tokens',
   'tokensTotal',
-  'speed',
   'time',
 ] as const satisfies readonly (keyof SnapshotModel)[];
 
 export type Model = Pick<SnapshotModel, (typeof modelFields)[number]> & {
   taskPricing?: TaskPricing;
-  codingScore?: number | null;
-  codingAgent?: { name: string; configuration: string; source: string };
-  cyberScore?: number | null;
-  cyber?: { configuration: string; trustedAccess: boolean; source: string };
-  speedSource?: { url: string; fetchedAt: string };
-  timeEstimate?: {
-    baselineModelId: string;
-    baselineTokens: number;
-    baselineFetchedAt: string;
-  };
+  /** Not measured on snapshot rows. */
+  speed?: number | null;
 };
-export type Snapshot = Pick<BenchmarkSnapshot, 'fetchedAt' | 'sourceHash'> & { models: Model[] };
+export type Snapshot = Pick<BenchmarkSnapshot, 'fetchedAt'> & { models: Model[] };

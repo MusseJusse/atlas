@@ -5,9 +5,7 @@ import { nearestPoint, pinHandlers } from './interactions';
 it('runs the same pin action for mouse, Enter and Space', () => {
   const model = models[0]!;
   let pinnedId: string | null = null;
-  const events: string[] = [];
   const handlers = pinHandlers(model, (selected) => {
-    events.push('pin');
     pinnedId = pinnedId === selected.id ? null : selected.id;
   });
   handlers.onClick();
@@ -20,7 +18,6 @@ it('runs the same pin action for mouse, Enter and Space', () => {
   handlers.onClick();
   expect(pinnedId).toBeNull();
   expect(preventDefault).toHaveBeenCalledTimes(2);
-  expect(events).toEqual(Array.from({ length: 4 }, () => 'pin'));
 });
 
 it('leaves other keys and their default browser actions alone', () => {

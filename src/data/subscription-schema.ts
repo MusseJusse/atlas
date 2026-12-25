@@ -15,8 +15,6 @@ const model = z.object({
 });
 const plan = z.object({
   id: text, feeUsd: positive, confidence: z.enum(['high', 'medium', 'low', 'assumed', 'preliminary']),
-  // The upstream's synthetic month is four weeks, not a calendar month.
-  periodDays: positive,
 });
 const subscriptionModel = z.union([
   model.extend({

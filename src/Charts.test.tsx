@@ -1,4 +1,4 @@
-import { renderToStaticMarkup } from 'react-dom/server';
+import { renderToStaticMarkup } from 'preact-render-to-string';
 import { afterEach, expect, it, vi } from 'vitest';
 import { Chart } from './Charts';
 import { models, views, type Model } from './models';
@@ -19,7 +19,6 @@ function renderChart(rows: Model[], phone: boolean, view = rangeView) {
       rows={rows}
       settings={defaults}
       highlighted={null}
-      onHighlight={() => {}}
     />,
   );
 }
@@ -35,8 +34,8 @@ it.each([true, false])('shows the existing empty state for range charts, phone=%
 });
 
 it('keeps populated phone ranges without mounting the desktop chart', async () => {
-  const { loadRanking } = await import('./charts/lazy-views');
-  await loadRanking();
+  const { rankingModule } = await import('./charts/lazy-views');
+  await rankingModule.load();
   const markup = renderChart([{ ...models[0]!, intelligence: 42 }], true);
   expect(markup).toContain('aria-expanded="false"');
   expect(markup).not.toContain('svg role="group"');
@@ -57,7 +56,7 @@ it('keeps subscription provenance inside the SVG', async () => {
   } };
   const markup = renderToStaticMarkup(<Chart phone={false} view={views[0]} rows={[row]}
     settings={{ ...defaults, pricingMode: 'subscription', frontier: true }}
-    pricingContext={pricingDisclosure([row], false)} highlighted={null} onHighlight={() => {}} />);
+    pricingContext={pricingDisclosure([row], false)} highlighted={null} />);
   expect(markup).toContain('<metadata>');
   expect(markup).toContain('One model uses the full allowance');
   expect(markup).toContain('External coding token mix');

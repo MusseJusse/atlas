@@ -5,18 +5,13 @@ type Measurement = {
 }[keyof Model];
 
 export const metrics = {
-  cost: { label: 'Cost per task', unit: 'USD', higherIsBetter: false },
-  intelligence: { label: 'Intelligence index', unit: 'Intelligence index', higherIsBetter: true },
-  time: { label: 'Time per task', unit: 'Output generation time', higherIsBetter: false },
-  tokens: { label: 'Tokens per task', unit: 'output tokens', higherIsBetter: false },
-  tokensTotal: { label: 'Total tokens', unit: 'Output tokens, full index run', higherIsBetter: false },
-  costTotal: { label: 'Total cost', unit: 'USD, full index run', higherIsBetter: false },
-  speed: { label: 'Output speed', unit: 'output tokens/s', higherIsBetter: true },
-} as const satisfies Partial<Record<Measurement, {
-  label: string;
-  unit: string;
-  higherIsBetter: boolean;
-}>>;
+  cost: { label: 'Cost per task', higherIsBetter: false },
+  intelligence: { label: 'Intelligence index', higherIsBetter: true },
+  time: { label: 'Time per task', higherIsBetter: false },
+  tokens: { label: 'Tokens per task', higherIsBetter: false },
+  tokensTotal: { label: 'Total tokens', higherIsBetter: false },
+  speed: { label: 'Output speed', higherIsBetter: true },
+} as const satisfies Partial<Record<Measurement, { label: string; higherIsBetter: boolean }>>;
 export type Metric = keyof typeof metrics;
 
 /** Drops the "Claude " prefix that chart labels never show. Takes any named record, such as a changelog entry. */
@@ -55,15 +50,14 @@ export function format(
         ? `${Math.floor(seconds / 60)}m ${seconds % 60}s`
         : `${Math.floor(seconds / 3600)}h ${Math.floor((seconds % 3600) / 60)}m`;
   }
-  if (metric === 'cost' || metric === 'costTotal') {
-    if (compact && value >= 1000) return `$${+(value / 1000).toFixed(1)}k`;
+  if (metric === 'cost') {
     return (
       '$' +
       formatNumber(
         value,
         // Costs below a tenth of a cent need more places, or they read as free and neighbouring ticks look the same.
-        metric === 'costTotal' ? 0 : value > 0 && value < 0.001 ? Math.ceil(-Math.log10(value)) + 1 : value < 1 ? 3 : 2,
-        metric === 'cost' && !compact ? 2 : 0,
+        value > 0 && value < 0.001 ? Math.ceil(-Math.log10(value)) + 1 : value < 1 ? 3 : 2,
+        compact ? 0 : 2,
       )
     );
   }
@@ -88,11 +82,10 @@ export function formatTick(value: number, metric: Metric) {
     : value >= 1e3 ? [1e3, 'k'] as const
     : [1, ''] as const;
   // Six digits drop floating point noise such as 0.30000000000000004.
-  return `${metric === 'cost' || metric === 'costTotal' ? '$' : ''}${+(value / size).toPrecision(6)}${suffix}`;
+  return `${metric === 'cost' ? '$' : ''}${+(value / size).toPrecision(6)}${suffix}`;
 }
 
-/** Distinguish local estimates wherever model measurements appear. */
+/** Format one measurement of a model, as charts, tables and the inspector show it. */
 export function formatModelValue(model: Model, metric: Metric, compact = false) {
-  const value = format(model[metric] ?? null, metric, compact);
-  return metric === 'time' && model.time !== null && model.timeEstimate ? `~${value}` : value;
+  return format(model[metric] ?? null, metric, compact);
 }

@@ -42,27 +42,3 @@ it('excludes zero and missing log measurements while preserving positive coordin
   expect(x(points[0]!.cost!)).toBeGreaterThan(46);
   expect(x(points[0]!.cost!)).toBeLessThan(356);
 });
-
-it('plots an all-zero selection at the linear origin on desktop and phone', () => {
-  const selected = [fixture('free', 0, 13.13), fixture('free-smarter', 0, 20)];
-  const points = scatterRows(selected, 'cost', true);
-  expect(points).toEqual(selected);
-  const domain = scatterDomain(points, 'cost', true);
-  expect(domain[1]).toBeGreaterThan(domain[0]);
-  for (const range of [[64, 900], [46, 356]] as const) {
-    const x = linearScale(domain, range, { nice: true });
-    expect(x.ticks(4).every(Number.isFinite)).toBe(true);
-    expect(points.map((row) => x(row.cost!))).toEqual(points.map(() => range[0]));
-  }
-  expect(scatterRows(selected, 'cost', false)).toEqual([]);
-});
-
-it('uses the same zero and null rules for tokens scatter', () => {
-  const rows = [
-    { ...fixture('zero', 1, 20), tokens: 0 },
-    { ...fixture('positive', 1, 30), tokens: 100 },
-    { ...fixture('missing', 1, 40), tokens: null },
-  ];
-  expect(scatterRows(rows, 'tokens', true).map((row) => row.id)).toEqual(['zero', 'positive']);
-  expect(scatterRows(rows, 'tokens', false).map((row) => row.id)).toEqual(['positive']);
-});

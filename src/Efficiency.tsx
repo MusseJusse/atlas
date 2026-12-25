@@ -1,6 +1,5 @@
-import { useCallback, useState } from 'preact/hooks';
+import { useState } from 'preact/hooks';
 import type { CSSProperties } from 'react';
-import { memo } from './preact-lite';
 import snapshot from 'virtual:benchmarks-efficiency';
 import { ChevronDown } from './Icons';
 import { SiteHeader } from './SiteHeader';
@@ -26,12 +25,10 @@ const position = (value: number) => `${((Math.log10(value) - low) / (high - low)
 const ticks = candidateTicks.filter((tick) => Math.log10(tick) > low && Math.log10(tick) < high);
 const tickPositions = ticks.map((tick) => ({ tick, label: format(tick, 'cost', true), left: position(tick) }));
 
-const multOneDecimal = new Intl.NumberFormat('en', { maximumFractionDigits: 1 });
-const multWhole = new Intl.NumberFormat('en', { maximumFractionDigits: 0 });
 // Drops under 2× read as a percentage, so a tiny change never rounds to "1× cheaper".
 const times = (multiplier: number) => multiplier < 2
   ? `${Math.round((1 - 1 / multiplier) * 100)}%`
-  : `${(multiplier < 10 ? multOneDecimal : multWhole).format(multiplier)}×`;
+  : `${+multiplier.toFixed(multiplier < 10 ? 1 : 0)}×`;
 
 const snapshotYear = snapshot.fetchedAt.slice(0, 4);
 const daySameYear = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', timeZone: 'UTC' });
@@ -67,7 +64,6 @@ const preparedLines = lines.map((line) => {
     isBiggest: biggest?.threshold === line.threshold,
     first,
     now,
-    multiplier,
     elapsed,
     between,
     firstPos: position(first.value),
@@ -91,9 +87,6 @@ function ArrowHead({ style }: { style?: CSSProperties }) {
 export function Efficiency() {
   const [open, setOpen] = useState<number | null>(null);
   usePage('Atlas · Efficiency');
-  const handleToggle = useCallback((threshold: number) => {
-    setOpen((current) => (current === threshold ? null : threshold));
-  }, []);
 
   return (
     // The sheet grows with expanded rows so the page scrolls naturally and the footer follows it.
@@ -137,7 +130,7 @@ export function Efficiency() {
             <span className="ladder-legend-meta">Ticks mark new records · log scale</span>
           </div>
         </div>
-        <div className="ladder">
+        <div>
           <div className="ladder-grid ladder-header" aria-hidden="true">
             <span className="ladder-col-label">Index score</span>
             <div className="ladder-axis">
@@ -148,7 +141,12 @@ export function Efficiency() {
             <span className="ladder-col-label ladder-col-right">Price drop</span>
           </div>
           {preparedLines.map((item) => (
-            <Rung key={item.line.threshold} item={item} open={open === item.line.threshold} onToggle={handleToggle} />
+            <Rung
+              key={item.line.threshold}
+              item={item}
+              open={open === item.line.threshold}
+              onToggle={() => setOpen(open === item.line.threshold ? null : item.line.threshold)}
+            />
           ))}
         </div>
       </main>
@@ -164,14 +162,14 @@ export function Efficiency() {
 }
 
 /** One score's price history: an arrow from its first record to its cheapest model today. */
-const Rung = memo(function Rung({
+function Rung({
   item,
   open,
   onToggle,
 }: {
   item: PreparedLine;
   open: boolean;
-  onToggle: (threshold: number) => void;
+  onToggle: () => void;
 }) {
   const { line } = item;
   const score = `Score ≥ ${line.threshold}`;
@@ -190,7 +188,7 @@ const Rung = memo(function Rung({
         className="ladder-grid ladder-toggle"
         aria-expanded={open}
         aria-controls={id}
-        onClick={() => onToggle(line.threshold)}
+        onClick={onToggle}
         aria-label={line.points.length > 1
           ? `${score}: ${firstCost} to ${nowCost}, ${timesLabel} cheaper in ${elapsed}`
           : `${score}: ${nowCost}, first record`}
@@ -231,7 +229,7 @@ const Rung = memo(function Rung({
       {/* The list container stays mounted while closed so aria-controls always resolves; items mount on open. */}
       <div className="ladder-drawer" hidden={!open}>
         <div className="ladder-records-head" aria-hidden="true">
-          <span className="ladder-date-cell"><span className="ladder-rail-spacer" /><span>Date</span></span>
+          <span className="ladder-date-cell"><span /><span>Date</span></span>
           <span>Model</span>
           <span className="ladder-nums-cell">
             <span className="text-right">Drop</span>
@@ -243,7 +241,7 @@ const Rung = memo(function Rung({
             const isFirst = point === first;
             const isNow = point === now;
             return (
-              <li key={point.model.id} className={isNow ? 'ladder-record-now' : undefined}>
+              <li key={point.model.id}>
                 <span className="ladder-date-cell">
                   <span className="ladder-rail" aria-hidden="true">
                     <span className={`ladder-rail-mark ${isNow ? 'ladder-now' : isFirst ? 'ladder-first' : 'ladder-rail-mid'}`} />
@@ -267,4 +265,4 @@ const Rung = memo(function Rung({
       </div>
     </div>
   );
-});
+}

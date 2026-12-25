@@ -13,7 +13,7 @@ import { effortGroup } from './data/efforts';
 import { usePage } from './usePage';
 import type { Model } from './data/schema';
 import {
-  advantage, choices, chooseEffort, comparisonMetrics, costGap, modelMeasurement, readPair, scoreGap, variants, writePairUrl,
+  advantage, choices, chooseEffort, comparisonMetrics, costGap, measurement, readPair, scoreGap, variants, writePairUrl,
   type ComparisonMetric, type Pair,
 } from './comparison';
 import './compare.css';
@@ -56,12 +56,12 @@ function ComparisonSummary({ pair }: { pair: Pair }) {
         <span className={`side-${cost.winner}`}>
           {names[cost.winner]} costs <b>{costGap(left.cost, right.cost)} less</b> per task.
         </span>
-      ) : cost.text && <span>Both cost {modelMeasurement(left, 'cost')} per task.</span>}
+      ) : cost.text && <span>Both cost {measurement(left.cost, 'cost')} per task.</span>}
       {score.winner !== null && gap !== null ? (
         <span className={`side-${score.winner}`}>
           {names[score.winner]} leads by <b>{gap} {gap === '1.0' ? 'point' : 'points'}</b> on intelligence.
         </span>
-      ) : score.text && <span>Both score {modelMeasurement(left, 'intelligence')} on intelligence.</span>}
+      ) : score.text && <span>Both score {measurement(left.intelligence, 'intelligence')} on intelligence.</span>}
     </p>
   );
 }
@@ -95,7 +95,6 @@ function ModelPicker({ model, other, side, choose }: {
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
-  const list = useRef<HTMLDivElement>(null);
   const [search, setSearch] = useState<string | null>(null);
   const [active, setActive] = useState(0);
   const rows = variants(model);
@@ -111,14 +110,12 @@ function ModelPicker({ model, other, side, choose }: {
   const activeIndex = activeItem ? results.indexOf(activeItem) : -1;
 
   function moveActive(direction: 1 | -1) {
-    if (!results.length) return;
     let next = activeIndex;
     for (let step = 0; step < results.length; step++) {
       next = (next + direction + results.length) % results.length;
       if (!isDisabled(results[next]!)) {
         setActive(next);
-        list.current?.querySelector<HTMLElement>(`#${CSS.escape(optionId(results[next]!.family))}`)
-          ?.scrollIntoView({ block: 'nearest' });
+        document.getElementById(optionId(results[next]!.family))?.scrollIntoView({ block: 'nearest' });
         return;
       }
     }
@@ -185,14 +182,14 @@ function ModelPicker({ model, other, side, choose }: {
               }} />
             <button aria-label="Close" onClick={() => dialog.current?.close()}><X size={18} /></button>
           </div>
-          <div ref={list} id={listId} className="compare-options" role="listbox" aria-label={`${side} model choices`}>
+          <div id={listId} className="compare-options" role="listbox" aria-label={`${side} model choices`}>
             {search !== null && !results.length && <p role="status">No matching models</p>}
             {results.map((item, index) => {
               const disabled = isDisabled(item);
               const isSelected = item.family === model.family;
               return (
                 <button key={item.family} id={optionId(item.family)} role="option" tabIndex={-1}
-                  aria-selected={isSelected} aria-current={isSelected || undefined}
+                  aria-selected={isSelected}
                   data-active={index === activeIndex || undefined}
                   disabled={disabled}
                   onMouseMove={() => { if (!disabled && active !== index) setActive(index); }}
@@ -273,7 +270,7 @@ function EffortChart({ pair, metric, choose }: ChartProps) {
               <i />
               <b>{shortName(inspected.row)}</b>
               {effortLabel(inspected.row)}
-              <strong>{modelMeasurement(inspected.row, metric)}</strong>
+              <strong>{measurement(inspected.row[metric], metric)}</strong>
             </span>
           ) : names.map((name, index) => (
             <span key={index} className={`side-${index}`}><i />{name}</span>
@@ -307,7 +304,7 @@ function EffortChart({ pair, metric, choose }: ChartProps) {
                 const isLeft = row.id === left.id;
                 const isRight = row.id === right.id;
                 const selected = sameFamily ? (isLeft || isRight) : row.id === pair[index]!.id;
-                const formatted = modelMeasurement(row, metric);
+                const formatted = measurement(row[metric], metric);
                 const label = `${row.name}, ${effortLabel(row)}, ${formatted}`;
                 return (
                   <button key={row.id}
@@ -388,7 +385,7 @@ export function Compare() {
             const stat = (model: Model, index: number) => (
               <span className={`compare-stat side-${index}${winner === index ? ' best' : ''}`}>
                 <span className="sr-only">{model.name} {effortLabel(model)} </span>
-                {model[metric] === null ? <small>Not measured</small> : modelMeasurement(model, metric)}
+                {model[metric] === null ? <small>Not measured</small> : measurement(model[metric], metric)}
               </span>
             );
             return (

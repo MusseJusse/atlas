@@ -13,7 +13,7 @@ it('preserves curated order and keeps every other family in lab and release orde
     );
   }
   const curated = curatedSections.flatMap((section) => section.items);
-  const others = browseFamilies([], true, true);
+  const others = browseFamilies(new Set(), true, true);
   expect(new Set([...curated, ...others])).toEqual(new Set(families));
   expect(others.some((family) => curated.includes(family))).toBe(false);
   for (const [index, family] of others.entries()) {
@@ -28,22 +28,22 @@ it('preserves curated order and keeps every other family in lab and release orde
 });
 
 it('requires the matching browse toggles for unselected open and older families', () => {
-  const all = browseFamilies([], true, true);
+  const all = browseFamilies(new Set(), true, true);
   const openOnly = all.find((family) => family.model.open && !family.model.deprecated)!;
   const olderOnly = all.find((family) => !family.model.open && family.model.deprecated)!;
   const both = all.find((family) => family.model.open && family.model.deprecated)!;
-  const none = browseFamilies([], false, false);
+  const none = browseFamilies(new Set(), false, false);
   expect(none.some((family) => family.model.open || family.model.deprecated)).toBe(false);
-  expect(browseFamilies([], true, false)).toContain(openOnly);
-  expect(browseFamilies([], true, false).some((family) => family.model.deprecated)).toBe(false);
-  expect(browseFamilies([], false, true)).toContain(olderOnly);
-  expect(browseFamilies([], false, true).some((family) => family.model.open)).toBe(false);
+  expect(browseFamilies(new Set(), true, false)).toContain(openOnly);
+  expect(browseFamilies(new Set(), true, false).some((family) => family.model.deprecated)).toBe(false);
+  expect(browseFamilies(new Set(), false, true)).toContain(olderOnly);
+  expect(browseFamilies(new Set(), false, true).some((family) => family.model.open)).toBe(false);
   expect(all).toContain(both);
 });
 
 it('keeps selected families visible with either toggle off and filters them after deselection', () => {
-  const all = browseFamilies([], true, true);
-  const selected = all.map((family) => family.family);
+  const all = browseFamilies(new Set(), true, true);
+  const selected = new Set(all.map((family) => family.family));
   for (const showOpen of [false, true]) {
     for (const showOlder of [false, true]) {
       expect(browseFamilies(selected, showOpen, showOlder)).toEqual(all);
@@ -54,14 +54,14 @@ it('keeps selected families visible with either toggle off and filters them afte
     all.find((family) => family.model.deprecated)!,
   ];
   for (const family of hidden) {
-    expect(browseFamilies([family.family], false, false)).toContain(family);
-    expect(browseFamilies([], false, false)).not.toContain(family);
+    expect(browseFamilies(new Set([family.family]), false, false)).toContain(family);
+    expect(browseFamilies(new Set(), false, false)).not.toContain(family);
   }
 });
 
 it('returns only selected non-curated families for the Other section', () => {
-  const other = browseFamilies([], true, true)[0]!;
-  expect(selectedOtherFamilies([])).toEqual([]);
-  expect(selectedOtherFamilies([frontierFamilies[0]!, other.family])).toEqual([other]);
-  expect(selectedOtherFamilies([frontierFamilies[0]!])).toEqual([]);
+  const other = browseFamilies(new Set(), true, true)[0]!;
+  expect(selectedOtherFamilies(new Set())).toEqual([]);
+  expect(selectedOtherFamilies(new Set([frontierFamilies[0]!, other.family]))).toEqual([other]);
+  expect(selectedOtherFamilies(new Set([frontierFamilies[0]!]))).toEqual([]);
 });
