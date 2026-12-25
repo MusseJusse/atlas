@@ -2,11 +2,21 @@ name: Check
 
 on:
   pull_request:
+    paths-ignore:
+      - '**.md'
+      - '.prettierrc.json'
   push:
     branches: [main]
+    paths-ignore:
+      - '**.md'
+      - '.prettierrc.json'
 
 permissions:
   contents: read
+
+concurrency:
+  group: check-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
