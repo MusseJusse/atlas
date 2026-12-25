@@ -10,7 +10,6 @@ permissions:
 
 jobs:
   check:
-    name: Typecheck & unit tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -21,39 +20,30 @@ jobs:
           node-version: '24'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Typecheck and unit tests
+      - name: Build, typecheck, and install Chromium
+        # Run typecheck and Vite build alongside the Chromium download without saturating the runner.
         run: |
           set +e
           pnpm check > /tmp/check.log 2>&1 & check=$!
-          pnpm test; unit_status=$?
-          wait $check; check_status=$?
-          echo "::group::Typecheck"; cat /tmp/check.log; echo "::endgroup::"
-          if [ $check_status -ne 0 ] || [ $unit_status -ne 0 ]; then
-            echo "Failed: check=$check_status unit=$unit_status"
-            exit 1
-          fi
-
-  browser:
-    name: Build & browser tests
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version: '24'
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - name: Build and install Chromium
-        run: |
-          set +e
           pnpm exec playwright install --only-shell chromium > /tmp/browser.log 2>&1 & browser=$!
           pnpm exec vite build; build_status=$?
+          wait $check; check_status=$?
           wait $browser; browser_status=$?
+          echo "::group::Typecheck"; cat /tmp/check.log; echo "::endgroup::"
           echo "::group::Playwright install"; cat /tmp/browser.log; echo "::endgroup::"
-          if [ $build_status -ne 0 ] || [ $browser_status -ne 0 ]; then
-            echo "Failed: build=$build_status browser=$browser_status"
+          if [ $build_status -ne 0 ] || [ $check_status -ne 0 ] || [ $browser_status -ne 0 ]; then
+            echo "Failed: build=$build_status check=$check_status browser=$browser_status"
             exit 1
           fi
-      - run: pnpm test:browser
+      - name: Unit and browser tests
+        # Playwright uses 2 workers on 4-vCPU runners; cap Vitest at 2 so both run together cleanly.
+        run: |
+          set +e
+          pnpm test --maxWorkers=2 > /tmp/unit.log 2>&1 & unit=$!
+          pnpm test:browser; e2e_status=$?
+          wait $unit; unit_status=$?
+          echo "::group::Unit tests"; cat /tmp/unit.log; echo "::endgroup::"
+          if [ $unit_status -ne 0 ] || [ $e2e_status -ne 0 ]; then
+            echo "Failed: unit=$unit_status browser=$e2e_status"
+            exit 1
+          fi
