@@ -450,7 +450,10 @@ export const Sidebar = memo(function Sidebar({
                 onClick={() => {
                   setBrowse(!browse);
                   // Bring the newly listed models into view instead of appending them below the fold.
-                  if (!browse) requestAnimationFrame(() => catalog.current?.querySelector('[data-section="Other"]')?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+                  if (!browse) requestAnimationFrame(() => catalog.current?.querySelector('[data-section="Other"]')?.scrollIntoView({
+                    block: 'start',
+                    behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+                  }));
                 }}
               >
                 {browse ? 'Show fewer models' : 'Show more models'}
