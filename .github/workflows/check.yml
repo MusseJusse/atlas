@@ -49,18 +49,24 @@ jobs:
             node_modules
             ~/.cache/ms-playwright
           key: ${{ steps.deps.outputs.cache-primary-key }}
-      - name: Build, typecheck, and unit tests
+      - name: Build, typecheck, unit tests, and browser tests
+        # Start browser tests as soon as Vite finishes writing dist/, overlapping them with
+        # any remaining typecheck or unit test work instead of blocking behind vitest.
         run: |
           set +e
           tsc -b > /tmp/check.log 2>&1 & check=$!
           vitest run > /tmp/unit.log 2>&1 & unit=$!
           vite build; build_status=$?
+          if [ $build_status -eq 0 ]; then
+            playwright test; browser_status=$?
+          else
+            browser_status=1
+          fi
           wait $check; check_status=$?
           wait $unit; unit_status=$?
           echo "::group::Typecheck"; cat /tmp/check.log; echo "::endgroup::"
           echo "::group::Unit tests"; cat /tmp/unit.log; echo "::endgroup::"
-          if [ $build_status -ne 0 ] || [ $check_status -ne 0 ] || [ $unit_status -ne 0 ]; then
-            echo "Failed: build=$build_status check=$check_status unit=$unit_status"
+          if [ $build_status -ne 0 ] || [ $check_status -ne 0 ] || [ $unit_status -ne 0 ] || [ $browser_status -ne 0 ]; then
+            echo "Failed: build=$build_status check=$check_status unit=$unit_status browser=$browser_status"
             exit 1
           fi
-      - run: playwright test
