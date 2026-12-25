@@ -70,7 +70,7 @@ export const Sidebar = memo(function Sidebar({
   update: (patch: Partial<Settings>) => void;
   open: PickerOpen;
   setOpen: (open: PickerOpen) => void;
-  frontier: Set<string>;
+  frontier: Set<string> | null;
   onHighlight: (id: string | null) => void;
 }) {
   const [search, setSearch] = useState('');
@@ -399,14 +399,14 @@ export const Sidebar = memo(function Sidebar({
                   </div>
                   {(section.name === 'Other' || section.name === 'Results' ? section.items.slice(0, catalogLimit) : section.items).map((family) => {
                     const selected = selectedSet.has(family.family);
-                    const onFrontier = settings.frontier && selected;
+                    const frontierPick = selected ? frontier : null;
                     return (
                       <SidebarRow
                         key={family.family}
                         family={family}
                         selected={selected}
-                        emphasized={onFrontier && frontier.has(family.family)}
-                        dimmed={onFrontier && !frontier.has(family.family)}
+                        emphasized={frontierPick?.has(family.family) === true}
+                        dimmed={frontierPick?.has(family.family) === false}
                         onToggle={toggle}
                         onHighlight={onHighlight}
                       />
