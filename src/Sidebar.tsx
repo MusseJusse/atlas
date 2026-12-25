@@ -108,11 +108,13 @@ export const Sidebar = memo(function Sidebar({
         );
         const first = controls[0];
         const last = controls.at(-1);
-        if (event.shiftKey && document.activeElement === first) {
+        // Clicking plain text in the panel leaves focus on the page, so that counts as either edge.
+        const outside = !panel.current.contains(document.activeElement);
+        if (event.shiftKey && (outside || document.activeElement === first)) {
           event.preventDefault();
           last?.focus();
         }
-        if (!event.shiftKey && document.activeElement === last) {
+        if (!event.shiftKey && (outside || document.activeElement === last)) {
           event.preventDefault();
           first?.focus();
         }
