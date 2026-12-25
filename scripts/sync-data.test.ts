@@ -211,6 +211,23 @@ it.concurrent('reuses root node_modules when pnpm-lock.yaml matches origin/main'
   expect(pnpmCalls.sort()).toEqual(['check', 'exec', 'test']);
 });
 
+it.concurrent('rebuilds an unchanged sync PR when the data on main has moved', async () => {
+  const test = await fixture();
+  test.next[0]!.release.name = 'First update';
+  await syncData(test);
+  const external = join(test.directory, 'external');
+  await test.git('worktree', 'add', '--detach', external, 'origin/main');
+  const path = join(external, 'src/data/benchmarks.json');
+  await writeFile(path, JSON.stringify(JSON.parse(await readFile(path, 'utf8')), null, 2));
+  await runCommandAsync('git', ['commit', '-am', 'Data change on main'], external);
+  await runCommandAsync('git', ['push', 'origin', 'HEAD:refs/heads/main'], external);
+  await test.git('worktree', 'remove', '--force', external);
+
+  expect(await syncData(test)).toBe(test.url);
+  const branch = test.request().headRefName;
+  expect(await test.git('merge-base', 'origin/main', `origin/${branch}`)).toBe(await test.git('rev-parse', 'origin/main'));
+});
+
 it.concurrent('does not push or open a PR if validation fails, and cleans up its worktree', async () => {
   const test = await fixture();
   test.next[0]!.release.name = 'Updated';
