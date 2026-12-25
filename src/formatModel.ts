@@ -44,13 +44,11 @@ export function format(
 ): string {
   if (value === null) return 'Not measured';
   if (metric === 'time') {
-    if (compact)
-      return value < 60
-        ? `${Math.round(value)}s`
-        : value < 3600
-          ? `${+(value / 60).toFixed(1)}m`
-          : `${+(value / 3600).toFixed(1)}h`;
     const seconds = Math.round(value);
+    if (compact) {
+      const minutes = +(value / 60).toFixed(1);
+      return seconds < 60 ? `${seconds}s` : minutes < 60 ? `${minutes}m` : `${+(value / 3600).toFixed(1)}h`;
+    }
     return seconds < 60
       ? `${seconds}s`
       : seconds < 3600
@@ -69,15 +67,13 @@ export function format(
       )
     );
   }
-  const unit =
-    value >= 1e9
-      ? ([1e9, 'B'] as const)
-      : value >= 1e6
-        ? ([1e6, 'M'] as const)
-        : value >= 1e3
-          ? ([1e3, 'k'] as const)
-          : null;
-  if (unit) return `${+(value / unit[0]).toFixed(compact ? 0 : 1)}${unit[1]}`;
+  // Round before picking the unit, so 999,600 reads 1M rather than 1000k.
+  const digits = compact ? 0 : 1;
+  if (+value.toFixed(digits) >= 1000) {
+    const inThousands = +(value / 1e3).toFixed(digits);
+    const inMillions = +(value / 1e6).toFixed(digits);
+    return inThousands < 1000 ? `${inThousands}k` : inMillions < 1000 ? `${inMillions}M` : `${+(value / 1e9).toFixed(digits)}B`;
+  }
   // Score values keep one decimal, so 57.0 lines up with 56.4 in a ranking; axis ticks stay whole.
   const score = metric === 'intelligence';
   return formatNumber(value, score || !compact ? 1 : 0, score && !compact ? 1 : 0);
