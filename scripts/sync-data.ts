@@ -138,8 +138,9 @@ export async function syncData({
 
     if (existing) {
       await run('git', ['fetch', 'origin', branch], root);
-      const [pathsOutput, pendingRaw, nextRaw] = await Promise.all([
+      const [pathsOutput, mainMoved, pendingRaw, nextRaw] = await Promise.all([
         run('git', ['diff', '--name-only', `origin/main...${existing.headRefOid}`], root),
+        run('git', ['diff', '--name-only', `${existing.headRefOid}...origin/main`, '--', ...dataPaths], root),
         run('git', ['show', `${existing.headRefOid}:${dataPaths[0]}`], root),
         readFile(snapshotPath, 'utf8'),
       ]);
@@ -148,7 +149,8 @@ export async function syncData({
         throw new Error(`The sync PR contains non-data changes. Refusing to replace ${branch}.`);
       const pending = snapshotSchema.parse(JSON.parse(pendingRaw));
       const next = snapshotSchema.parse(JSON.parse(nextRaw));
-      if (!compareSnapshots(pending, next, batch.checkedAt).changes.length) {
+      // New data on main since the PR branched would conflict, so rebuild even when the PR's data still matches.
+      if (!mainMoved && !compareSnapshots(pending, next, batch.checkedAt).changes.length) {
         console.log(`The latest data is already in ${existing.url}`);
         return existing.url;
       }
