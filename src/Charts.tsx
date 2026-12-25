@@ -504,6 +504,7 @@ export const Chart = memo(function Chart({
                 {pricingContext && <metadata>{JSON.stringify({ pricing: pricingContext })}</metadata>}
                 <rect className="chart-background" width={width} height={height} fill="var(--panel)" />
                 <Scatter
+                  phone={phone}
                   metric={view.metric}
                   settings={settings}
                   width={width}

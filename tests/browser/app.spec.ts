@@ -638,6 +638,25 @@ test('score rows pin the same point across layouts and restore focus on close', 
   await expect(row).toBeInViewport();
 });
 
+test('phone labels follow their points in Frontier mode and clear during inspection', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.goto('/?frontier=true');
+  const labels = page.locator('.chart-svg-scatter [data-label-point]');
+  await expect(labels).toHaveCount(3);
+  for (const label of await labels.all()) {
+    const id = await label.getAttribute('data-label-point');
+    const point = page.locator(`[data-point="${id}"]`);
+    await expect(label).toHaveCSS('opacity', await point.evaluate((el) => getComputedStyle(el).opacity));
+    await expect(label).toHaveCSS('pointer-events', 'none');
+  }
+  await page.locator('.chart-svg-scatter [data-point]').first().focus();
+  await expect(labels).toHaveCount(0);
+  await page.locator('.chart-svg-scatter [data-point]').first().blur();
+  await expect(labels).toHaveCount(3);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(labels).toHaveCount(0);
+});
+
 test('phone scatter supports touch scrubbing, vertical scroll, overlap cycling, reasoning stepping, and zero layout shift', async ({ page }) => {
   await page.addInitScript(() => {
     const win = window as unknown as { __vibrations: number[] };
