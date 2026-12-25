@@ -601,13 +601,255 @@ test('score rows pin the same point across layouts and restore focus on close', 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.mouse.move(0, 0);
   await row.click();
-  await expect(details).toHaveAttribute('data-placement', 'below');
+  await expect(details).toHaveAttribute('data-placement', 'above');
   await expect(details).toContainText(score);
   await expect(endpoint).toBeInViewport();
   await expect(endpoint).toHaveAttribute('aria-pressed', 'true');
   await details.getByRole('button', { name: 'Clear selected configuration' }).click();
   await expect(row).toBeFocused();
   await expect(row).toBeInViewport();
+});
+
+test('phone scatter supports touch scrubbing, vertical scroll, overlap cycling, reasoning stepping, and zero layout shift', async ({ page }) => {
+  await page.addInitScript(() => {
+    const win = window as unknown as { __vibrations: number[] };
+    win.__vibrations = [];
+    Object.defineProperty(navigator, 'vibrate', {
+      configurable: true,
+      value: (pattern: number | number[]) => {
+        win.__vibrations.push(Array.isArray(pattern) ? pattern[0] ?? 0 : pattern);
+        return true;
+      },
+    });
+  });
+
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/');
+  const svg = page.locator('#cost-intelligence svg[role=group]');
+  await expect(svg).toBeVisible();
+  const dock = page.locator('#cost-intelligence .touch-dock');
+  const stage = page.locator('#cost-intelligence .chart-stage');
+  const table = page.locator('#cost-intelligence .score-table');
+  await expect(dock).toBeVisible();
+
+  const layoutSnapshot = async () => ({
+    dockHeight: Math.round((await dock.boundingBox())!.height),
+    stageTop: Math.round((await stage.boundingBox())!.y),
+    tableTop: Math.round((await table.boundingBox())!.y),
+    overflow: await page.evaluate(() => document.documentElement.scrollWidth > innerWidth),
+  });
+  const idleLayout = await layoutSnapshot();
+  expect(idleLayout.overflow).toBe(false);
+
+  // Gather visible plot point screen coordinates.
+  const pts = await svg.locator('[data-point]').evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const circle = node.querySelector('circle:last-child')!;
+      const rect = circle.getBoundingClientRect();
+      return {
+        id: node.getAttribute('data-point')!,
+        family: node.closest('[data-series-family]')!.getAttribute('data-series-family')!,
+        x: rect.x + rect.width / 2,
+        y: rect.y + rect.height / 2,
+      };
+    }),
+  );
+  expect(pts.length).toBeGreaterThan(5);
+
+  const sortedByX = pts.toSorted((a, b) => a.x - b.x);
+  const leftmost = sortedByX[0]!;
+  const rightmost = sortedByX.at(-1)!;
+
+  // 1. Vertical swipe on the chart must NOT engage scrubbing or call preventDefault, preserving page scroll.
+  const verticalPrevented = await svg.evaluate((el, start) => {
+    const mkTouch = (x: number, y: number) =>
+      new Touch({ identifier: 1, target: el, clientX: x, clientY: y, pageX: x, pageY: y });
+    const startEv = new TouchEvent('touchstart', {
+      bubbles: true,
+      cancelable: true,
+      touches: [mkTouch(start.x, start.y)],
+      changedTouches: [mkTouch(start.x, start.y)],
+    });
+    el.dispatchEvent(startEv);
+    const moveEv = new TouchEvent('touchmove', {
+      bubbles: true,
+      cancelable: true,
+      touches: [mkTouch(start.x + 2, start.y - 40)],
+      changedTouches: [mkTouch(start.x + 2, start.y - 40)],
+    });
+    el.dispatchEvent(moveEv);
+    const endEv = new TouchEvent('touchend', {
+      bubbles: true,
+      cancelable: true,
+      touches: [],
+      changedTouches: [mkTouch(start.x + 2, start.y - 40)],
+    });
+    el.dispatchEvent(endEv);
+    return moveEv.defaultPrevented;
+  }, { x: (leftmost.x + rightmost.x) / 2, y: (leftmost.y + rightmost.y) / 2 });
+  expect(verticalPrevented).toBe(false);
+  await expect(dock).not.toHaveAttribute('data-active', 'true');
+
+  // 2. Horizontal drag across the chart engages 2D scrubbing, updates readout live, vibrates, and pins on release.
+  await svg.evaluate(async (el, [from, to]) => {
+    const mkTouch = (x: number, y: number) =>
+      new Touch({ identifier: 2, target: el, clientX: x, clientY: y, pageX: x, pageY: y });
+    el.dispatchEvent(new TouchEvent('touchstart', {
+      bubbles: true,
+      cancelable: true,
+      touches: [mkTouch(from.x, from.y)],
+      changedTouches: [mkTouch(from.x, from.y)],
+    }));
+    const steps = 6;
+    for (let i = 1; i <= steps; i++) {
+      const t = i / steps;
+      const x = from.x + (to.x - from.x) * t;
+      const y = from.y + (to.y - from.y) * t;
+      const ev = new TouchEvent('touchmove', {
+        bubbles: true,
+        cancelable: true,
+        touches: [mkTouch(x, y)],
+        changedTouches: [mkTouch(x, y)],
+      });
+      el.dispatchEvent(ev);
+      await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 40)));
+    }
+    el.dispatchEvent(new TouchEvent('touchend', {
+      bubbles: true,
+      cancelable: true,
+      touches: [],
+      changedTouches: [mkTouch(to.x, to.y)],
+    }));
+  }, [leftmost, rightmost] as const);
+
+  const details = page.getByRole('complementary', { name: 'Selected configuration' });
+  await expect(details).toBeVisible();
+  await expect(svg.locator(`[data-point="${rightmost.id}"]`)).toHaveAttribute('aria-pressed', 'true');
+  expect(await page.evaluate(() => (window as unknown as { __vibrations: number[] }).__vibrations.length)).toBeGreaterThan(0);
+
+  // Layout must not shift by even 1px between idle and pinned states.
+  const pinnedLayout = await layoutSnapshot();
+  expect(pinnedLayout).toEqual(idleLayout);
+
+  // 3. Step between reasoning levels via the segmented stepper without tapping individual dots.
+  const multiFamily = [...Map.groupBy(pts, (p) => p.family).entries()].find(([, list]) => list.length > 2);
+  expect(multiFamily).toBeTruthy();
+  const targetPt = multiFamily![1][0]!;
+  await svg.evaluate((el, pt) => {
+    const mkTouch = (x: number, y: number) =>
+      new Touch({ identifier: 3, target: el, clientX: x, clientY: y, pageX: x, pageY: y });
+    el.dispatchEvent(new TouchEvent('touchstart', {
+      bubbles: true, cancelable: true, touches: [mkTouch(pt.x, pt.y)], changedTouches: [mkTouch(pt.x, pt.y)],
+    }));
+    el.dispatchEvent(new TouchEvent('touchend', {
+      bubbles: true, cancelable: true, touches: [], changedTouches: [mkTouch(pt.x, pt.y)],
+    }));
+  }, targetPt);
+
+  const effortButtons = details.locator('.touch-effort-btn');
+  expect(await effortButtons.count()).toBeGreaterThan(2);
+  const pressedBefore = await details.locator('.touch-effort-btn[aria-pressed="true"]').innerText();
+  const nextBtn = details.locator('.touch-effort-btn[aria-pressed="false"]').last();
+  const nextLabel = await nextBtn.innerText();
+  await nextBtn.click();
+  await expect(details.locator('.touch-effort-btn[aria-pressed="true"]')).toHaveText(nextLabel);
+  expect(nextLabel).not.toBe(pressedBefore);
+  expect(await layoutSnapshot()).toEqual(idleLayout);
+
+  // Touch-sliding across the reasoning track steps levels smoothly too.
+  const track = details.locator('.touch-effort-track');
+  const firstLabel = await effortButtons.first().innerText();
+  await track.evaluate((el) => {
+    const rect = el.getBoundingClientRect();
+    const mkTouch = (x: number, y: number) =>
+      new Touch({ identifier: 10, target: el, clientX: x, clientY: y, pageX: x, pageY: y });
+    const midY = rect.y + rect.height / 2;
+    el.dispatchEvent(new TouchEvent('touchstart', {
+      bubbles: true, cancelable: true,
+      touches: [mkTouch(rect.right - 6, midY)], changedTouches: [mkTouch(rect.right - 6, midY)],
+    }));
+    el.dispatchEvent(new TouchEvent('touchmove', {
+      bubbles: true, cancelable: true,
+      touches: [mkTouch(rect.left + 6, midY)], changedTouches: [mkTouch(rect.left + 6, midY)],
+    }));
+    el.dispatchEvent(new TouchEvent('touchend', {
+      bubbles: true, cancelable: true,
+      touches: [], changedTouches: [mkTouch(rect.left + 6, midY)],
+    }));
+  });
+  await expect(details.locator('.touch-effort-btn[aria-pressed="true"]')).toHaveText(firstLabel);
+  expect(await layoutSnapshot()).toEqual(idleLayout);
+
+  // 4. Overlapping/clustered models can be cycled cleanly via the inline cluster button or repeat tap.
+  let pair: [typeof pts[number], typeof pts[number]] | null = null;
+  for (let i = 0; i < pts.length && !pair; i++) {
+    for (let j = i + 1; j < pts.length; j++) {
+      if (pts[i]!.family === pts[j]!.family) continue;
+      if (Math.hypot(pts[i]!.x - pts[j]!.x, pts[i]!.y - pts[j]!.y) <= 13) {
+        pair = [pts[i]!, pts[j]!];
+        break;
+      }
+    }
+  }
+  expect(pair).not.toBeNull();
+  await svg.evaluate((el, pt) => {
+    const mkTouch = (x: number, y: number) =>
+      new Touch({ identifier: 4, target: el, clientX: x, clientY: y, pageX: x, pageY: y });
+    el.dispatchEvent(new TouchEvent('touchstart', {
+      bubbles: true, cancelable: true, touches: [mkTouch(pt.x, pt.y)], changedTouches: [mkTouch(pt.x, pt.y)],
+    }));
+    el.dispatchEvent(new TouchEvent('touchend', {
+      bubbles: true, cancelable: true, touches: [], changedTouches: [mkTouch(pt.x, pt.y)],
+    }));
+  }, pair![0]);
+
+  const clusterBtn = details.locator('.touch-cluster-btn');
+  await expect(clusterBtn).toBeVisible();
+  const firstModelName = await details.locator('.touch-dock-model strong').innerText();
+  await clusterBtn.click();
+  const secondModelName = await details.locator('.touch-dock-model strong').innerText();
+  expect(secondModelName).not.toBe(firstModelName);
+  expect(await layoutSnapshot()).toEqual(idleLayout);
+
+  // 5. Full configuration details open in a non-shifting bottom sheet and close cleanly.
+  await details.getByRole('button', { name: 'Configuration details' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Configuration details' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('link', { name: /Artificial Analysis/ })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+
+  // Clearing returns to idle with zero layout shift.
+  await details.getByRole('button', { name: 'Clear selected configuration' }).click();
+  await expect(details).toHaveCount(0);
+  expect(await layoutSnapshot()).toEqual(idleLayout);
+
+  // 6. Press-and-hold (>180ms) engages 2D scrubbing even when moving purely vertically.
+  const holdPrevented = await svg.evaluate(async (el, pt) => {
+    const mkTouch = (x: number, y: number) =>
+      new Touch({ identifier: 11, target: el, clientX: x, clientY: y, pageX: x, pageY: y });
+    el.dispatchEvent(new TouchEvent('touchstart', {
+      bubbles: true, cancelable: true, touches: [mkTouch(pt.x, pt.y)], changedTouches: [mkTouch(pt.x, pt.y)],
+    }));
+    await new Promise((r) => setTimeout(r, 220));
+    const moveEv = new TouchEvent('touchmove', {
+      bubbles: true, cancelable: true, touches: [mkTouch(pt.x, pt.y - 35)], changedTouches: [mkTouch(pt.x, pt.y - 35)],
+    });
+    el.dispatchEvent(moveEv);
+    el.dispatchEvent(new TouchEvent('touchend', {
+      bubbles: true, cancelable: true, touches: [], changedTouches: [mkTouch(pt.x, pt.y - 35)],
+    }));
+    return moveEv.defaultPrevented;
+  }, rightmost);
+  expect(holdPrevented).toBe(true);
+  await expect(details).toBeVisible();
+  expect(await layoutSnapshot()).toEqual(idleLayout);
+
+  // Verify zero horizontal overflow at 375px and 390px as well.
+  for (const width of [375, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
 });
 
 test('chart pins dismiss on background clicks, Escape, and filtering', async ({ page }) => {
@@ -738,18 +980,21 @@ test('selecting a model in Benchmarks shows a deterministic insight across mobil
   await expect(desktopInsight).toBeVisible();
   await expect(desktopInsight).toContainText(/estimated cost|est\. per task/i);
 
-  // Mobile scatter across 360px, 375px, and 390px: pinned card sits below the chart with legible insight and no overflow.
+  // Mobile scatter across 360px, 375px, and 390px: pinned model sits in the top dock and its details sheet shows the legible insight with no overflow.
   for (const width of [360, 375, 390]) {
     await page.setViewportSize({ width, height: 844 });
     await page.goto('/');
     await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
     await page.locator('[data-label-family]').nth(2).click();
-    await expect(details).toHaveAttribute('data-placement', 'below');
-    const insight = details.locator('[data-insight]');
+    await expect(details).toHaveAttribute('data-placement', 'above');
+    await details.getByRole('button', { name: 'Configuration details' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Configuration details' });
+    const insight = sheet.locator('[data-insight]');
     await expect(insight).toBeVisible();
     const box = (await insight.boundingBox())!;
     expect(box.width).toBeGreaterThan(200);
     expect(box.height).toBeLessThan(90);
+    await page.keyboard.press('Escape');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
 
