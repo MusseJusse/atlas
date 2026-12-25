@@ -156,12 +156,16 @@ export function Benchmarks() {
     if (nextUrl !== currentUrl) history.replaceState(null, '', nextUrl);
   }, [settings, active, pricingVersion]);
   useLayoutEffect(() => {
+    let navigation = 0;
     const pop = () => {
+      const id = ++navigation;
       const nextSearch = location.search;
       // App is switching to another page. Reading settings from its URL would overwrite that history entry.
       if (new URLSearchParams(nextSearch).has('page')) return;
       const preload = preloadBenchmarkSearch(nextSearch);
       const apply = () => {
+        // A newer Back or Forward has replaced this one while its chart was loading.
+        if (id !== navigation) return;
         setSettings(readSettings(nextSearch));
         setActive(readView(nextSearch));
       };
