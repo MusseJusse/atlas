@@ -459,6 +459,34 @@ test('phones search models from a field and change chart settings in a sheet', a
   await expect(sheet).toHaveCount(0);
 });
 
+test('ultra-cramped viewports fall back to rankings by default while standard phones keep scatter and URLs override', async ({ page }) => {
+  // Standard phones keep the cost vs intelligence scatter plot by default.
+  for (const size of [{ width: 360, height: 740 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(size);
+    await page.goto('/');
+    await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
+    expect(new URL(page.url()).search).toBe('');
+  }
+
+  // Ultra-cramped viewports (< 300px wide or < 360px tall) fall back to ranked Intelligence by default.
+  await page.setViewportSize({ width: 280, height: 653 });
+  await page.goto('/');
+  await expect(page.locator('#intelligence .ranking-row').first()).toBeVisible();
+  expect(new URL(page.url()).search).toBe('');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+  await page.setViewportSize({ width: 640, height: 320 });
+  await page.goto('/');
+  await expect(page.locator('#intelligence svg[role=group]')).toBeVisible();
+  expect(new URL(page.url()).search).toBe('');
+
+  // Explicit chart URL parameters still override the compact fallback.
+  await page.setViewportSize({ width: 280, height: 653 });
+  await page.goto('/?chart=cost-intelligence');
+  await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
+  await expect(page).toHaveURL(/chart=cost-intelligence/);
+});
+
 test('phone rankings plot configurations and expand without horizontal overflow', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 });
   await page.goto('/?chart=intelligence');

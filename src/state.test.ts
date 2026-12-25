@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { efforts } from './data/efforts';
 import './models'; // Registers the family IDs that readSettings accepts.
-import { defaults, readSettings, readView, writeSettings } from './state';
+import { defaultView, defaults, readSettings, readView, writeSettings } from './state';
 
 describe('URL settings', () => {
   it('keeps combined bars off by default and round-trips explicit opt-in', () => {
@@ -85,4 +85,26 @@ describe('URL settings', () => {
       expect(url).not.toContain('unknown');
     },
   );
+});
+
+describe('compact viewport default fallback', () => {
+  it('defaults to cost scatter unless the viewport is too cramped to fit a scatter plot', () => {
+    expect(defaultView(false)).toBe('cost-intelligence');
+    expect(defaultView(true)).toBe('intelligence');
+    expect(readView('', false)).toBe('cost-intelligence');
+    expect(readView('', true)).toBe('intelligence');
+  });
+
+  it('prefers explicit URL chart params over the compact viewport fallback', () => {
+    expect(readView('?chart=cost-intelligence', true)).toBe('cost-intelligence');
+    expect(readView('?chart=time-intelligence', true)).toBe('time-intelligence');
+    expect(readView('?chart=tokens-task&scatter=false', false)).toBe('tokens-ranking');
+    expect(readView('?chart=unknown', true)).toBe('intelligence');
+  });
+
+  it('omits chart param only when matching the active viewport default', () => {
+    expect(writeSettings(defaults, 'intelligence', 'intelligence')).toBe('/');
+    expect(writeSettings(defaults, 'cost-intelligence', 'intelligence')).toBe('?chart=cost-intelligence');
+    expect(writeSettings(defaults, 'cost-intelligence', 'cost-intelligence')).toBe('/');
+  });
 });

@@ -20,7 +20,8 @@ import {
   visibleModelsFromStore,
 } from './catalog-store';
 import { metrics, resolveView, viewDescriptions, views, type ViewId } from './chart-definitions';
-import { chartDescending, readSettings, readView, writeSettings, type Settings } from './state';
+import { chartDescending, defaultView, readSettings, readView, writeSettings, type Settings } from './state';
+import { COMPACT_SCATTER_FALLBACK_QUERY, isCompactViewport } from './view-preference';
 import { formatUtcDate } from './formatDate';
 import { SiteHeader } from './SiteHeader';
 import { isSearchShortcut, usePage } from './usePage';
@@ -39,7 +40,7 @@ export function Benchmarks() {
   usePage('Atlas · AI model benchmarks');
   const search = typeof location === 'undefined' ? '' : location.search;
   const [settings, setSettings] = useState(() => readSettings(search));
-  const [active, setActive] = useState(() => readView(search));
+  const [active, setActive] = useState<ViewId>(() => readView(search, isCompactViewport()));
   const [pickerOpen, setPickerOpen] = useState<PickerOpen>(false);
   const [sidebarMod, warmSidebar] = useLazyModule(sidebarModule, pickerOpen);
   const catalog = useLateStore(catalogStore);
@@ -47,6 +48,7 @@ export function Benchmarks() {
   const keyboardProxy = useRef<HTMLInputElement>(null);
   const [highlighted, setHighlighted] = useState<string | null>(null);
   const phone = useMediaQuery('(max-width: 600px)');
+  const compact = useMediaQuery(COMPACT_SCATTER_FALLBACK_QUERY);
   const update = useCallback(
     (patch: Partial<Settings>) => setSettings((current) => ({ ...current, ...patch })),
     [],
@@ -124,9 +126,9 @@ export function Benchmarks() {
 
   // A layout effect, so the URL is saved with the view. Any later and a quick Back or Forward gets overwritten.
   useLayoutEffect(() => {
-    const nextUrl = writeSettings(settings, active);
+    const nextUrl = writeSettings(settings, active, defaultView(compact));
     if (nextUrl !== (location.search || '/')) history.replaceState(null, '', nextUrl);
-  }, [settings, active]);
+  }, [settings, active, compact]);
   useLayoutEffect(() => {
     let navigation = 0;
     const pop = () => {
@@ -139,7 +141,7 @@ export function Benchmarks() {
         // A newer Back or Forward has replaced this one while its chart was loading.
         if (id !== navigation) return;
         setSettings(readSettings(nextSearch));
-        setActive(readView(nextSearch));
+        setActive(readView(nextSearch, isCompactViewport()));
       };
       if (preload) void preload.catch(() => {}).finally(apply);
       else apply();
@@ -155,7 +157,7 @@ export function Benchmarks() {
       <a href="#benchmark-workspace" className="sr-only skip-link">
         Skip to benchmarks
       </a>
-      <SiteHeader current="benchmarks" onCurrent={() => setActive(views[0].id)} />
+      <SiteHeader current="benchmarks" onCurrent={() => setActive(defaultView(compact))} />
       {SidebarComponent ? (
         <SidebarComponent
           settings={settings}
