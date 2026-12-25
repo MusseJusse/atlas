@@ -83,6 +83,18 @@ export function format(
   return formatNumber(value, score || !compact ? 1 : 0, score && !compact ? 1 : 0);
 }
 
+/** Axis ticks are already round, so print them exactly. Rounding would give a half step its neighbour's label. */
+export function formatTick(value: number, metric: Metric) {
+  if (metric === 'time') return format(value, metric, true);
+  const [size, suffix] =
+    value >= 1e9 ? [1e9, 'B'] as const
+    : value >= 1e6 ? [1e6, 'M'] as const
+    : value >= 1e3 ? [1e3, 'k'] as const
+    : [1, ''] as const;
+  // Six digits drop floating point noise such as 0.30000000000000004.
+  return `${metric === 'cost' || metric === 'costTotal' ? '$' : ''}${+(value / size).toPrecision(6)}${suffix}`;
+}
+
 /** Distinguish local estimates wherever model measurements appear. */
 export function formatModelValue(model: Model, metric: Metric, compact = false) {
   const value = format(model[metric] ?? null, metric, compact);

@@ -3,7 +3,7 @@ import { memo } from '../preact-lite';
 import { taskCostLabel } from '../pricing-store';
 import { SvgLogo } from '../Logo';
 import { modelColor, modelColorPair, shortName } from '../model-presentation';
-import { format, formatModelValue } from '../formatModel';
+import { formatTick, formatModelValue } from '../formatModel';
 import { metrics, type Metric } from '../chart-definitions';
 import type { Settings } from '../state';
 import { pinHandlers, type Interactions } from './interactions';
@@ -51,7 +51,7 @@ const BarGrid = memo(function BarGrid({
         <g key={tick} transform={`translate(0,${y(tick)})`}>
           <line x1={left} x2={right} stroke="var(--grid)" strokeDasharray="2 6" />
           <text x={left - 10} y={4} textAnchor="end" fill="var(--fg-3)" fontSize={11}>
-            {format(tick, metric, true)}
+            {formatTick(tick, metric)}
           </text>
         </g>
       ))}
@@ -373,7 +373,7 @@ export const FixedBarAxis = memo(function FixedBarAxis({
       <rect width={left} height={height} fill="var(--panel)" />
       {ticks.map((tick) => (
         <text key={tick} x={left - 10} y={y(tick) + 4} textAnchor="end" fill="var(--fg-3)" fontSize={11}>
-          {format(tick, metric, true)}
+          {formatTick(tick, metric)}
         </text>
       ))}
     </svg>

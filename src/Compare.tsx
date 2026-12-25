@@ -6,7 +6,7 @@ import { X } from './IconsExtra';
 import { Logo } from './Logo';
 import { matchesSearch } from './model-presentation';
 import { formatUtcDate } from './formatDate';
-import { format, shortName } from './formatModel';
+import { format, formatTick, shortName } from './formatModel';
 import { useChartSize } from './useChartSize';
 import { linearScale, logScale } from './scales';
 import { effortGroup } from './data/efforts';
@@ -283,7 +283,7 @@ function EffortChart({ pair, metric, choose }: ChartProps) {
       <div ref={ref} className="compare-plot" data-dense={dense || undefined}>
         {ticks.map((tick) => (
           <div key={tick} className="compare-y" style={{ top: `${y(tick)}%` }}>
-            <span>{format(tick, metric, metric !== 'cost' || tick >= 1 || tick < 0.001)}</span>
+            <span>{metric === 'cost' && tick >= 0.01 && tick < 1 ? format(tick, metric) : formatTick(tick, metric)}</span>
           </div>
         ))}
         {levels.map((level, index) => (

@@ -2,7 +2,7 @@ import { linearScale, logScale } from '../scales';
 import { scatterDomain, scatterRows } from '../scatter-data';
 import { paretoFrontier } from '../catalog-store';
 import type { Model } from '../data/schema';
-import { format } from '../formatModel';
+import { formatTick } from '../formatModel';
 import { durationTicks } from '../scales';
 import type { Metric, ScoreMetric } from '../chart-definitions';
 
@@ -141,7 +141,7 @@ export function spacedAxisTicks(values: number[], position: (value: number) => n
   let edge = -Infinity;
   const used = new Set<string>();
   return values.flatMap((value) => {
-    const label = format(value, metric, true);
+    const label = formatTick(value, metric);
     const x = position(value);
     const halfWidth = label.length * 3.5;
     if (used.has(label) || x - halfWidth < edge + 10) return [];

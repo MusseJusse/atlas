@@ -3,7 +3,7 @@ import type { MouseEvent } from 'react';
 import { memo } from '../preact-lite';
 import { taskCostLabel } from '../pricing-store';
 import { modelColor } from '../model-presentation';
-import { format, formatModelValue } from '../formatModel';
+import { formatTick, formatModelValue } from '../formatModel';
 import { scoreLabels, metrics, type Metric, type ScoreMetric } from '../chart-definitions';
 import type { Settings } from '../state';
 import { isActiveEndpoint, nearestPoint, pinHandlers, type Interactions } from './interactions';
@@ -48,7 +48,7 @@ const ScatterGrid = memo(function ScatterGrid({
           <line y1={top - bottom} stroke="var(--grid)" strokeWidth="0.75" />
           <line y2={5} stroke="var(--line-2)" />
           <text y={26} textAnchor="middle" fill="var(--fg-3)" fontSize="12">
-            {format(tick, metric, true)}
+            {formatTick(tick, metric)}
           </text>
         </g>
       ))}
