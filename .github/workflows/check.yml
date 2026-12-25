@@ -21,16 +21,21 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Build, typecheck, unit tests, and Chromium install
-        # Overlap the Chromium download (network I/O) with build + unit tests without CPU contention.
+        # None of these depend on each other; run them together to stay behind the Chromium download.
         run: |
           set +e
+          pnpm check > /tmp/check.log 2>&1 & check=$!
+          pnpm test > /tmp/unit.log 2>&1 & unit=$!
           pnpm exec playwright install --only-shell chromium > /tmp/browser.log 2>&1 & browser=$!
-          pnpm build; build_status=$?
-          pnpm test; unit_status=$?
+          pnpm exec vite build; build_status=$?
+          wait $check; check_status=$?
+          wait $unit; unit_status=$?
           wait $browser; browser_status=$?
+          echo "::group::Typecheck"; cat /tmp/check.log; echo "::endgroup::"
+          echo "::group::Unit tests"; cat /tmp/unit.log; echo "::endgroup::"
           echo "::group::Playwright install"; cat /tmp/browser.log; echo "::endgroup::"
-          if [ $build_status -ne 0 ] || [ $unit_status -ne 0 ] || [ $browser_status -ne 0 ]; then
-            echo "Failed: build=$build_status unit=$unit_status browser=$browser_status"
+          if [ $build_status -ne 0 ] || [ $check_status -ne 0 ] || [ $unit_status -ne 0 ] || [ $browser_status -ne 0 ]; then
+            echo "Failed: build=$build_status check=$check_status unit=$unit_status browser=$browser_status"
             exit 1
           fi
       - run: pnpm test:browser
