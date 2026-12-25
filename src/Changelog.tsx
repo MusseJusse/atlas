@@ -1162,14 +1162,6 @@ export function Changelog({ history = bundledHistory }: { history?: SummaryChang
     if (history.archiveSplit && !loadedArchive) void loadChangelogArchive().catch(() => {});
   }, [history.archiveSplit]);
 
-  const selectFilter = useCallback((id: Filter) => {
-    setFilter(id);
-    if (id === 'all' || id === 'updated') {
-      setArchiveError(false);
-      preloadArchive();
-    }
-  }, [preloadArchive]);
-
   const latest = batchMeta[0];
   const loadingArchive = needsArchive && !archive && !archiveError;
   const showTimingToggle = (filter === 'all' || filter === 'updated') && totals.timingHidden > 0;
@@ -1205,7 +1197,7 @@ export function Changelog({ history = bundledHistory }: { history?: SummaryChang
                   type="button"
                   onPointerEnter={usesArchive ? preloadArchive : undefined}
                   onFocus={usesArchive ? preloadArchive : undefined}
-                  onClick={() => selectFilter(id)}
+                  onClick={() => setFilter(id)}
                   aria-pressed={filter === id}
                   className="cl-segment"
                 >
@@ -1322,7 +1314,7 @@ export function Changelog({ history = bundledHistory }: { history?: SummaryChang
                   <button
                     type="button"
                     className="rounded-md border border-line-2 px-2.5 py-1 text-[12.5px] font-[550] text-accent hover:border-accent"
-                    onClick={() => selectFilter('all')}
+                    onClick={() => setFilter('all')}
                   >
                     Search All
                   </button>

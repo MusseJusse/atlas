@@ -37,6 +37,9 @@ test('changelog keeps Added whole, windows All changes with focus preserved, and
   await page.getByRole('button', { name: 'All', exact: true }).click();
   const retry = page.getByRole('button', { name: 'Retry', exact: true });
   await expect(retry).toBeVisible();
+  // Clicking the active filter again keeps the way out.
+  await page.getByRole('button', { name: 'All', exact: true }).click();
+  await expect(retry).toBeVisible();
   failArchive = false;
   await retry.click();
 
