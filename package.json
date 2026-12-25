@@ -16,7 +16,9 @@
     "local:stop": "zsh scripts/local-service.sh stop",
     "local:status": "zsh scripts/local-service.sh status",
     "data:recover": "node --experimental-strip-types scripts/recover-benchmarks.ts",
-    "test:browser": "playwright test"
+    "test:browser": "playwright test",
+    "inspect": "node --experimental-strip-types scripts/inspect-ui.ts",
+    "browser:stop": "node --experimental-strip-types scripts/browser-server.ts stop"
   },
   "packageManager": "pnpm@12.4.1",
   "dependencies": {

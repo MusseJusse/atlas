@@ -16,6 +16,8 @@ pnpm check          # Type check
 pnpm test           # Unit tests
 pnpm build          # Production build
 pnpm test:browser   # Playwright tests (requires `pnpm exec playwright install chromium`)
+pnpm inspect        # Fast parallel multi-viewport/theme UI probe against dist/
+pnpm browser:stop   # Stop the warm local Playwright browser server
 ```
 
 ## Data
