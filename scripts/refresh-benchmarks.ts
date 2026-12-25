@@ -45,6 +45,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const counts = ['added', 'updated', 'removed']
     .map((kind) => `${batch.changes.filter((change) => change.kind === kind).length} ${kind}`)
     .join(', ');
+  // Names, not ids, so whoever runs this can report what changed without opening the snapshot.
+  for (const kind of ['added', 'removed'] as const) {
+    const names = new Set(batch.changes.filter((change) => change.kind === kind).map((change) => change.name));
+    if (names.size) console.log(`Models ${kind}: ${[...names].join(', ')}`);
+  }
   const summary = `Checked ${batch.checkedAt}\nUpstream snapshot: ${batch.fetchedAt}\n${counts}.\n`;
   console.log(summary);
 }
