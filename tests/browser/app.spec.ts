@@ -393,6 +393,22 @@ test('the model picker opens from its button or the slash key and closes outside
   await expect(picker).toHaveCount(0);
 });
 
+test('turning off a model under Other keeps its row and focus until the picker closes', async ({ page }) => {
+  await page.goto('/?selected=gpt-6-1-sol,gpt-6-luna');
+  await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
+  await page.keyboard.press('/');
+  const other = page.locator('[data-section="Other"]');
+  const row = other.getByRole('button', { name: 'GPT-6.1 Sol', exact: true });
+  await row.focus();
+  await page.keyboard.press('Space');
+  await expect(row).toHaveAttribute('aria-pressed', 'false');
+  await expect(row).toBeFocused();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('/');
+  await expect(page.getByRole('searchbox', { name: 'Search models' })).toBeFocused();
+  await expect(other).toHaveCount(0);
+});
+
 test('picker search results keep loading after browsing every model', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
