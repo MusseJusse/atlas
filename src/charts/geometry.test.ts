@@ -61,6 +61,11 @@ it('shows the highest visible reasoning level even when a lower one scores bette
   }
 });
 
+it.each([375, 1100])('labels a log axis too narrow for any round tick, width=%s', (width) => {
+  const rows = measureScatterRows([model('low', 'a', 0.75), model('high', 'a', 0.85)], 'cost', false);
+  expect(scatterGeometry(rows, 'cost', width, 540, true, false).logTicks.length).toBeGreaterThan(1);
+});
+
 it('keeps negative bars below zero, reserves label space and avoids overlapping value labels', () => {
   const rows = measureRows([-88.6, -88.6, 0, 46.4].map((intelligence, i) => ({
     ...base, id: `signed-${i}`, family: 'signed', intelligence, effortOrder: i,
