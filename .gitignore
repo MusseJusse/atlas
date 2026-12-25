@@ -6,3 +6,8 @@ dist/
 .local/
 test-results/
 playwright-report/
+# Captured personal config, prompts, and eval output. This repo is public.
+evals/configs/
+evals/results/
+evals/evidence.md
+.claude/worktrees/
