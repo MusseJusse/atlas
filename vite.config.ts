@@ -4,9 +4,14 @@ import tailwindcss from '@tailwindcss/vite';
 import { benchmarkData } from './scripts/benchmark-data.ts';
 import { firstPaint, jsx } from './scripts/first-paint.ts';
 
-export default defineConfig({
+export default defineConfig(async ({ isPreview }) => ({
   // `react` and `react-dom` are npm aliases of @preact/compat, so the React source runs on Preact.
-  plugins: [benchmarkData(), await prefresh(), tailwindcss(), firstPaint()],
+  // Skip HMR, Tailwind, and prerender plugins during Vitest and `vite preview`, which do not use them.
+  plugins: isPreview
+    ? []
+    : process.env.VITEST
+      ? [benchmarkData()]
+      : [benchmarkData(), await prefresh(), tailwindcss(), firstPaint()],
   oxc: { jsx },
   build: {
     modulePreload: { polyfill: false },
@@ -71,4 +76,4 @@ export default defineConfig({
       },
     ],
   },
-});
+}));
