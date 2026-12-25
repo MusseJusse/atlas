@@ -20,17 +20,34 @@ jobs:
           node-version: '24'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Read Playwright version
+        id: playwright-version
+        run: echo "version=$(node -p "require('./node_modules/@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Cache Playwright browser
+        id: playwright-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-shell-${{ steps.playwright-version.outputs.version }}
       - name: Build, typecheck, unit tests, and Chromium install
-        # None of these depend on each other; run them together to stay behind the Chromium download.
+        # None of these depend on each other; run them together to stay behind the Chromium download on cache misses.
         run: |
           set +e
           pnpm check > /tmp/check.log 2>&1 & check=$!
           pnpm test > /tmp/unit.log 2>&1 & unit=$!
-          pnpm exec playwright install --only-shell chromium > /tmp/browser.log 2>&1 & browser=$!
+          browser_status=0
+          if [ "${{ steps.playwright-cache.outputs.cache-hit }}" != "true" ]; then
+            pnpm exec playwright install --only-shell chromium > /tmp/browser.log 2>&1 & browser=$!
+          else
+            echo "Using cached Playwright browser." > /tmp/browser.log
+            browser=""
+          fi
           pnpm exec vite build; build_status=$?
           wait $check; check_status=$?
           wait $unit; unit_status=$?
-          wait $browser; browser_status=$?
+          if [ -n "$browser" ]; then
+            wait $browser; browser_status=$?
+          fi
           echo "::group::Typecheck"; cat /tmp/check.log; echo "::endgroup::"
           echo "::group::Unit tests"; cat /tmp/unit.log; echo "::endgroup::"
           echo "::group::Playwright install"; cat /tmp/browser.log; echo "::endgroup::"
