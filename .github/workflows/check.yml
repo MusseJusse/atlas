@@ -14,45 +14,53 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
-          node-version: '24'
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - name: Read Playwright version
-        id: playwright-version
-        run: echo "version=$(node -p "require('./node_modules/@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
-      - name: Cache Playwright browser
-        id: playwright-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+          persist-credentials: false
+      - name: Ensure Node 24
+        run: |
+          if [[ "$(node -v 2>/dev/null || true)" != v24.* ]]; then
+            node24_bin=$(ls -d /opt/hostedtoolcache/node/24.*/*/bin 2>/dev/null | sort -V | tail -n 1 || true)
+            if [[ -z "$node24_bin" ]]; then
+              echo "::error::Node 24 is not preinstalled on this runner"
+              exit 1
+            fi
+            echo "$node24_bin" >> "$GITHUB_PATH"
+          fi
+          echo "$PWD/node_modules/.bin" >> "$GITHUB_PATH"
+      - name: Restore dependencies and Playwright browser
+        id: deps
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-shell-${{ steps.playwright-version.outputs.version }}
-      - name: Build, typecheck, unit tests, and Chromium install
-        # None of these depend on each other; run them together to stay behind the Chromium download on cache misses.
+          path: |
+            node_modules
+            ~/.cache/ms-playwright
+          key: ci-deps-v1-node24-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install dependencies and Playwright browser
+        if: steps.deps.outputs.cache-hit != 'true'
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pnpm" --no-audit --no-fund "$(node -p 'require("./package.json").packageManager')"
+          "$RUNNER_TEMP/pnpm/node_modules/.bin/pnpm" install --frozen-lockfile
+          playwright install --only-shell chromium
+      - name: Save dependencies and Playwright browser
+        if: steps.deps.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            node_modules
+            ~/.cache/ms-playwright
+          key: ${{ steps.deps.outputs.cache-primary-key }}
+      - name: Build, typecheck, and unit tests
         run: |
           set +e
-          pnpm check > /tmp/check.log 2>&1 & check=$!
-          pnpm test > /tmp/unit.log 2>&1 & unit=$!
-          browser_status=0
-          if [ "${{ steps.playwright-cache.outputs.cache-hit }}" != "true" ]; then
-            pnpm exec playwright install --only-shell chromium > /tmp/browser.log 2>&1 & browser=$!
-          else
-            echo "Using cached Playwright browser." > /tmp/browser.log
-            browser=""
-          fi
-          pnpm exec vite build; build_status=$?
+          tsc -b > /tmp/check.log 2>&1 & check=$!
+          vitest run > /tmp/unit.log 2>&1 & unit=$!
+          vite build; build_status=$?
           wait $check; check_status=$?
           wait $unit; unit_status=$?
-          if [ -n "$browser" ]; then
-            wait $browser; browser_status=$?
-          fi
           echo "::group::Typecheck"; cat /tmp/check.log; echo "::endgroup::"
           echo "::group::Unit tests"; cat /tmp/unit.log; echo "::endgroup::"
-          echo "::group::Playwright install"; cat /tmp/browser.log; echo "::endgroup::"
-          if [ $build_status -ne 0 ] || [ $check_status -ne 0 ] || [ $unit_status -ne 0 ] || [ $browser_status -ne 0 ]; then
-            echo "Failed: build=$build_status check=$check_status unit=$unit_status browser=$browser_status"
+          if [ $build_status -ne 0 ] || [ $check_status -ne 0 ] || [ $unit_status -ne 0 ]; then
+            echo "Failed: build=$build_status check=$check_status unit=$unit_status"
             exit 1
           fi
-      - run: pnpm test:browser
+      - run: playwright test
