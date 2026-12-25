@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { KeyboardEvent, MutableRefObject, ReactNode, RefObject } from 'react';
 import { Icon } from '../Icons';
 import { X } from '../IconsExtra';
@@ -8,6 +8,7 @@ import { modelColor } from '../model-presentation';
 import { taskCostLabel } from '../pricing-store';
 import type { Model } from '../data/schema';
 import type { ScatterRow } from './scatter-geometry';
+import { priceBasis, touchInsight } from './touch-insight';
 import { shortEffortLabel, stepEffort, type ScatterPoint } from './touch-scrub';
 
 const InfoIcon = () => (
@@ -182,6 +183,11 @@ export function ScatterTouchDock({
     ? Math.max(0, overlapCluster.findIndex((point) => point.row.family === activeModel.family))
     : 0;
 
+  const insight = useMemo(
+    () => activeModel && touchInsight(activeModel, rows, metric, subscription),
+    [activeModel, rows, metric, subscription],
+  );
+
   const supportingMetric: Metric = metric === 'cost' ? 'tokensTotal' : 'cost';
   const supportingLabel = supportingMetric === 'cost' ? 'Cost' : 'Tokens';
 
@@ -206,15 +212,23 @@ export function ScatterTouchDock({
                 {shortName(activeModel)}
               </strong>
             </div>
-            <div className="touch-dock-values">
-              <span className="touch-dock-score" title={metrics.intelligence.label}>
-                {activeModel.intelligence != null ? activeModel.intelligence.toFixed(2) : '—'}
-              </span>
-              <span className="touch-dock-sep" aria-hidden="true">·</span>
-              <span className="touch-dock-metric" title={metric === 'cost' ? taskCostLabel(activeModel) : metrics[metric].label}>
-                {formatModelValue(activeModel, metric)}
-              </span>
-            </div>
+            <span className="touch-dock-score" title={metrics.intelligence.label}>
+              {activeModel.intelligence != null ? activeModel.intelligence.toFixed(2) : '—'}
+            </span>
+            <span className="touch-dock-metric" title={metric === 'cost' ? taskCostLabel(activeModel) : metrics[metric].label}>
+              {metric === 'cost' && subscription && `${priceBasis(activeModel)} `}
+              {formatModelValue(activeModel, metric)}
+            </span>
+            {insight && (
+              <>
+                <span className="touch-dock-peer">
+                  <span title={insight.peer}>vs {insight.peer}</span>
+                  {insight.peerBasis && ` (${insight.peerBasis})`}
+                </span>
+                <span className="touch-dock-delta">{insight.score}</span>
+                <span className="touch-dock-delta" data-tone={insight.tone}>{insight.resource}</span>
+              </>
+            )}
             {pinned && !scrubbing && (
               <div className="touch-dock-actions">
                 <button

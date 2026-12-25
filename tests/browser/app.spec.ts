@@ -1034,6 +1034,9 @@ test('selecting a model in Benchmarks shows a deterministic insight across mobil
     await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
     await page.locator('[data-label-family]').nth(2).click();
     await expect(details).toHaveAttribute('data-placement', 'above');
+    await expect(details.locator('.touch-dock-peer')).toContainText(/^vs /);
+    await expect(details.locator('.touch-dock-delta').first()).toContainText(/pts$/);
+    await expect(details.locator('.touch-dock-delta').last()).toContainText(/cost|Same cost|vs \$0/);
     await details.getByRole('button', { name: 'Configuration details' }).click();
     const sheet = page.getByRole('dialog', { name: 'Configuration details' });
     const insight = sheet.locator('[data-insight]');
