@@ -12,6 +12,10 @@ describe('URL settings', () => {
     expect(readSettings(writeSettings(settings, 'intelligence'))).toEqual(settings);
     expect(writeSettings({ ...settings, combined: false }, 'cost-intelligence')).not.toContain('combined');
   });
+  it('leaves default models and efforts out of the URL in any order', () => {
+    const settings = { ...defaults, selected: defaults.selected.toReversed(), excluded: defaults.excluded.toReversed() };
+    expect(writeSettings(settings, 'cost-intelligence')).toBe('/');
+  });
   it('counts each known selected family once and preserves its first occurrence', () => {
     const [first, second] = defaults.selected;
     const settings = readSettings(

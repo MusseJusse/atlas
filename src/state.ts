@@ -71,11 +71,16 @@ export function chartDescending(metric: Metric, phone: boolean, descending: Sett
   return descending ?? (phone && metrics[metric].higherIsBetter);
 }
 
+/** Turning a default off and on again moves it to the end, so order doesn't count. */
+function sameIds(ids: string[], others: string[]) {
+  return ids.length === others.length && ids.every((id) => others.includes(id));
+}
+
 export function writeSettings(settings: Settings, view: ViewId) {
   const params = new URLSearchParams();
-  if (settings.selected.join(',') !== defaults.selected.join(','))
+  if (!sameIds(settings.selected, defaults.selected))
     params.set('selected', settings.selected.join(','));
-  if (settings.excluded.join(',') !== defaults.excluded.join(','))
+  if (!sameIds(settings.excluded, defaults.excluded))
     params.set('excluded', settings.excluded.join(','));
   if (settings.pricingMode === 'subscription') params.set('pricing', 'subscription');
   for (const [provider, plan] of Object.entries(readSubscriptionPlansFromStore(Object.entries(settings.subscriptionPlans).map(([provider, plan]) => `${provider}:${plan}`))).sort(([a], [b]) => a.localeCompare(b)))
