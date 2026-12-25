@@ -4,6 +4,7 @@ import { SiteHeader } from './SiteHeader';
 import { ChevronDown, Icon, Search } from './Icons';
 import { X } from './IconsExtra';
 import { Logo } from './Logo';
+import { matchesSearch } from './model-presentation';
 import { formatUtcDate } from './formatDate';
 import { format, shortName } from './formatModel';
 import { useChartSize } from './useChartSize';
@@ -12,7 +13,7 @@ import { effortGroup } from './data/efforts';
 import { usePage } from './usePage';
 import type { Model } from './data/schema';
 import {
-  advantage, choices, chooseEffort, comparisonMetrics, costGap, matchesSearch, modelMeasurement, readPair, scoreGap, variants, writePairUrl,
+  advantage, choices, chooseEffort, comparisonMetrics, costGap, modelMeasurement, readPair, scoreGap, variants, writePairUrl,
   type ComparisonMetric, type Pair,
 } from './comparison';
 import './compare.css';

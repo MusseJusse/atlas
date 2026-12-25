@@ -5,9 +5,9 @@ import { Check, ChevronDown, Search } from './Icons';
 import { RotateCcw, X } from './IconsExtra';
 import { defaults, type Settings } from './state';
 import { efforts, families, type Family } from './models';
-import { modelColor, shortName } from './model-presentation';
+import { matchesSearch, modelColor, shortName } from './model-presentation';
 import { Logo } from './Logo';
-import { browseFamilies, curatedSections, searchableFamilies, selectedOtherFamilies } from './sidebar-catalogue';
+import { browseFamilies, curatedSections, selectedOtherFamilies } from './sidebar-catalogue';
 import { useMediaQuery } from './useMediaQuery';
 import './sidebar.css';
 
@@ -204,12 +204,7 @@ export const Sidebar = memo(function Sidebar({
   const sections = useMemo(() => {
     if (!open) return [];
     if (query) {
-      const items: Family[] = [];
-      for (let i = 0; i < searchableFamilies.length; i++) {
-        const entry = searchableFamilies[i]!;
-        if (entry.searchText.includes(query)) items.push(entry.family);
-      }
-      return [{ name: 'Results', items }];
+      return [{ name: 'Results', items: families.filter((family) => matchesSearch(family.model, query)) }];
     }
     const selectedOthers = selectedOtherFamilies(listedOthers);
     return [

@@ -50,3 +50,15 @@ export function modelColor(model: Model) {
   return `light-dark(${light}, ${dark})`;
 }
 export { shortName } from './formatModel.ts';
+
+const compactToken = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, '');
+
+/** Match a model's name or lab, with or without spaces and punctuation, for the model picker and Compare. */
+export function matchesSearch(model: Model, query: string) {
+  const trimmed = query.trim().toLowerCase();
+  if (!trimmed) return true;
+  const haystack = `${model.name} ${model.labName}`;
+  if (haystack.toLowerCase().includes(trimmed)) return true;
+  const compactQuery = compactToken(trimmed);
+  return compactQuery.length > 0 && compactToken(haystack).includes(compactQuery);
+}

@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest';
-import { advantage, choices, chooseEffort, costGap, matchesSearch, readPair, writePairUrl } from './comparison';
+import { advantage, choices, chooseEffort, costGap, readPair, writePairUrl } from './comparison';
+import { matchesSearch } from './model-presentation';
 
 // Fixed rows, so a benchmark sync cannot change which efforts are measured.
 vi.mock('virtual:benchmarks', () => {

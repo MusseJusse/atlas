@@ -66,17 +66,6 @@ export const choices = [...families.values()].map((rows) => rows[0]!).sort((a, b
   names.compare(a.name, b.name),
 );
 
-const compactToken = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, '');
-
-export function matchesSearch(model: Model, query: string) {
-  const trimmed = query.trim().toLowerCase();
-  if (!trimmed) return true;
-  const haystack = `${model.name} ${model.labName}`;
-  if (haystack.toLowerCase().includes(trimmed)) return true;
-  const compactQuery = compactToken(trimmed);
-  return compactQuery.length > 0 && compactToken(haystack).includes(compactQuery);
-}
-
 function readSide(value: string | null): Model | null {
   if (!value) return null;
   const direct = byParam.get(value) ?? byId.get(value);
