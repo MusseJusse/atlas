@@ -5,10 +5,10 @@ import { Check, ChevronDown, Search } from './Icons';
 import { RotateCcw, X } from './IconsExtra';
 import { defaults, type Settings } from './state';
 import { efforts, families, type Family } from './models';
-import { matchesSearch, modelColor } from './model-presentation';
+import { modelColor } from './model-presentation';
 import { shortName } from './formatModel';
 import { Logo } from './Logo';
-import { browseFamilies, curatedSections, selectedOtherFamilies } from './sidebar-catalogue';
+import { browseFamilies, curatedSections, searchFamilies, selectedOtherFamilies } from './sidebar-catalogue';
 import { useMediaQuery } from './useMediaQuery';
 import './sidebar.css';
 
@@ -196,7 +196,7 @@ export const Sidebar = memo(function Sidebar({
   const sections = useMemo(() => {
     if (!open) return [];
     if (query) {
-      return [{ name: 'Results', items: families.filter((family) => matchesSearch(family.model, query)) }];
+      return [{ name: 'Results', items: searchFamilies(query) }];
     }
     const selectedOthers = selectedOtherFamilies(listedOthers);
     return [

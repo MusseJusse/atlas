@@ -1,7 +1,20 @@
 import { expect, it } from 'vitest';
 import { families } from './models';
 import { frontierFamilies, notableFamilies } from './model-presentation';
-import { browseFamilies, curatedSections, selectedOtherFamilies } from './sidebar-catalogue';
+import { browseFamilies, curatedSections, searchFamilies, selectedOtherFamilies } from './sidebar-catalogue';
+
+it.each(['DeepSeek', 'Anthropic'])('lists recent releases first for %s', (lab) => {
+  const results = searchFamilies(lab).filter(({ model }) => model.labName === lab);
+  const dates = results.map(({ model }) => model.released ?? '');
+  expect(dates.length).toBeGreaterThan(1);
+  expect(dates).toEqual(dates.toSorted().reverse());
+});
+
+it('puts an older exact name or picker label ahead of newer versions', () => {
+  expect(searchFamilies('deepseek-v4.1 flash')[0]?.model.name).toBe('DeepSeek V4.1 Flash');
+  expect(searchFamilies('opus5')[0]?.model.name).toBe('Claude Opus 5');
+  expect(searchFamilies('...')).toEqual([]);
+});
 
 it('preserves curated order and keeps every other family in lab and release order', () => {
   expect(curatedSections.map((section) => section.name)).toEqual(['Frontier', 'Notable']);

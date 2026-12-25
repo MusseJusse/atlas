@@ -1,5 +1,6 @@
 import type { Model } from './data/schema.ts';
 import { defaultSelected } from './default-selected.ts';
+import { shortName } from './formatModel.ts';
 
 export const frontierFamilies = defaultSelected;
 export const notableFamilies = [
@@ -50,10 +51,19 @@ export function modelColor(model: Model) {
 
 const compactToken = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, '');
 
-/** Match a model's name or lab, with or without spaces and punctuation, for the model picker and Compare. */
-export function matchesSearch(model: Model, query: string) {
-  if (!query.trim()) return true;
+/** Exact names (including picker labels) come before prefixes, then other matches. */
+export function searchRank(model: Model, query: string) {
   const compactQuery = compactToken(query);
-  // A query without any a-z or 0-9 compacts to nothing, which would match every model.
-  return compactQuery !== '' && compactToken(`${model.name} ${model.labName}`).includes(compactQuery);
+  if (!compactQuery) return null;
+  const name = compactToken(model.name);
+  const lab = compactToken(model.labName);
+  if (!(name + lab).includes(compactQuery)) return null;
+  const label = compactToken(shortName(model));
+  if (name === compactQuery || label === compactQuery) return 0;
+  if (name.startsWith(compactQuery) || label.startsWith(compactQuery) || lab.startsWith(compactQuery)) return 1;
+  return 2;
+}
+
+export function matchesSearch(model: Model, query: string) {
+  return !query.trim() || searchRank(model, query) !== null;
 }
