@@ -324,6 +324,19 @@ test('saved dark views and back/forward restore chart and filter state', async (
   await expect(vertical('Cost per task')).toBeVisible();
 });
 
+test('a shared link keeps its models when their data fails to load', async ({ page }) => {
+  const search = '?selected=grok-4-7,gpt-6-luna';
+  await page.route('**/assets/*virtual_benchmarks-*.js', (route) => route.abort());
+  await page.goto(`/${search}`);
+  const reload = page.getByRole('button', { name: 'Reload' });
+  await expect(reload).toBeVisible();
+  expect(new URL(page.url()).search).toBe(search);
+  await page.unroute('**/assets/*virtual_benchmarks-*.js');
+  await reload.click();
+  await expect(page.locator('.models-btn-n')).toHaveText('2');
+  browserErrors.set(page, []);
+});
+
 test('switching a log chart to linear plots models that only fit a linear axis', async ({ page }) => {
   await page.goto('/?selected=command-a-plus');
   await expect(page.getByText('No models to display').first()).toBeVisible();

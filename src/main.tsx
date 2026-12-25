@@ -1,6 +1,7 @@
 import { hydrate, render } from 'preact';
 import './preact-lite';
 import { App } from './App';
+import { LoadFailed } from './LoadFailed';
 import { preloadPage } from './routes';
 import './styles.css';
 
@@ -29,13 +30,18 @@ try {
 const initialPage = new URLSearchParams(location.search).get('page');
 const canHydrate = initialPage === null && !location.search && defaultTheme && root.hasChildNodes();
 
-void (preloadPage(initialPage, location.search) ?? Promise.resolve())
-  .catch(() => {})
-  .finally(() => {
+function replaceRoot(content: typeof app) {
+  delete document.documentElement.dataset.routePending;
+  root!.replaceChildren();
+  render(content, root!);
+}
+
+void (preloadPage(initialPage, location.search) ?? Promise.resolve()).then(
+  () => {
+    if (!canHydrate) return replaceRoot(app);
     delete document.documentElement.dataset.routePending;
-    if (canHydrate) hydrate(app, root);
-    else {
-      root.replaceChildren();
-      render(app, root);
-    }
-  });
+    hydrate(app, root);
+  },
+  // Starting without the data would drop unknown models and plans from the URL, so keep the link as it is.
+  () => replaceRoot(<LoadFailed />),
+);
