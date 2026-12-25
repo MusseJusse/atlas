@@ -207,6 +207,7 @@ export const Scatter = memo(function Scatter({
   const activeFamily = activeModel?.family ?? interactions.highlighted;
   const mobileLabels = useMemo(() => phone ? scatterLabels(geometry, width) : [], [phone, geometry, width]);
   const showMobileLabels = mobileLabels.length > 0 && !activeFamily;
+  const labelOpacity = (id: string) => settings.frontier && !frontierIds.has(id) ? 0.15 : 1;
   const activeSeries = activeModel ? series.find((entry) => entry.family === activeModel.family) : undefined;
   const activeIsEndpoint = Boolean(activeModel && activeSeries?.rows.at(-1)?.id === activeModel.id);
   const guide = activeModel
@@ -324,7 +325,7 @@ export const Scatter = memo(function Scatter({
       {showMobileLabels && (
         <g fill="none" pointerEvents="none" aria-hidden="true" opacity="0.68">
           {mobileLabels.map(({ point, path }) => (
-            <path key={point.row.id} d={path} stroke={modelColor(point.row)} />
+            <path key={point.row.id} d={path} stroke={modelColor(point.row)} opacity={labelOpacity(point.row.id)} />
           ))}
         </g>
       )}
@@ -386,7 +387,14 @@ export const Scatter = memo(function Scatter({
         <g pointerEvents="none" aria-hidden="true" fontSize="12" fontWeight="600" textAnchor="middle"
           stroke="var(--panel)" strokeWidth="4" strokeLinejoin="round" style={{ paintOrder: 'stroke' }}>
           {mobileLabels.map(({ point, name, x, y }) => (
-            <text key={point.row.id} x={x} y={y + 4} fill={`color-mix(in srgb, ${modelColor(point.row)} 80%, var(--fg))`}>
+            <text
+              key={point.row.id}
+              data-label-point={point.row.id}
+              x={x}
+              y={y + 4}
+              fill={`color-mix(in srgb, ${modelColor(point.row)} 80%, var(--fg))`}
+              opacity={labelOpacity(point.row.id)}
+            >
               {name}
             </text>
           ))}
