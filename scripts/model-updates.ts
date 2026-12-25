@@ -10,7 +10,7 @@ import {
 } from '../src/data/schema.ts';
 
 // Keep the importer API available to the refresh and sync commands.
-export { modelSchema, snapshotSchema, historySchema } from '../src/data/schema.ts';
+export { changeBatchSchema, modelSchema, snapshotSchema, historySchema } from '../src/data/schema.ts';
 export type { BenchmarkSnapshot } from '../src/data/schema.ts';
 
 const text = z.string().min(1);
@@ -125,7 +125,12 @@ function decodePayload(payload: Buffer, manifest: z.infer<typeof manifestSchema>
 export async function fetchSnapshot(fetcher: typeof fetch = fetch): Promise<BenchmarkSnapshot> {
   const html = (await fetchBytes(upstreamUrl, fetcher)).toString('utf8');
   const { manifest, catalogue, providerSource } = extractModelManifest(html);
-  const payload = await fetchBytes(new URL(manifest.path, upstreamUrl).href, fetcher);
+  const [payload, providerPayload] = await Promise.all([
+    fetchBytes(new URL(manifest.path, upstreamUrl).href, fetcher),
+    providerSource
+      ? fetchBytes(new URL(providerSource.manifest.path, upstreamUrl).href, fetcher)
+      : Promise.resolve(null),
+  ]);
   const { models } = z
     .object({ models: z.array(aaModelSchema).nonempty() })
     .parse(decodePayload(payload, manifest));
@@ -133,8 +138,7 @@ export async function fetchSnapshot(fetcher: typeof fetch = fetch): Promise<Benc
   const actual = models.map((model) => model.slug).sort();
   if (expected && JSON.stringify(expected) !== JSON.stringify(actual))
     throw new Error('Artificial Analysis payload does not match the full model catalogue.');
-  if (providerSource) {
-    const providerPayload = await fetchBytes(new URL(providerSource.manifest.path, upstreamUrl).href, fetcher);
+  if (providerSource && providerPayload) {
     const providers = z.array(z.object({ modelSlug: text })).nonempty()
       .parse(decodePayload(providerPayload, providerSource.manifest));
     const slugs = new Set(actual);

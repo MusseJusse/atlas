@@ -1,14 +1,16 @@
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { promisify } from 'node:util';
 import { z } from 'zod';
 import { compareSnapshots, snapshotSchema } from './model-updates.ts';
 import { refreshBenchmarks } from './refresh-benchmarks.ts';
 
+const execFileAsync = promisify(execFile);
 const dataPaths = ['src/data/benchmarks.json', 'src/data/changelog.json'];
 const title = 'chore: sync model benchmark data';
 const syncBranch = /^data\/model-sync-[a-f0-9]{8}$/;
@@ -20,6 +22,13 @@ const pullRequestsSchema = z.array(
   }),
 );
 
+export type CommandRunner = (
+  command: string,
+  args: string[],
+  cwd: string,
+  inherit?: boolean,
+) => string | Promise<string>;
+
 /** Pass arguments directly to each executable, without interpreting them as shell code. */
 export function runCommand(command: string, args: string[], cwd: string, inherit = false) {
   return (
@@ -27,15 +36,55 @@ export function runCommand(command: string, args: string[], cwd: string, inherit
   );
 }
 
+/** Async version of `runCommand` so independent checks and git steps can overlap. */
+export async function runCommandAsync(command: string, args: string[], cwd: string, inherit = false) {
+  const { stdout, stderr } = await execFileAsync(command, args, {
+    cwd,
+    encoding: 'utf8',
+    maxBuffer: 20 * 1024 * 1024,
+  });
+  if (inherit) {
+    if (stdout) process.stdout.write(stdout);
+    if (stderr) process.stderr.write(stderr);
+  }
+  return stdout.trim();
+}
+
+/** Parse `owner/repo` directly from standard GitHub remote URLs without spawning `gh repo view`. */
+export function parseGithubRepo(remoteUrl: string): string | null {
+  const normalized = remoteUrl.trim().replace(/^git@([^:]+):/, 'https://$1/');
+  const match = /^https?:\/\/github\.com\/([^/]+\/[^/]+?)(?:\.git)?\/?$/i.exec(normalized);
+  return match?.[1] ?? null;
+}
+
+async function tryReuseNodeModules(root: string, workspace: string): Promise<boolean> {
+  const rootModules = join(root, 'node_modules');
+  const rootLock = join(root, 'pnpm-lock.yaml');
+  const workspaceLock = join(workspace, 'pnpm-lock.yaml');
+  if (!existsSync(rootModules) || !existsSync(rootLock) || !existsSync(workspaceLock)) return false;
+  const [a, b] = await Promise.all([readFile(rootLock), readFile(workspaceLock)]);
+  if (!a.equals(b)) return false;
+  await symlink(rootModules, join(workspace, 'node_modules'), 'dir');
+  return true;
+}
+
 /** Refresh from main in a disposable checkout, leaving the caller's branch and files alone. */
-export async function syncData({ cwd = process.cwd(), run = runCommand, fetcher = fetch } = {}) {
-  const root = run('git', ['rev-parse', '--show-toplevel'], cwd);
-  run('git', ['fetch', 'origin'], root, true);
+export async function syncData({
+  cwd = process.cwd(),
+  run = runCommandAsync,
+  fetcher = fetch,
+}: {
+  cwd?: string;
+  run?: CommandRunner;
+  fetcher?: typeof fetch;
+} = {}) {
+  const root = await run('git', ['rev-parse', '--show-toplevel'], cwd);
+  await run('git', ['fetch', 'origin', 'main'], root, true);
   const temporary = await mkdtemp(join(tmpdir(), 'atlas-data-sync-'));
   const workspace = join(temporary, 'checkout');
   let attached = false;
   try {
-    run('git', ['worktree', 'add', '--detach', workspace, 'origin/main'], root);
+    await run('git', ['worktree', 'add', '--detach', workspace, 'origin/main'], root);
     attached = true;
     const snapshotPath = pathToFileURL(join(workspace, dataPaths[0]!));
     const historyPath = pathToFileURL(join(workspace, dataPaths[1]!));
@@ -51,15 +100,17 @@ export async function syncData({ cwd = process.cwd(), run = runCommand, fetcher 
       .join(', ');
     console.log(`Changes against main: ${counts}.`);
 
-    run('gh', ['auth', 'status'], root);
-    const origin = run('git', ['remote', 'get-url', 'origin'], root).replace(/^git@([^:]+):/, 'https://$1/');
-    const { nameWithOwner: repository } = z
-      .object({ nameWithOwner: z.string().min(1) })
-      .parse(JSON.parse(run('gh', ['repo', 'view', origin, '--json', 'nameWithOwner'], root)));
+    const origin = (await run('git', ['remote', 'get-url', 'origin'], root)).replace(/^git@([^:]+):/, 'https://$1/');
+    const repository =
+      parseGithubRepo(origin) ??
+      z
+        .object({ nameWithOwner: z.string().min(1) })
+        .parse(JSON.parse(await run('gh', ['repo', 'view', origin, '--json', 'nameWithOwner'], root)))
+        .nameWithOwner;
     const requests = pullRequestsSchema
       .parse(
         JSON.parse(
-          run(
+          await run(
             'gh',
             [
               'pr',
@@ -86,24 +137,31 @@ export async function syncData({ cwd = process.cwd(), run = runCommand, fetcher 
     const branch = existing?.headRefName ?? `data/model-sync-${randomUUID().slice(0, 8)}`;
 
     if (existing) {
-      run('git', ['fetch', 'origin', branch], root);
-      const paths = run('git', ['diff', '--name-only', `origin/main...${existing.headRefOid}`], root)
-        .split('\n')
-        .filter(Boolean);
+      await run('git', ['fetch', 'origin', branch], root);
+      const [pathsOutput, pendingRaw, nextRaw] = await Promise.all([
+        run('git', ['diff', '--name-only', `origin/main...${existing.headRefOid}`], root),
+        run('git', ['show', `${existing.headRefOid}:${dataPaths[0]}`], root),
+        readFile(snapshotPath, 'utf8'),
+      ]);
+      const paths = pathsOutput.split('\n').filter(Boolean);
       if (paths.some((path) => !dataPaths.includes(path)))
         throw new Error(`The sync PR contains non-data changes. Refusing to replace ${branch}.`);
-      const pending = snapshotSchema.parse(
-        JSON.parse(run('git', ['show', `${existing.headRefOid}:${dataPaths[0]}`], root)),
-      );
-      const next = snapshotSchema.parse(JSON.parse(await readFile(snapshotPath, 'utf8')));
+      const pending = snapshotSchema.parse(JSON.parse(pendingRaw));
+      const next = snapshotSchema.parse(JSON.parse(nextRaw));
       if (!compareSnapshots(pending, next, batch.checkedAt).changes.length) {
         console.log(`The latest data is already in ${existing.url}`);
         return existing.url;
       }
     }
 
-    for (const args of [['install', '--frozen-lockfile'], ['check'], ['test'], ['exec', 'vite', 'build']])
-      run('pnpm', args, workspace, true);
+    const reusedDeps = await tryReuseNodeModules(root, workspace);
+    if (!reusedDeps) {
+      await run('pnpm', ['install', '--frozen-lockfile'], workspace, true);
+    }
+
+    await Promise.all(
+      [['check'], ['test'], ['exec', 'vite', 'build']].map((args) => run('pnpm', args, workspace, true)),
+    );
 
     const bodyPath = join(temporary, 'pull-request.md');
     await writeFile(
@@ -114,10 +172,10 @@ export async function syncData({ cwd = process.cwd(), run = runCommand, fetcher 
         `After merging, rebuild the local site to publish the update.\n\n` +
         `Generated by pnpm data:sync. No model generated these data changes.\n`,
     );
-    run('git', ['add', '--', ...dataPaths], workspace);
-    run('git', ['commit', '-m', title], workspace, true);
+    await run('git', ['add', '--', ...dataPaths], workspace);
+    await run('git', ['commit', '-m', title], workspace, true);
     // Replace only the managed data branch, and fail if anyone updated it since our check.
-    run(
+    await run(
       'git',
       [
         'push',
@@ -129,7 +187,7 @@ export async function syncData({ cwd = process.cwd(), run = runCommand, fetcher 
       true,
     );
     if (existing) {
-      run(
+      await run(
         'gh',
         ['pr', 'edit', existing.url, '--repo', repository, '--title', title, '--body-file', bodyPath],
         root,
@@ -137,7 +195,7 @@ export async function syncData({ cwd = process.cwd(), run = runCommand, fetcher 
       console.log(existing.url);
       return existing.url;
     }
-    const url = run(
+    const url = await run(
       'gh',
       [
         'pr',
@@ -159,7 +217,7 @@ export async function syncData({ cwd = process.cwd(), run = runCommand, fetcher 
     return url;
   } finally {
     try {
-      if (attached) run('git', ['worktree', 'remove', '--force', workspace], root);
+      if (attached) await run('git', ['worktree', 'remove', '--force', workspace], root);
     } finally {
       await rm(temporary, { recursive: true, force: true });
     }

@@ -56,31 +56,30 @@ export type BenchmarkSnapshot = z.infer<typeof snapshotSchema>;
 export type SnapshotModel = z.infer<typeof modelSchema>;
 
 const changeValue = z.union([z.string(), z.number(), z.boolean(), z.null()]);
-export const historySchema = z.strictObject({
-  source: z.url(),
-  baselineFetchedAt: z.iso.datetime(),
-  updates: z.array(
+export const changeBatchSchema = z.strictObject({
+  checkedAt: z.iso.datetime(),
+  previousFetchedAt: z.iso.datetime(),
+  fetchedAt: z.iso.datetime(),
+  changes: z.array(
     z.strictObject({
-      checkedAt: z.iso.datetime(),
-      previousFetchedAt: z.iso.datetime(),
-      fetchedAt: z.iso.datetime(),
-      changes: z.array(
+      id: text,
+      name: text,
+      effortLabel: text,
+      kind: z.enum(['added', 'updated', 'removed']),
+      fields: z.array(
         z.strictObject({
-          id: text,
-          name: text,
-          effortLabel: text,
-          kind: z.enum(['added', 'updated', 'removed']),
-          fields: z.array(
-            z.strictObject({
-              field: historicalField,
-              before: changeValue,
-              after: changeValue,
-            }),
-          ),
+          field: historicalField,
+          before: changeValue,
+          after: changeValue,
         }),
       ),
     }),
   ),
+});
+export const historySchema = z.strictObject({
+  source: z.url(),
+  baselineFetchedAt: z.iso.datetime(),
+  updates: z.array(changeBatchSchema),
 });
 
 export type ChangeHistory = z.infer<typeof historySchema>;

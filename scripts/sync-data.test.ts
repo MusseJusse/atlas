@@ -1,8 +1,8 @@
 import { cp, mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
-import { runCommand, syncData } from './sync-data';
+import { afterAll, beforeAll, expect, it } from 'vitest';
+import { parseGithubRepo, runCommandAsync, syncData, type CommandRunner } from './sync-data';
 import { historySchema, snapshotSchema, fetchSnapshot } from './model-updates';
 import { aaModels, sourceFixture } from './fixtures/aa-source';
 
@@ -17,42 +17,47 @@ beforeAll(async () => {
   const cwd = join(templateDir, 'repo');
   templateRemote = join(templateDir, 'remote.git');
   await mkdir(join(cwd, 'src/data'), { recursive: true });
-  const git = (...args: string[]) => runCommand('git', args, cwd);
-  git('init', '--bare', templateRemote);
-  git('init', '-b', 'main');
-  git('config', 'user.name', 'Sync test');
-  git('config', 'user.email', 'sync@example.com');
-  git('config', 'commit.gpgsign', 'false');
-  git('remote', 'add', 'origin', templateRemote);
+  const git = (...args: string[]) => runCommandAsync('git', args, cwd);
+  await Promise.all([git('init', '--bare', templateRemote), git('init', '-b', 'main')]);
+  await git('config', 'user.name', 'Sync test');
+  await git('config', 'user.email', 'sync@example.com');
+  await git('config', 'commit.gpgsign', 'false');
+  await git('remote', 'add', 'origin', templateRemote);
   const { rows: next, fetcher } = sourceFixture([structuredClone(aaModels[0]!)]);
   next[0]!.release.name = 'Baseline';
-  const baseline = { ...await fetchSnapshot(fetcher), fetchedAt: '2026-10-13T20:47:14.735Z' };
-  await writeFile(join(cwd, 'src/data/benchmarks.json'), JSON.stringify(baseline));
-  await writeFile(
-    join(cwd, 'src/data/changelog.json'),
-    JSON.stringify({
-      source: 'https://slopalytics.com/',
-      baselineFetchedAt: baseline.fetchedAt,
-      updates: [],
-    }),
-  );
-  await writeFile(join(cwd, 'README.md'), 'Original readme');
-  git('add', '.');
-  git('commit', '-m', 'Initial data');
-  git('push', '-u', 'origin', 'main');
-  git('switch', '-c', 'my-work');
-  await writeFile(join(cwd, 'README.md'), 'My uncommitted work');
-  await writeFile(join(cwd, 'notes.txt'), 'My untracked notes');
-  templateOriginalHead = git('rev-parse', 'HEAD');
-  templateOriginalStatus = git('status', '--porcelain');
-});
-
-afterEach(async () => {
-  await Promise.all(directories.splice(0).map((path) => rm(path, { recursive: true, force: true })));
+  const baseline = { ...(await fetchSnapshot(fetcher)), fetchedAt: '2026-10-13T20:47:14.735Z' };
+  await Promise.all([
+    writeFile(join(cwd, 'src/data/benchmarks.json'), JSON.stringify(baseline)),
+    writeFile(
+      join(cwd, 'src/data/changelog.json'),
+      JSON.stringify({
+        source: 'https://slopalytics.com/',
+        baselineFetchedAt: baseline.fetchedAt,
+        updates: [],
+      }),
+    ),
+    writeFile(join(cwd, 'README.md'), 'Original readme'),
+  ]);
+  await git('add', '.');
+  await git('commit', '-m', 'Initial data');
+  await git('push', '-u', 'origin', 'main');
+  await git('switch', '-c', 'my-work');
+  await Promise.all([
+    writeFile(join(cwd, 'README.md'), 'My uncommitted work'),
+    writeFile(join(cwd, 'notes.txt'), 'My untracked notes'),
+  ]);
+  [templateOriginalHead, templateOriginalStatus] = await Promise.all([
+    git('rev-parse', 'HEAD'),
+    git('status', '--porcelain'),
+  ]);
 });
 
 afterAll(async () => {
-  if (templateDir) await rm(templateDir, { recursive: true, force: true });
+  await Promise.all(
+    [...directories.splice(0), ...(templateDir ? [templateDir] : [])].map((path) =>
+      rm(path, { recursive: true, force: true }),
+    ),
+  );
 });
 
 async function fixture() {
@@ -64,29 +69,30 @@ async function fixture() {
   const configPath = join(cwd, '.git/config');
   const config = await readFile(configPath, 'utf8');
   await writeFile(configPath, config.replace(templateRemote, remote));
-  const git = (...args: string[]) => runCommand('git', args, cwd);
+  const git = (...args: string[]) => runCommandAsync('git', args, cwd);
   const { rows: next, fetcher } = sourceFixture([structuredClone(aaModels[0]!)]);
   next[0]!.release.name = 'Baseline';
   const originalHead = templateOriginalHead;
   const originalStatus = templateOriginalStatus;
-  const originalWorktrees = git('worktree', 'list', '--porcelain');
+  const originalWorktrees = await git('worktree', 'list', '--porcelain');
   let request: { url: string; headRefName: string; headRefOid: string } | undefined;
   let failValidation = false;
   let racePush = false;
   const url = 'https://github.com/example/benchmarks/pull/1';
-  const run = vi.fn<typeof runCommand>().mockImplementation((command, args, commandCwd) => {
+  const calls: Array<[string, string[]]> = [];
+  const run: CommandRunner = async (command, args, commandCwd) => {
+    calls.push([command, args]);
     if (command === 'pnpm') {
       if (args[0] === 'test' && failValidation) throw new Error('Validation failed');
       if (args[0] === 'test' && racePush && request)
-        git('--git-dir', remote, 'update-ref', `refs/heads/${request.headRefName}`, originalHead);
+        await git('--git-dir', remote, 'update-ref', `refs/heads/${request.headRefName}`, originalHead);
       return '';
     }
-    if (command !== 'gh') return runCommand(command, args, commandCwd);
-    if (args[0] === 'auth') return '';
+    if (command !== 'gh') return runCommandAsync(command, args, commandCwd);
     if (args[0] === 'repo') return JSON.stringify({ nameWithOwner: 'example/benchmarks' });
     if (args[1] === 'list') {
       if (request)
-        request.headRefOid = git('--git-dir', remote, 'rev-parse', `refs/heads/${request.headRefName}`);
+        request.headRefOid = await git('--git-dir', remote, 'rev-parse', `refs/heads/${request.headRefName}`);
       return JSON.stringify(request ? [request] : []);
     }
     if (args[1] === 'create') {
@@ -94,21 +100,30 @@ async function fixture() {
       request = {
         url,
         headRefName: branch,
-        headRefOid: git('--git-dir', remote, 'rev-parse', `refs/heads/${branch}`),
+        headRefOid: await git('--git-dir', remote, 'rev-parse', `refs/heads/${branch}`),
       };
       return url;
     }
     if (args[1] === 'edit') return url;
     throw new Error(`Unexpected gh command: ${args.join(' ')}`);
-  });
+  };
   async function expectCallerUntouched() {
-    expect(git('branch', '--show-current')).toBe('my-work');
-    expect(git('rev-parse', 'HEAD')).toBe(originalHead);
-    expect(git('rev-parse', 'origin/main')).toBe(originalHead);
-    expect(git('status', '--porcelain')).toBe(originalStatus);
-    expect(git('worktree', 'list', '--porcelain')).toBe(originalWorktrees);
-    expect(await readFile(join(cwd, 'README.md'), 'utf8')).toBe('My uncommitted work');
-    expect(await readFile(join(cwd, 'notes.txt'), 'utf8')).toBe('My untracked notes');
+    const [branch, head, originMain, status, worktrees, readme, notes] = await Promise.all([
+      git('branch', '--show-current'),
+      git('rev-parse', 'HEAD'),
+      git('rev-parse', 'origin/main'),
+      git('status', '--porcelain'),
+      git('worktree', 'list', '--porcelain'),
+      readFile(join(cwd, 'README.md'), 'utf8'),
+      readFile(join(cwd, 'notes.txt'), 'utf8'),
+    ]);
+    expect(branch).toBe('my-work');
+    expect(head).toBe(originalHead);
+    expect(originMain).toBe(originalHead);
+    expect(status).toBe(originalStatus);
+    expect(worktrees).toBe(originalWorktrees);
+    expect(readme).toBe('My uncommitted work');
+    expect(notes).toBe('My untracked notes');
   }
   return {
     cwd,
@@ -117,6 +132,7 @@ async function fixture() {
     git,
     next,
     run,
+    calls,
     fetcher,
     url,
     originalHead,
@@ -131,88 +147,115 @@ async function fixture() {
   };
 }
 
-it('skips PRs and validation commands when the source matches main', async () => {
+it.concurrent('parses standard GitHub remote URLs without calling gh repo view', () => {
+  expect(parseGithubRepo('https://github.com/MusseJusse/atlas.git')).toBe('MusseJusse/atlas');
+  expect(parseGithubRepo('git@github.com:MusseJusse/atlas.git')).toBe('MusseJusse/atlas');
+  expect(parseGithubRepo('https://github.com/MusseJusse/atlas')).toBe('MusseJusse/atlas');
+  expect(parseGithubRepo('/tmp/remote.git')).toBeNull();
+});
+
+it.concurrent('skips PRs and validation commands when the source matches main', async () => {
   const test = await fixture();
   expect(await syncData(test)).toBeNull();
-  expect(test.run.mock.calls.some(([command]) => command === 'gh' || command === 'pnpm')).toBe(false);
+  expect(test.calls.some(([command]) => command === 'gh' || command === 'pnpm')).toBe(false);
   await test.expectCallerUntouched();
 });
 
-it('creates and updates one data PR, while repeated identical syncs do not push again', async () => {
+it.concurrent('creates and updates one data PR, while repeated identical syncs do not push again', async () => {
   const test = await fixture();
   test.next[0]!.release.name = 'First update';
   expect(await syncData(test)).toBe(test.url);
   const branch = test.request().headRefName;
-  const first = test.git('--git-dir', test.remote, 'rev-parse', `refs/heads/${branch}`);
+  const first = await test.git('--git-dir', test.remote, 'rev-parse', `refs/heads/${branch}`);
   expect(await syncData(test)).toBe(test.url);
-  expect(test.git('--git-dir', test.remote, 'rev-parse', `refs/heads/${branch}`)).toBe(first);
+  expect(await test.git('--git-dir', test.remote, 'rev-parse', `refs/heads/${branch}`)).toBe(first);
   expect(
-    test.run.mock.calls.filter(([command, args]) => command === 'gh' && args[1] === 'create'),
+    test.calls.filter(([command, args]) => command === 'gh' && args[1] === 'create'),
   ).toHaveLength(1);
-  expect(test.run.mock.calls.filter(([command]) => command === 'pnpm')).toHaveLength(4);
+  expect(test.calls.filter(([command]) => command === 'pnpm')).toHaveLength(4);
 
   test.next[0]!.release.name = 'Second update';
   expect(await syncData(test)).toBe(test.url);
   const show = (path: string) => test.git('--git-dir', test.remote, 'show', `refs/heads/${branch}:${path}`);
-  expect(snapshotSchema.parse(JSON.parse(show('src/data/benchmarks.json'))).models[0]!.name).toBe(
+  expect(snapshotSchema.parse(JSON.parse(await show('src/data/benchmarks.json'))).models[0]!.name).toBe(
     'Second update',
   );
-  const updates = historySchema.parse(JSON.parse(show('src/data/changelog.json'))).updates;
+  const updates = historySchema.parse(JSON.parse(await show('src/data/changelog.json'))).updates;
   expect(updates).toHaveLength(1);
   expect(updates[0]!.changes[0]!.fields).toEqual([
     { field: 'name', before: 'Baseline', after: 'Second update' },
   ]);
   expect(
-    test.run.mock.calls.filter(([command, args]) => command === 'gh' && args[1] === 'edit'),
+    test.calls.filter(([command, args]) => command === 'gh' && args[1] === 'edit'),
   ).toHaveLength(1);
   await test.expectCallerUntouched();
 });
 
-it('does not push or open a PR if validation fails, and cleans up its worktree', async () => {
+it.concurrent('reuses root node_modules when pnpm-lock.yaml matches origin/main', async () => {
+  const test = await fixture();
+  const lockfile = "lockfileVersion: '9.0'\n";
+  await test.git('checkout', 'main');
+  await writeFile(join(test.cwd, 'pnpm-lock.yaml'), lockfile);
+  await test.git('add', 'pnpm-lock.yaml');
+  await test.git('commit', '-m', 'Add lockfile');
+  await test.git('push', 'origin', 'main');
+  await test.git('checkout', 'my-work');
+  await writeFile(join(test.cwd, 'pnpm-lock.yaml'), lockfile);
+  await mkdir(join(test.cwd, 'node_modules'), { recursive: true });
+
+  test.next[0]!.release.name = 'Reuse deps update';
+  expect(await syncData(test)).toBe(test.url);
+  const pnpmCalls = test.calls
+    .filter(([command]) => command === 'pnpm')
+    .map(([, args]) => args[0]);
+  expect(pnpmCalls.sort()).toEqual(['check', 'exec', 'test']);
+});
+
+it.concurrent('does not push or open a PR if validation fails, and cleans up its worktree', async () => {
   const test = await fixture();
   test.next[0]!.release.name = 'Updated';
   test.failValidation();
   await expect(syncData(test)).rejects.toThrow('Validation failed');
-  expect(test.git('--git-dir', test.remote, 'for-each-ref', '--format=%(refname)', 'refs/heads')).toBe(
+  expect(await test.git('--git-dir', test.remote, 'for-each-ref', '--format=%(refname)', 'refs/heads')).toBe(
     'refs/heads/main',
   );
-  expect(test.run.mock.calls.some(([command, args]) => command === 'gh' && args[1] === 'create')).toBe(false);
+  expect(test.calls.some(([command, args]) => command === 'gh' && args[1] === 'create')).toBe(false);
   await test.expectCallerUntouched();
 });
 
-it('refuses to overwrite a sync branch if another push arrives during validation', async () => {
+it.concurrent('refuses to overwrite a sync branch if another push arrives during validation', async () => {
   const test = await fixture();
   test.next[0]!.release.name = 'First update';
   await syncData(test);
   test.next[0]!.release.name = 'Second update';
   test.racePush();
   await expect(syncData(test)).rejects.toThrow();
-  expect(test.git('--git-dir', test.remote, 'rev-parse', `refs/heads/${test.request().headRefName}`)).toBe(
-    test.originalHead,
-  );
-  expect(test.run.mock.calls.some(([command, args]) => command === 'gh' && args[1] === 'edit')).toBe(false);
+  expect(
+    await test.git('--git-dir', test.remote, 'rev-parse', `refs/heads/${test.request().headRefName}`),
+  ).toBe(test.originalHead);
+  expect(test.calls.some(([command, args]) => command === 'gh' && args[1] === 'edit')).toBe(false);
   await test.expectCallerUntouched();
 });
 
-it('preserves non-data edits that someone adds to the managed PR branch', async () => {
+it.concurrent('preserves non-data edits that someone adds to the managed PR branch', async () => {
   const test = await fixture();
   test.next[0]!.release.name = 'First update';
   await syncData(test);
   const branch = test.request().headRefName;
   const external = join(test.directory, 'external');
-  test.git('worktree', 'add', '--detach', external, `origin/${branch}`);
+  await test.git('worktree', 'add', '--detach', external, `origin/${branch}`);
   try {
     await writeFile(join(external, 'README.md'), 'A manual edit on the PR');
-    runCommand('git', ['add', 'README.md'], external);
-    runCommand('git', ['commit', '-m', 'Manual edit'], external);
-    runCommand('git', ['push', 'origin', `HEAD:refs/heads/${branch}`], external);
+    await runCommandAsync('git', ['add', 'README.md'], external);
+    await runCommandAsync('git', ['commit', '-m', 'Manual edit'], external);
+    await runCommandAsync('git', ['push', 'origin', `HEAD:refs/heads/${branch}`], external);
   } finally {
-    test.git('worktree', 'remove', '--force', external);
+    await test.git('worktree', 'remove', '--force', external);
   }
-  const head = test.git('--git-dir', test.remote, 'rev-parse', `refs/heads/${branch}`);
+  const head = await test.git('--git-dir', test.remote, 'rev-parse', `refs/heads/${branch}`);
   test.next[0]!.release.name = 'Second update';
   await expect(syncData(test)).rejects.toThrow('non-data changes');
-  expect(test.git('--git-dir', test.remote, 'rev-parse', `refs/heads/${branch}`)).toBe(head);
-  expect(test.run.mock.calls.filter(([command]) => command === 'pnpm')).toHaveLength(4);
+  expect(await test.git('--git-dir', test.remote, 'rev-parse', `refs/heads/${branch}`)).toBe(head);
+  expect(test.calls.filter(([command]) => command === 'pnpm')).toHaveLength(4);
   await test.expectCallerUntouched();
 });

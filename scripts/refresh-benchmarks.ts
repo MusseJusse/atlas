@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import {
+  changeBatchSchema,
   compareSnapshots,
   fetchSnapshot,
   historySchema,
@@ -36,11 +37,12 @@ export async function refreshBenchmarks({
   const batch = compareSnapshots(previous, next, checkedAt);
   if (checkOnly || !batch.changes.length) return batch;
 
-  const updatedHistory = historySchema.parse({
+  const validatedBatch = changeBatchSchema.parse(batch);
+  const updatedHistory = {
     ...history,
     source: upstreamUrl,
-    updates: [batch, ...history.updates],
-  });
+    updates: [validatedBatch, ...history.updates],
+  };
   next.models.sort((a, b) => a.id.localeCompare(b.id, 'en'));
   const suffix = randomUUID();
   const snapshotTemp = new URL(`${snapshotPath.href}.${suffix}.tmp`);
