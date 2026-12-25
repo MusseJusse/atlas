@@ -144,6 +144,12 @@ export function Benchmarks() {
   const pricing = view.id === 'cost-intelligence' || view.id === 'cost-task';
   const setLinear = (next: boolean) =>
     update({ linear: next ? [...new Set([...settings.linear, view.id])] : settings.linear.filter((id) => id !== view.id) });
+  // A linear scale would plot these, so say why they're missing.
+  const hidesFree = useMemo(
+    () => subscription && scatter && !linear
+      && visibleChartRows(pricedRows, view, { ...settings, linear: [view.id] }).some((row) => row.cost === 0),
+    [subscription, scatter, linear, pricedRows, view, settings],
+  );
   const hasFallback = useMemo(
     () => !(scatter && settings.frontier) && chartRows.some((row) => row.cost !== null && row.taskPricing?.basis === 'api-fallback'),
     [scatter, settings.frontier, chartRows],
@@ -284,7 +290,7 @@ export function Benchmarks() {
               {settings.countResets ? 'Counts confirmed bonus resets.' : 'Excludes bonus resets.'}
               {hasFallback && ' Models without a subscription estimate use API prices.'}
               {scatter && settings.frontier && ' The frontier compares subscription estimates only.'}
-              {scatter && !linear && chartRows.some((row) => row.cost === 0) && ' Log scale hides $0 configurations.'}
+              {hidesFree && ' Log scale hides $0 configurations.'}
             </p>
           )}
           <Chart
