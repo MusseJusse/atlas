@@ -131,6 +131,8 @@
 .cl-efforts { font-size: 12px; color: var(--fg-3); text-wrap: pretty; }
 .cl-val-after, .cl-field-vals > .cl-delta-pos, .cl-field-vals > .cl-delta-neg { font-weight: 600; }
 .cl-removed-note { margin: 3px 0 0 15px; font-size: 12px; color: var(--fg-3); }
+/* All puts a kind label before the name, so the note moves over with it. */
+.cl-row-hd:has(.cl-kind) + .cl-removed-note { margin-left: 57px; }
 
 /* Hairline diff table: compact before -> after cluster + directional delta, zero per-card header clutter. */
 .cl-table {
