@@ -80,6 +80,8 @@ export const Sidebar = memo(function Sidebar({
   const [showOpen, setShowOpen] = useState(false);
   const [showOlder, setShowOlder] = useState(false);
   const [catalogLimit, setCatalogLimit] = useState(INITIAL_CATALOG_LIMIT);
+  // Models turned off this visit. Other keeps listing them, so focus stays on the row and the change can be undone.
+  const [turnedOff, setTurnedOff] = useState<string[]>([]);
   const phone = useMediaQuery('(max-width: 600px)');
   const input = useRef<HTMLInputElement>(null);
   const catalog = useRef<HTMLDivElement>(null);
@@ -149,6 +151,7 @@ export const Sidebar = memo(function Sidebar({
       roots.forEach((root, index) => { root.style.overflow = overflows[index]!; });
       // Each visit starts fresh, so a finished search never hides the presets next time.
       setSearch('');
+      setTurnedOff([]);
       onHighlight(null);
       // Chart points and bars are SVG, so restore focus to those too. A point whose model was just removed,
       // a trigger hidden by crossing the phone breakpoint, or a click that never focused anything (Safari)
@@ -163,7 +166,7 @@ export const Sidebar = memo(function Sidebar({
   }, [opened, onHighlight]);
 
   const selectedSet = useMemo(() => new Set(settings.selected), [settings.selected]);
-  const deferredSelectedSet = useMemo(() => new Set(deferredSelected), [deferredSelected]);
+  const listedOthers = useMemo(() => new Set([...deferredSelected, ...turnedOff]), [deferredSelected, turnedOff]);
   const selectedRef = useRef(settings.selected);
   selectedRef.current = settings.selected;
   const selectedSetRef = useRef(selectedSet);
@@ -172,9 +175,11 @@ export const Sidebar = memo(function Sidebar({
   const toggle = useMemo(
     () => (id: string) => {
       const current = selectedRef.current;
+      const selected = selectedSetRef.current.has(id);
+      if (selected) setTurnedOff((ids) => [...ids, id]);
       update({
-        selected: selectedSetRef.current.has(id)
-          ? current.filter((selected) => selected !== id)
+        selected: selected
+          ? current.filter((other) => other !== id)
           : [...current, id],
       });
     },
@@ -185,6 +190,7 @@ export const Sidebar = memo(function Sidebar({
     const all = ids.every((id) => selectedSet.has(id));
     if (all) {
       const removing = new Set(ids);
+      setTurnedOff((current) => [...current, ...ids]);
       update({ selected: settings.selected.filter((id) => !removing.has(id)) });
     } else {
       update({ selected: [...new Set([...settings.selected, ...ids])] });
@@ -203,7 +209,7 @@ export const Sidebar = memo(function Sidebar({
       }
       return [{ name: 'Results', items }];
     }
-    const selectedOthers = selectedOtherFamilies(deferredSelectedSet);
+    const selectedOthers = selectedOtherFamilies(listedOthers);
     return [
       ...curatedSections,
       ...(browse || selectedOthers.length > 0
@@ -211,13 +217,13 @@ export const Sidebar = memo(function Sidebar({
             {
               name: 'Other',
               items: browse
-                ? browseFamilies(deferredSelectedSet, showOpen, showOlder)
+                ? browseFamilies(listedOthers, showOpen, showOlder)
                 : selectedOthers,
             },
           ]
         : []),
     ];
-  }, [open, query, deferredSelectedSet, browse, showOpen, showOlder]);
+  }, [open, query, listedOthers, browse, showOpen, showOlder]);
 
   const hasMoreRows = useMemo(
     () => sections.some((section) => (section.name === 'Other' || section.name === 'Results') && section.items.length > catalogLimit),
