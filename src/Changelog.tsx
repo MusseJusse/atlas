@@ -60,18 +60,6 @@ const wholeCount = new Intl.NumberFormat('en', { maximumFractionDigits: 0 });
 const preciseCount = new Intl.NumberFormat('en', { maximumFractionDigits: 16 });
 const formatCount = (n: number) => (n >= 10000 ? compactCount.format(n) : wholeCount.format(n));
 
-const batchDaySameYear = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
-const batchDayWithYear = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
-const batchTimeFmt = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'UTC' });
-
-function splitUtcDateTime(iso: string, currentYear: string) {
-  const date = new Date(iso);
-  return {
-    datePart: (iso.slice(0, 4) === currentYear ? batchDaySameYear : batchDayWithYear).format(date),
-    timePart: `${batchTimeFmt.format(date)} UTC`,
-  };
-}
-
 let archivePromise: Promise<ChangelogArchive> | null = null;
 let loadedArchive: ChangelogArchive | null = null;
 
@@ -966,13 +954,15 @@ export function Changelog({ history = bundledHistory }: { history?: SummaryChang
       history.updates.map((batch) => {
         const checkedLong = formatUtcDateTime(batch.checkedAt);
         const fetchedLong = formatUtcDateTime(batch.fetchedAt);
-        const { datePart, timePart } = splitUtcDateTime(batch.checkedAt, currentYear);
+        const checkedShort = formatUtcDateTime(batch.checkedAt, 'short');
+        const [day, timePart] = checkedShort.split(', ') as [string, string];
         return {
           batch,
           counts: batch.counts ?? countChanges(batch.changes),
-          datePart,
+          // The current year is left out of headings.
+          datePart: day.replace(` ${currentYear}`, ''),
           timePart,
-          checkedShort: formatUtcDateTime(batch.checkedAt, 'short'),
+          checkedShort,
           checkedLong,
           fetchedShort: formatUtcDateTime(batch.fetchedAt, 'short'),
           showSource: fetchedLong !== checkedLong,
