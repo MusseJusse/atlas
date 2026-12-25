@@ -125,6 +125,7 @@ export const Chart = memo(function Chart({
   const BarView = barPlot?.BarChartView;
   const RankingComponent = rankingMod?.Ranking;
   const Overlay = inspector?.InspectorOverlay;
+  const subscription = view.metric === 'cost' && settings.pricingMode === 'subscription';
   const cardBelow = detailsBelow && pinned !== null;
   // A phone ranking shows its card inside the expanded row instead.
   const card = (scatter || !phone) && activeModel && Overlay && (
@@ -132,7 +133,10 @@ export const Chart = memo(function Chart({
       detailsBelow={cardBelow}
       activeModel={activeModel}
       pinned={pinned}
+      rows={validRows}
+      mode={view.mode}
       metric={view.metric}
+      subscription={subscription}
       descending={settings.descending}
       width={width}
       height={height}
@@ -204,7 +208,7 @@ export const Chart = memo(function Chart({
       {cardBelow && card}
       {ready && validRows.length > 0 && !prepared.scatter && phone && RankingComponent && (
         <RankingComponent rows={prepared.rows} metric={view.metric} grouped={settings.grouped}
-          descending={chartDescending(view.metric, true, settings.descending)} interactions={interactions} />
+          descending={chartDescending(view.metric, true, settings.descending)} subscription={subscription} interactions={interactions} />
       )}
       {ready && scatterGeo && (
         <ScatterLegend

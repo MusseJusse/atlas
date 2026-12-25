@@ -31,6 +31,8 @@ const RankingRow = memo(function RankingRow({
   metric,
   grouped,
   descending,
+  subscription,
+  allRows,
   ticks,
   position,
   open,
@@ -46,6 +48,8 @@ const RankingRow = memo(function RankingRow({
   metric: Metric;
   grouped: boolean;
   descending: boolean;
+  subscription: boolean;
+  allRows: readonly MeasuredRow[];
   ticks: number[];
   position: (value: number) => number;
   open: boolean;
@@ -130,6 +134,9 @@ const RankingRow = memo(function RankingRow({
               <ConfigurationDetails
                 model={selectedModel}
                 metric={metric}
+                rows={allRows}
+                mode="bars"
+                subscription={subscription}
                 pinned
                 onClose={() => {
                   rootRef.current?.querySelector<HTMLButtonElement>('.ranking-configurations button[aria-pressed="true"]')?.focus();
@@ -145,8 +152,8 @@ const RankingRow = memo(function RankingRow({
 });
 
 /** One shared scale, one row per model, and every measured reasoning configuration. */
-export const Ranking = memo(function Ranking({ rows, metric, grouped, descending, interactions }: {
-  rows: MeasuredRow[]; metric: Metric; grouped: boolean; descending: boolean; interactions: Interactions;
+export const Ranking = memo(function Ranking({ rows, metric, grouped, descending, subscription = false, interactions }: {
+  rows: MeasuredRow[]; metric: Metric; grouped: boolean; descending: boolean; subscription?: boolean; interactions: Interactions;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -219,6 +226,8 @@ export const Ranking = memo(function Ranking({ rows, metric, grouped, descending
               metric={metric}
               grouped={grouped}
               descending={descending}
+              subscription={subscription}
+              allRows={rows}
               ticks={ticks}
               position={position}
               open={isOpen}

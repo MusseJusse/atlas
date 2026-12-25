@@ -11,7 +11,10 @@ export function InspectorOverlay({
   detailsBelow,
   activeModel,
   pinned,
+  rows,
+  mode,
   metric,
+  subscription,
   descending,
   width,
   height,
@@ -23,7 +26,10 @@ export function InspectorOverlay({
   detailsBelow: boolean;
   activeModel: Model;
   pinned: Model | null;
+  rows: readonly Model[];
+  mode: 'scatter' | 'bars';
   metric: Metric;
+  subscription: boolean;
   descending: boolean | null;
   width: number;
   height: number;
@@ -73,12 +79,12 @@ export function InspectorOverlay({
       card: { width: card.offsetWidth, height: card.offsetHeight },
       compact: compactCard,
     }));
-  }, [scatterGeo, activeModel.id, width, height, corners, compactCard]);
+  }, [scatterGeo, activeModel.id, rows, mode, metric, subscription, width, height, corners, compactCard]);
 
   if (detailsBelow && pinned) {
     return (
       <aside ref={belowCard} className="configuration-details scroll-mt-[calc(var(--header-height)+12px)]" data-placement="below" aria-label="Selected configuration" tabIndex={0}>
-        <ConfigurationDetails model={activeModel} metric={metric} pinned onClose={onClose} />
+        <ConfigurationDetails model={activeModel} metric={metric} rows={rows} mode={mode} subscription={subscription} pinned onClose={onClose} />
       </aside>
     );
   }
@@ -94,6 +100,9 @@ export function InspectorOverlay({
       <ConfigurationDetails
         model={activeModel}
         metric={metric}
+        rows={rows}
+        mode={mode}
+        subscription={subscription}
         pinned={Boolean(pinned)}
         onClose={onClose}
       />

@@ -49,6 +49,23 @@ it('shows the active chart metric and supporting values without duplicate rows',
   }
 });
 
+it('renders a deterministic observation when given the active dataset', () => {
+  const opus: Model = { ...sol, id: 'opus', family: 'claude-opus-5-6', name: 'Claude Opus 5.6', intelligence: 60, cost: 2.0 };
+  const mid: Model = { ...sol, id: 'mid', family: 'mid', name: 'Mid', intelligence: 56.9, cost: 1.16 };
+  const markup = renderToStaticMarkup(
+    <ConfigurationDetails
+      model={mid}
+      metric="cost"
+      rows={[opus, mid]}
+      mode="scatter"
+      pinned
+      onClose={() => {}}
+    />,
+  );
+  expect(markup).toContain('data-insight');
+  expect(markup).toContain('3.1 points behind Opus 5.6 at 42% lower cost.');
+});
+
 it('distinguishes subscription estimates and API fallbacks with provenance', async () => {
   // Loading the module registers the capture date that the card prints.
   await import('../data/subscriptions');
