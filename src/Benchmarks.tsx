@@ -19,7 +19,7 @@ import {
   paretoFrontier,
   visibleModelsFromStore,
 } from './catalog-store';
-import { metrics, resolveView, viewDescriptions, views, type View, type ViewId } from './chart-definitions';
+import { metrics, resolveView, viewDescriptions, views, type ViewId } from './chart-definitions';
 import {
   chartDescending,
   defaultView,
@@ -45,11 +45,6 @@ const horizontalOptions = [
   { id: 'models', label: 'Models, ranked', divider: true },
 ] as const satisfies readonly ChoiceOption<ViewId | 'models'>[];
 
-function matchingScatterView(current: View, fallback: ViewId): ViewId {
-  if (current.metric === 'tokensTotal') return 'tokens-task';
-  return scatterViews.find((candidate) => candidate.metric === current.metric)?.id ?? fallback;
-}
-
 export function Benchmarks() {
   usePage('Atlas · AI model benchmarks');
   const search = typeof location === 'undefined' ? '' : location.search;
@@ -74,9 +69,6 @@ export function Benchmarks() {
     setActive(next);
     setSavedView(next);
     saveView(next);
-  }, []);
-  const warmRanking = useCallback(() => {
-    void import('./charts/lazy-views').then((m) => m.rankingModule.load());
   }, []);
 
   useEffect(() => {
@@ -104,9 +96,7 @@ export function Benchmarks() {
 
   const view = views.find((view) => view.id === active) ?? views[0]!;
   const lastBarView = useRef<ViewId>(view.mode === 'bars' ? view.id : 'intelligence');
-  const lastScatterView = useRef<ViewId>(view.mode === 'scatter' ? view.id : 'cost-intelligence');
   if (view.mode === 'bars') lastBarView.current = view.id;
-  else lastScatterView.current = view.id;
   const { scatter, linear } = resolveView(view, settings);
   // Subscription estimates apply only to the cost views.
   const pricing = view.metric === 'cost';
@@ -252,25 +242,6 @@ export function Benchmarks() {
                 <kbd aria-hidden="true" className="kbd-hint">/</kbd>
               </button>
               <ChartOptions settings={settings} update={update} descending={descending} pricing={pricing} scatter={scatter} />
-            </div>
-            <div className="tb-phone-mode">
-              <div className="seg-track phone-view-toggle" role="group" aria-label="Chart view">
-                <button
-                  className="seg-btn"
-                  aria-pressed={scatter}
-                  onClick={() => { if (!scatter) selectView(matchingScatterView(view, lastScatterView.current)); }}
-                >
-                  Scatter
-                </button>
-                <button
-                  className="seg-btn"
-                  aria-pressed={!scatter}
-                  onTouchStart={scatter ? warmRanking : undefined}
-                  onClick={() => { if (scatter) selectView(lastBarView.current); }}
-                >
-                  Rankings
-                </button>
-              </div>
             </div>
             <div className="tb-phone-row">
               <button

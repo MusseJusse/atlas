@@ -466,9 +466,6 @@ test('mobile keeps labelled scatter default, falls back to rankings on ultra-cra
     await page.goto('/');
     await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
     await expect(page.locator('#cost-intelligence .score-table.stacked .score-row').first()).toBeVisible();
-    const viewToggle = page.getByRole('group', { name: 'Chart view' });
-    await expect(viewToggle.getByRole('button', { name: 'Scatter', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    await expect(viewToggle.getByRole('button', { name: 'Rankings', exact: true })).toHaveAttribute('aria-pressed', 'false');
     expect(new URL(page.url()).search).toBe('');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
@@ -498,28 +495,28 @@ test('mobile keeps labelled scatter default, falls back to rankings on ultra-cra
   await page.goto('/?chart=cost-intelligence');
   await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
 
-  // 3. Switching to Rankings on a standard phone updates URL and saves the user's preference locally.
+  // 3. Switching to Rankings via the Horizontal axis menu updates URL and saves the user's preference locally.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  const viewToggle = page.getByRole('group', { name: 'Chart view' });
-  await viewToggle.getByRole('button', { name: 'Rankings', exact: true }).click();
+  await page.locator('summary[aria-label^="Horizontal axis"]:visible').click();
+  await page.getByRole('group', { name: 'Horizontal axis' }).getByRole('button', { name: 'Models, ranked', exact: true }).click();
   await expect(page).toHaveURL(/chart=intelligence/);
   await expect(page.locator('#intelligence .ranking-row').first()).toBeVisible();
 
   // 4. Reopening `/` remembers the user's locally saved Rankings preference.
   await page.goto('/');
   await expect(page.locator('#intelligence .ranking-row').first()).toBeVisible();
-  await expect(viewToggle.getByRole('button', { name: 'Rankings', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('summary[aria-label="Horizontal axis: Models, ranked"]:visible')).toBeVisible();
 
   // 5. An explicit shared URL overrides both the saved preference and viewport default without clobbering the saved preference.
   await page.goto('/?chart=time-intelligence');
   await expect(page.locator('#time-intelligence svg[role=group]')).toBeVisible();
-  await expect(viewToggle.getByRole('button', { name: 'Scatter', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await page.goto('/');
   await expect(page.locator('#intelligence .ranking-row').first()).toBeVisible();
 
-  // 6. Switching back to Scatter saves the scatter preference and returns to clean `/`.
-  await viewToggle.getByRole('button', { name: 'Scatter', exact: true }).click();
+  // 6. Switching back to Cost per task scatter saves the scatter preference and returns to clean `/`.
+  await page.locator('summary[aria-label^="Horizontal axis"]:visible').click();
+  await page.getByRole('group', { name: 'Horizontal axis' }).getByRole('button', { name: 'Cost per task', exact: true }).click();
   await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
   expect(new URL(page.url()).search).toBe('');
   await page.goto('/');

@@ -154,7 +154,6 @@
   .gear-btn { display: flex; width: 36px; height: 36px; cursor: pointer; list-style: none; align-items: center; justify-content: center; border-radius: 8px; border: 1px solid var(--line); color: var(--fg-2); }
   .gear-btn:hover { border-color: var(--line-2); background: var(--hover); color: var(--fg); }
   details[open] > .gear-btn { border-color: var(--accent); color: var(--accent); }
-  .tb-phone-mode { display: none; width: 100%; }
   .tb-phone-row { display: none; width: 100%; gap: 8px; }
   .phone-search { display: flex; height: 44px; min-width: 0; flex: 1; align-items: center; gap: 8px; border-radius: 12px; background: var(--surface); padding-inline: 12px; text-align: left; font-size: 15px; color: var(--fg-2); }
   .phone-search:hover { background: var(--hover); }
@@ -430,18 +429,15 @@
     .theme-btn { width: 44px; height: 44px; }
     .ws-main { margin: 0; border-radius: 0; }
     .chart-section { height: auto; }
-    .tb-row { row-gap: 10px; }
+    .tb-row { row-gap: 12px; }
     .tb-axes { width: 100%; font-size: clamp(17px, 5.15vw, 23px); }
-    .tb-phone-mode { display: block; }
-    .phone-view-toggle { width: 100%; border-radius: 12px; padding: 2px; }
-    .phone-view-toggle .seg-btn { min-height: 40px; border-radius: 10px; font-size: 14px; font-weight: 550; }
     .tb-phone-row { display: flex; }
     .tb-scatter, .tb-actions { display: none; }
     .tb-axes:has(.axis-vs), .menu-btn { gap: 3px; }
     .menu-btn, .seg-btn, .choice-option { min-height: 44px; }
     .choice-option { font-size: 14px; }
     .seg-scale { min-width: 56px; }
-    .chart-stage, .chart-wrap:has(.score-table.stacked) .chart-stage { aspect-ratio: 1 / 1.05; flex: none; }
+    .chart-stage, .chart-wrap:has(.score-table.stacked) .chart-stage { aspect-ratio: 1 / 1.12; flex: none; }
     .scatter-key { font-size: 11px; gap: 12px; }
     .score-header, .score-row { grid-template-columns: minmax(0, 1fr) 50px 74px; }
     .score-model { gap: 5px; }
