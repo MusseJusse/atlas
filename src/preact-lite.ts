@@ -34,7 +34,8 @@ options.vnode = (vnode) => {
     }
     const style = props.style;
     if (style && typeof style === 'object') {
-      const s = style as Record<string, unknown>;
+      // Copy first, since callers share style objects and still read their numbers.
+      const s = (props.style = { ...style }) as Record<string, unknown>;
       for (const k in s) {
         const v = s[k];
         if (typeof v === 'number' && v !== 0 && !k.startsWith('--') && !unitless.test(k)) {
