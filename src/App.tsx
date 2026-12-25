@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import './preact-lite';
+import { LoadFailed } from './LoadFailed';
 import { markNavigation } from './usePage';
 import { getLoadedPage, preloadPage } from './routes';
 
@@ -10,6 +11,7 @@ function currentPage() {
 export function App() {
   const [page, setPage] = useState(currentPage);
   const [, setRouteTick] = useState(0);
+  const [failed, setFailed] = useState(false);
   // The page on screen. During a pending Back/Forward the URL already names the next page.
   const pageRef = useRef(page);
   pageRef.current = page;
@@ -23,9 +25,13 @@ export function App() {
   }, [page]);
 
   useEffect(() => {
+    setFailed(false);
     if (getLoadedPage(page)) return;
     let active = true;
-    void preloadPage(page, location.search)?.then(() => { if (active) setRouteTick((t) => t + 1); }).catch(() => {});
+    void preloadPage(page, location.search)?.then(
+      () => { if (active) setRouteTick((t) => t + 1); },
+      () => { if (active) setFailed(true); },
+    );
     return () => { active = false; };
   }, [page]);
 
@@ -80,6 +86,7 @@ export function App() {
 
   const LoadedPage = getLoadedPage(page);
   if (LoadedPage) return <LoadedPage />;
+  if (failed) return <LoadFailed />;
   return (
     <p className="route-loading" role="status">
       Loading {page ?? 'benchmarks'}…

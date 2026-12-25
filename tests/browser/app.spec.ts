@@ -262,6 +262,18 @@ test('a cold section keeps the current page on screen until its chunk loads', as
   } finally { release(); }
 });
 
+test('a page that fails to download offers a reload', async ({ page }) => {
+  await page.route('**/assets/Compare-*.js', (route) => route.abort());
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Compare', exact: true }).click();
+  const reload = page.getByRole('button', { name: 'Reload' });
+  await expect(reload).toBeVisible();
+  await page.unroute('**/assets/Compare-*.js');
+  await reload.click();
+  await expect(page.locator('#compare')).toBeVisible();
+  browserErrors.set(page, []);
+});
+
 test('clicking the page a pending Back is loading still opens it', async ({ page }) => {
   let release = () => {};
   const chunk = new Promise<void>((resolve) => { release = resolve; });

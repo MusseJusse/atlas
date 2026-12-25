@@ -120,6 +120,7 @@
     border-radius: 6px; background: var(--panel);
   }
   .route-loading { padding: 28px; font-size: 14px; color: var(--fg-2); }
+  .route-loading button { font-weight: 550; color: var(--accent); }
   .app-shell { display: grid; height: 100dvh; min-height: 640px; grid-template-rows: var(--header-height) minmax(0, 1fr) auto; }
   .site-hd { display: flex; height: var(--header-height); align-items: center; gap: 40px; border-bottom: 1px solid var(--line); padding-inline: 28px; }
   .brand { display: inline-flex; min-height: 44px; flex-shrink: 0; align-items: center; gap: 8px; color: var(--fg); }
