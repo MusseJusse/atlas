@@ -279,6 +279,17 @@ test('clicking the page a pending Back is loading still opens it', async ({ page
   } finally { release(); }
 });
 
+test('Back from a reloaded Benchmarks page returns to the page before it', async ({ page }) => {
+  await page.goto('/?page=changelog');
+  await page.getByRole('link', { name: 'Benchmarks', exact: true }).click();
+  await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
+  await page.reload();
+  await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Model changes', exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/page=changelog/);
+});
+
 test('saved dark views and back/forward restore chart and filter state', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('benchmark-theme', 'dark'));
   await page.goto(`/?selected=${defaultSelected[0]}&chart=intelligence`);

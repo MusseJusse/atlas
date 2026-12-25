@@ -158,6 +158,8 @@ export function Benchmarks() {
   useLayoutEffect(() => {
     const pop = () => {
       const nextSearch = location.search;
+      // App is switching to another page. Reading settings from its URL would overwrite that history entry.
+      if (new URLSearchParams(nextSearch).has('page')) return;
       const preload = preloadBenchmarkSearch(nextSearch);
       const apply = () => {
         setSettings(readSettings(nextSearch));
