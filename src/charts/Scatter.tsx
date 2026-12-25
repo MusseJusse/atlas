@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useRef } from 'preact/hooks';
+<<<<<<< HEAD
 import type { CSSProperties, MouseEvent } from 'react';
+=======
+import type { MouseEvent, MutableRefObject } from 'react';
+>>>>>>> origin/main
 import { memo } from '../preact-lite';
 import { taskCostLabel } from '../pricing-store';
 import { modelColor } from '../model-presentation';
@@ -8,6 +12,7 @@ import { metrics, type Metric } from '../chart-definitions';
 import type { Settings } from '../state';
 import { isActiveEndpoint, nearestPoint, pinHandlers, type Interactions } from './interactions';
 import { scoreHeaderHeight, type ScatterGeometry, type ScatterRow } from './scatter-geometry';
+import { TOUCH_GHOST_MS } from './touch-scrub';
 
 const ScatterGrid = memo(function ScatterGrid({
   top,
@@ -137,6 +142,7 @@ const ScatterSeriesGroup = memo(function ScatterSeriesGroup({
             className="scatter-pt"
             opacity={frontierEnabled && !onFrontier && !isActiveSeries ? 0.15 : 1}
             data-point={model.id}
+            data-active={active ? 'true' : undefined}
             onMouseMove={(event) => onPointMove(event, model)}
             onMouseLeave={onPointLeave}
             onFocus={() => onPointFocus(model)}
@@ -145,16 +151,6 @@ const ScatterSeriesGroup = memo(function ScatterSeriesGroup({
             onClick={(event) => onPointClick(event, model)}
           >
             <circle cx={cx} cy={cy} r={13} fill="transparent" />
-            {active && (
-              <circle
-                cx={cx}
-                cy={cy}
-                r={10}
-                fill="none"
-                stroke={color}
-                opacity={0.5}
-              />
-            )}
             <circle
               cx={cx}
               cy={cy}
@@ -177,6 +173,8 @@ export const Scatter = memo(function Scatter({
   height,
   interactions,
   geometry,
+  scrubbing = false,
+  lastTouchEndRef,
 }: {
   metric: Metric;
   settings: Settings;
@@ -184,6 +182,8 @@ export const Scatter = memo(function Scatter({
   height: number;
   interactions: Interactions;
   geometry: ScatterGeometry;
+  scrubbing?: boolean;
+  lastTouchEndRef?: MutableRefObject<number>;
 }) {
   const {
     left,
@@ -207,11 +207,14 @@ export const Scatter = memo(function Scatter({
 
   const { activeModel, pinned, hover, togglePin } = interactions;
   const activeFamily = activeModel?.family ?? interactions.highlighted;
+  const activeSeries = activeModel ? series.find((entry) => entry.family === activeModel.family) : undefined;
+  const activeIsEndpoint = Boolean(activeModel && activeSeries?.rows.at(-1)?.id === activeModel.id);
   const guide = activeModel
     ? {
         x: x(activeModel[metric]!),
         y: y(activeModel.intelligence!),
         color: modelColor(activeModel),
+        onFrontier: frontierIds.has(activeModel.id),
       }
     : null;
 
@@ -258,9 +261,12 @@ export const Scatter = memo(function Scatter({
     });
   }, []);
 
+  const isGhostMouse = () =>
+    lastTouchEndRef ? performance.now() - lastTouchEndRef.current < TOUCH_GHOST_MS : false;
+
   const handlePointMove = useCallback(
     (event: MouseEvent<SVGGElement>, fallback: ScatterRow) => {
-      if (pinnedRef.current) return;
+      if (isGhostMouse() || pinnedRef.current) return;
       const nearest = resolvePointAt(event, fallback);
       scheduleHover(nearest);
     },
@@ -268,6 +274,7 @@ export const Scatter = memo(function Scatter({
   );
 
   const handlePointLeave = useCallback(() => {
+    if (isGhostMouse()) return;
     // Always clear hover state on pointer leave, even while pinned, so later dismissal doesn't revive a ghost preview.
     if (pinnedRef.current) {
       lastHoveredIdRef.current = null;
@@ -290,6 +297,7 @@ export const Scatter = memo(function Scatter({
 
   const handlePointClick = useCallback(
     (event: MouseEvent<SVGGElement>, fallback: ScatterRow) => {
+      if (isGhostMouse()) return;
       const nearest = resolvePointAt(event, fallback);
       togglePin(nearest);
       if (nearest.id !== fallback.id)
@@ -331,6 +339,7 @@ export const Scatter = memo(function Scatter({
           stroke={guide.color}
           strokeWidth={1}
           strokeDasharray="6 4"
+          opacity={scrubbing ? 0.72 : 0.6}
           pointerEvents="none"
           aria-hidden="true"
         >
@@ -386,6 +395,29 @@ export const Scatter = memo(function Scatter({
               </text>
             );
           })}
+        </g>
+      )}
+      {guide && (
+        <g className="scatter-active-marker" pointerEvents="none" aria-hidden="true">
+          <circle
+            className="scatter-active-halo"
+            cx={guide.x}
+            cy={guide.y}
+            r={scrubbing ? 13 : 10}
+            fill={guide.color}
+            fillOpacity={scrubbing ? 0.15 : 0.08}
+            stroke={guide.color}
+            strokeWidth={scrubbing ? 1.5 : 1.1}
+            strokeOpacity={scrubbing ? 0.65 : 0.5}
+          />
+          <circle
+            cx={guide.x}
+            cy={guide.y}
+            r={activeIsEndpoint ? 6.7 : 4.6}
+            fill={activeIsEndpoint ? guide.color : 'var(--panel)'}
+            stroke={guide.onFrontier ? 'var(--accent)' : activeIsEndpoint ? 'var(--panel)' : guide.color}
+            strokeWidth={activeIsEndpoint ? 1.7 : 2.3}
+          />
         </g>
       )}
     </>

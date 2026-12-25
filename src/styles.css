@@ -88,7 +88,7 @@
   button:disabled { opacity: 0.4; cursor: default; }
   a { color: inherit; text-decoration: none; }
   @media (hover: hover) { button:hover, a:hover { color: var(--fg); } }
-  button:focus-visible, a:focus-visible, input:focus-visible, .configuration-details:focus-visible, .ranking-inspector:focus-visible {
+  button:focus-visible, a:focus-visible, input:focus-visible, .configuration-details:focus-visible, .ranking-inspector:focus-visible, .touch-dock-active:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 3px;
   }
@@ -208,11 +208,166 @@
   .chart-empty span { font-size: 12px; color: var(--fg-2); }
   .chart-frame { position: absolute; inset: 0; overflow: hidden; }
   .chart-svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+  .chart-svg-scatter { touch-action: pan-y; }
   .chart-svg g[role='button']:focus { outline: none; }
   .scatter-pt { cursor: pointer; }
   .scatter-pt:focus-visible > circle:last-child { stroke: var(--accent); stroke-width: 3px; }
   .scatter-plot-label { font-size: 11px; font-weight: 550; fill: color-mix(in srgb, var(--ink) 78%, var(--fg)); paint-order: stroke; stroke: var(--panel); stroke-width: 3.5px; stroke-linejoin: round; }
   .scatter-plot-label[data-active='true'] { font-weight: 650; fill: var(--fg); }
+  .scatter-active-halo { transition: r 120ms cubic-bezier(0.2, 0.8, 0.2, 1), fill-opacity 120ms ease-out; }
+  @media (prefers-reduced-motion: reduce) { .scatter-active-halo { transition: none; } }
+  .touch-dock {
+    height: 84px;
+    flex: none;
+    display: flex;
+    align-items: center;
+    border-bottom: 1px solid var(--line);
+    margin-top: 8px;
+    padding: 6px 0 8px;
+  }
+  .touch-dock-idle {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 4px;
+  }
+  .touch-dock-caption {
+    font-size: 12px;
+    line-height: 18px;
+    font-weight: 500;
+    color: var(--fg-2);
+    text-align: center;
+  }
+  .touch-dock-key { padding: 0; }
+  .touch-dock-active {
+    width: 100%;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 6px;
+    border-radius: 6px;
+  }
+  .touch-dock-top {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    height: 28px;
+  }
+  .touch-dock-model {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    flex: 1;
+  }
+  .touch-dock-model strong {
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .touch-dock-values {
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+    flex-shrink: 0;
+    font-size: 14px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .touch-dock-score { color: var(--fg); }
+  .touch-dock-sep { color: var(--fg-3); font-weight: 400; }
+  .touch-dock-metric { color: var(--fg-2); font-weight: 550; }
+  .touch-dock-actions {
+    display: flex;
+    align-items: center;
+    margin-right: -8px;
+    flex-shrink: 0;
+  }
+  .touch-dock-icon-btn {
+    display: inline-flex;
+    width: 34px;
+    height: 36px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px;
+    color: var(--fg-2);
+  }
+  .touch-dock-icon-btn:active { background: var(--hover); color: var(--accent); }
+  .touch-dock-bottom {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 34px;
+    min-width: 0;
+  }
+  .touch-effort-track {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    gap: 2px;
+    height: 32px;
+    padding: 2px;
+    border-radius: 8px;
+    background: var(--track);
+    touch-action: none;
+  }
+  .touch-effort-btn {
+    flex: 1;
+    min-width: 0;
+    height: 28px;
+    padding-inline: 3px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--fg-2);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .touch-effort-btn[aria-pressed='true'] {
+    background: var(--thumb);
+    color: var(--accent);
+    font-weight: 600;
+    box-shadow: var(--shadow-raised);
+  }
+  .touch-dock-single {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--fg-2);
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .touch-dock-single b { font-weight: 600; color: var(--fg); font-variant-numeric: tabular-nums; }
+  .touch-cluster-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    height: 32px;
+    padding-inline: 8px;
+    flex-shrink: 0;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    font-size: 12px;
+    font-weight: 550;
+    font-variant-numeric: tabular-nums;
+    color: var(--fg);
+  }
+  .touch-cluster-btn:active { background: var(--hover); border-color: var(--accent); color: var(--accent); }
   .scatter-caption, .scatter-key { color: var(--fg-2); font-size: 12px; line-height: 18px; text-align: center; }
   .scatter-caption { position: relative; margin-top: -18px; }
   .scatter-key, .scatter-key span { display: flex; align-items: center; gap: 6px; }
@@ -286,7 +441,7 @@
     .menu-btn, .seg-btn, .choice-option { min-height: 44px; }
     .choice-option { font-size: 14px; }
     .seg-scale { min-width: 56px; }
-    .chart-stage, .chart-wrap:has(.score-table.stacked) .chart-stage { aspect-ratio: 1 / 1.2; flex: none; }
+    .chart-stage, .chart-wrap:has(.score-table.stacked) .chart-stage { aspect-ratio: 1 / 1.12; flex: none; }
     .scatter-key { font-size: 11px; gap: 12px; }
     .score-header, .score-row { grid-template-columns: minmax(0, 1fr) 50px 74px; }
     .score-model { gap: 5px; }
