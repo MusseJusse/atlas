@@ -22,12 +22,6 @@ const otherFamilies = families
       (b.model.released ?? '').localeCompare(a.model.released ?? ''),
   );
 
-/** Precomputed lowercase search haystack per family so typing never reallocates strings. */
-export const searchableFamilies = families.map((family) => ({
-  family,
-  searchText: `${family.model.name} ${family.model.labName}`.toLowerCase(),
-}));
-
 function toSet(selected: string[] | ReadonlySet<string>): ReadonlySet<string> {
   return selected instanceof Set ? selected : new Set(selected);
 }
