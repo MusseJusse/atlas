@@ -71,7 +71,10 @@
   content: ''; position: absolute; inset: 0 var(--gutter) auto; border-top: 1px solid var(--line); pointer-events: none;
 }
 .compare-row[data-expanded], button.compare-score:hover { background: var(--expanded); }
-.compare-row:last-child, .compare-row:last-child .compare-score { border-radius: 0 0 14px 14px; }
+/* Phones square off the sheet, so the last row follows. */
+@media (width > 600px) {
+  .compare-row:last-child, .compare-row:last-child .compare-score { border-radius: 0 0 14px 14px; }
+}
 .compare-score {
   width: 100%; position: relative; padding-inline: var(--gutter); min-height: clamp(75px, 7.6vw, 82px);
 }
