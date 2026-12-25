@@ -45,8 +45,6 @@ const horizontalOptions = [
   { id: 'models', label: 'Models, ranked', divider: true },
 ] as const satisfies readonly ChoiceOption<ViewId | 'models'>[];
 
-const emptyFrontier = new Set<string>();
-
 export function Benchmarks() {
   usePage('Atlas · AI model benchmarks');
   const search = typeof location === 'undefined' ? '' : location.search;
@@ -125,19 +123,13 @@ export function Benchmarks() {
     () => (subscription ? pricingDisclosureFromStore(plotted, settings.countResets) : undefined),
     [subscription, plotted, settings.countResets, pricingVersion],
   );
-  // Only compute frontier family set when frontier highlighting is actually enabled.
+  // Families the model picker emphasizes. Null when the chart draws no frontier.
   const frontier = useMemo(
     () =>
-      settings.frontier
-        ? new Set(
-            paretoFrontier(
-              subscription ? chartRows.filter((row) => row.taskPricing?.basis === 'subscription') : chartRows,
-              view.metric,
-              (model) => model[score],
-            ).map((model) => model.family),
-          )
-        : emptyFrontier,
-    [settings.frontier, chartRows, view.metric, score, subscription],
+      scatter && settings.frontier
+        ? new Set(paretoFrontier(plotted, view.metric, (model) => model[score]).map((model) => model.family))
+        : null,
+    [scatter, settings.frontier, plotted, view.metric, score],
   );
 
   const descending = chartDescending(view.metric, phone, settings.descending);
