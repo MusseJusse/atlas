@@ -1269,7 +1269,7 @@ export function Changelog({ history = bundledHistory }: { history?: SummaryChang
         )}
 
         <div aria-live="polite" aria-atomic="true" className="sr-only">
-          {changeCount} {changeCount === 1 ? 'change' : 'changes'} shown
+          {(!needsArchive || archive) && `${changeCount} ${changeCount === 1 ? 'change' : 'changes'} shown`}
         </div>
 
         {needsArchive && archiveError ? (
