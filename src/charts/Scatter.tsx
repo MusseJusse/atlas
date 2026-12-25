@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'preact/hooks';
-import type { MouseEvent } from 'react';
+import type { CSSProperties, MouseEvent } from 'react';
 import { memo } from '../preact-lite';
 import { taskCostLabel } from '../pricing-store';
 import { modelColor } from '../model-presentation';
@@ -198,6 +198,7 @@ export const Scatter = memo(function Scatter({
     series,
     points,
     labels,
+    plotLabels,
     rowHeight,
     connectors,
     logTicks,
@@ -364,6 +365,29 @@ export const Scatter = memo(function Scatter({
           );
         })}
       </g>
+      {plotLabels.length > 0 && (
+        <g className="scatter-plot-labels" pointerEvents="none" aria-hidden="true">
+          {plotLabels.map((item) => {
+            const isActive = activeFamily === item.row.family;
+            const dimmed = (activeFamily !== null && !isActive) || (settings.frontier && !frontierIds.has(item.row.id));
+            return (
+              <text
+                key={item.row.id}
+                x={item.x}
+                y={item.y}
+                textAnchor={item.anchor}
+                className="scatter-plot-label"
+                data-plot-label={item.row.family}
+                data-active={isActive ? 'true' : undefined}
+                style={{ '--ink': modelColor(item.row) } as CSSProperties}
+                opacity={dimmed ? 0.15 : 1}
+              >
+                {item.text}
+              </text>
+            );
+          })}
+        </g>
+      )}
     </>
   );
 });

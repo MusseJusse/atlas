@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { models, type Model } from '../models';
+import { defaultSelected } from '../default-selected';
+import { models, visibleModels, type Model } from '../models';
 import { barDomain, linearScale, logScale } from '../scales';
 import { scatterDomain } from '../scatter-data';
 import { barGeometry, combinedBarWidth, separateBarWidth, valueLabelWidth } from './bar-geometry';
@@ -60,6 +61,52 @@ it.each([375, 1100])('labels a log axis too narrow for any round tick, width=%s'
   const rows = measureScatterRows([model('low', 'a', 0.75), model('high', 'a', 0.85)], 'cost', false);
   expect(scatterGeometry(rows, 'cost', width, 540, true, false).logTicks.length).toBeGreaterThan(1);
 });
+
+it.each(['cost', 'tokens', 'time'] as const)(
+  'places collision-free direct scatter plot labels when connectors are absent, metric=%s',
+  (metric) => {
+    const defaultRows = measureScatterRows(
+      visibleModels(defaultSelected, ['none', 'max']),
+      metric,
+      false,
+    );
+    // Desktop with connectors uses the side-by-side table leader lines instead of duplicate inline plot labels.
+    expect(scatterGeometry(defaultRows, metric, 1360, 760, true, false, false).plotLabels).toEqual([]);
+
+    for (const [width, height] of [[328, 394], [343, 412], [358, 430], [700, 420]] as const) {
+      const geo = scatterGeometry(defaultRows, metric, width, height, true, false, false);
+      expect(geo.connectors).toBe(false);
+      expect(geo.plotLabels.length).toBeGreaterThanOrEqual(4);
+      expect(geo.plotLabels.length).toBeLessThanOrEqual(width < 600 ? 6 : 8);
+
+      // Every label stays inside the plot bounds, avoids every point, and avoids every other label.
+      for (const [index, label] of geo.plotLabels.entries()) {
+        expect(label.box.left).toBeGreaterThanOrEqual(geo.left + 4);
+        expect(label.box.right).toBeLessThanOrEqual(width - 8);
+        expect(label.box.top).toBeGreaterThanOrEqual(6);
+        expect(label.box.bottom).toBeLessThanOrEqual(geo.bottom - 6);
+        for (const other of geo.plotLabels.slice(index + 1)) {
+          const separated =
+            label.box.right + 6 <= other.box.left ||
+            other.box.right + 6 <= label.box.left ||
+            label.box.bottom + 4 <= other.box.top ||
+            other.box.bottom + 4 <= label.box.top;
+          expect(separated).toBe(true);
+        }
+        for (const pt of geo.points) {
+          const nearestX = Math.max(label.box.left, Math.min(pt.x, label.box.right));
+          const nearestY = Math.max(label.box.top, Math.min(pt.y, label.box.bottom));
+          expect(Math.hypot(pt.x - nearestX, pt.y - nearestY)).toBeGreaterThanOrEqual(6.49);
+        }
+      }
+    }
+
+    // With frontier filter enabled, only Pareto-frontier endpoints get direct labels.
+    const frontierGeo = scatterGeometry(defaultRows, metric, 358, 430, true, false, true);
+    expect(frontierGeo.plotLabels.length).toBeGreaterThan(0);
+    expect(frontierGeo.plotLabels.every((label) => frontierGeo.frontierIds.has(label.row.id))).toBe(true);
+  },
+);
 
 it('keeps negative bars below zero, reserves label space and avoids overlapping value labels', () => {
   const rows = measureRows([-88.6, -88.6, 0, 46.4].map((intelligence, i) => ({

@@ -19,8 +19,18 @@ import {
   paretoFrontier,
   visibleModelsFromStore,
 } from './catalog-store';
-import { metrics, resolveView, viewDescriptions, views, type ViewId } from './chart-definitions';
-import { chartDescending, readSettings, readView, writeSettings, type Settings } from './state';
+import { metrics, resolveView, viewDescriptions, views, type View, type ViewId } from './chart-definitions';
+import {
+  chartDescending,
+  defaultView,
+  readSavedView,
+  readSettings,
+  readView,
+  saveView,
+  writeSettings,
+  type Settings,
+} from './state';
+import { isPhoneViewport, PHONE_MEDIA_QUERY } from './view-preference';
 import { formatUtcDate } from './formatDate';
 import { SiteHeader } from './SiteHeader';
 import { isSearchShortcut, usePage } from './usePage';
@@ -35,22 +45,38 @@ const horizontalOptions = [
   { id: 'models', label: 'Models, ranked', divider: true },
 ] as const satisfies readonly ChoiceOption<ViewId | 'models'>[];
 
+function matchingScatterView(current: View, fallback: ViewId): ViewId {
+  if (current.metric === 'tokensTotal') return 'tokens-task';
+  return scatterViews.find((candidate) => candidate.metric === current.metric)?.id ?? fallback;
+}
+
 export function Benchmarks() {
   usePage('Atlas · AI model benchmarks');
   const search = typeof location === 'undefined' ? '' : location.search;
   const [settings, setSettings] = useState(() => readSettings(search));
-  const [active, setActive] = useState(() => readView(search));
+  const [savedView, setSavedView] = useState<ViewId | null>(() => readSavedView());
+  const [active, setActive] = useState<ViewId>(() =>
+    readView(search, { phone: isPhoneViewport(), saved: savedView }),
+  );
   const [pickerOpen, setPickerOpen] = useState<PickerOpen>(false);
   const [sidebarMod, warmSidebar] = useLazyModule(sidebarModule, pickerOpen);
   const catalog = useLateStore(catalogStore);
   const subscriptions = useLateStore(pricingStore);
   const keyboardProxy = useRef<HTMLInputElement>(null);
   const [highlighted, setHighlighted] = useState<string | null>(null);
-  const phone = useMediaQuery('(max-width: 600px)');
+  const phone = useMediaQuery(PHONE_MEDIA_QUERY);
   const update = useCallback(
     (patch: Partial<Settings>) => setSettings((current) => ({ ...current, ...patch })),
     [],
   );
+  const selectView = useCallback((next: ViewId) => {
+    setActive(next);
+    setSavedView(next);
+    saveView(next);
+  }, []);
+  const warmRanking = useCallback(() => {
+    void import('./charts/lazy-views').then((m) => m.rankingModule.load());
+  }, []);
 
   useEffect(() => {
     if (settings.pricingMode !== 'subscription') return;
@@ -76,6 +102,10 @@ export function Benchmarks() {
   }, [pickerOpen, sidebarMod]);
 
   const view = views.find((view) => view.id === active) ?? views[0]!;
+  const lastBarView = useRef<ViewId>(view.mode === 'bars' ? view.id : 'intelligence');
+  const lastScatterView = useRef<ViewId>(view.mode === 'scatter' ? view.id : 'cost-intelligence');
+  if (view.mode === 'bars') lastBarView.current = view.id;
+  else lastScatterView.current = view.id;
   const { scatter, linear } = resolveView(view, settings);
   // Subscription estimates apply only to the cost views.
   const pricing = view.metric === 'cost';
@@ -124,9 +154,9 @@ export function Benchmarks() {
 
   // A layout effect, so the URL is saved with the view. Any later and a quick Back or Forward gets overwritten.
   useLayoutEffect(() => {
-    const nextUrl = writeSettings(settings, active);
+    const nextUrl = writeSettings(settings, active, defaultView(phone), savedView !== null && savedView !== active);
     if (nextUrl !== (location.search || '/')) history.replaceState(null, '', nextUrl);
-  }, [settings, active]);
+  }, [settings, active, phone, savedView]);
   useLayoutEffect(() => {
     let navigation = 0;
     const pop = () => {
@@ -138,8 +168,10 @@ export function Benchmarks() {
       const apply = () => {
         // A newer Back or Forward has replaced this one while its chart was loading.
         if (id !== navigation) return;
+        const saved = readSavedView();
+        setSavedView(saved);
         setSettings(readSettings(nextSearch));
-        setActive(readView(nextSearch));
+        setActive(readView(nextSearch, { phone: isPhoneViewport(), saved }));
       };
       if (preload) void preload.catch(() => {}).finally(apply);
       else apply();
@@ -155,7 +187,7 @@ export function Benchmarks() {
       <a href="#benchmark-workspace" className="sr-only skip-link">
         Skip to benchmarks
       </a>
-      <SiteHeader current="benchmarks" onCurrent={() => setActive(views[0].id)} />
+      <SiteHeader current="benchmarks" onCurrent={() => selectView(defaultView(phone))} />
       {SidebarComponent ? (
         <SidebarComponent
           settings={settings}
@@ -179,7 +211,7 @@ export function Benchmarks() {
                 label={metrics[scatter ? 'intelligence' : view.metric].label}
                 options={verticalOptions}
                 current={scatter ? 'intelligence' : view.id}
-                choose={(id) => { if (!(scatter && id === 'intelligence')) setActive(id); }}
+                choose={(id) => { if (!(scatter && id === 'intelligence')) selectView(id); }}
                 align="start"
               />
               {scatter && <span className="axis-vs" aria-hidden="true">vs</span>}
@@ -188,7 +220,7 @@ export function Benchmarks() {
                 label={scatter ? `${metrics[view.metric].label}, ${linear ? 'linear' : 'log'}` : 'Models, ranked'}
                 options={horizontalOptions}
                 current={scatter ? view.id : 'models'}
-                choose={(id) => { if (id !== 'models') setActive(id); else if (scatter) setActive('intelligence'); }}
+                choose={(id) => { if (id !== 'models') selectView(id); else if (scatter) selectView(lastBarView.current); }}
                 align="end"
               >
                 {scatter ? <span className="choice-lbl">{metrics[view.metric].label}</span> : undefined}
@@ -219,6 +251,25 @@ export function Benchmarks() {
                 <kbd aria-hidden="true" className="kbd-hint">/</kbd>
               </button>
               <ChartOptions settings={settings} update={update} descending={descending} pricing={pricing} scatter={scatter} />
+            </div>
+            <div className="tb-phone-mode">
+              <div className="seg-track phone-view-toggle" role="group" aria-label="Chart view">
+                <button
+                  className="seg-btn"
+                  aria-pressed={!scatter}
+                  onTouchStart={scatter ? warmRanking : undefined}
+                  onClick={() => { if (scatter) selectView(lastBarView.current); }}
+                >
+                  Rankings
+                </button>
+                <button
+                  className="seg-btn"
+                  aria-pressed={scatter}
+                  onClick={() => { if (!scatter) selectView(matchingScatterView(view, lastScatterView.current)); }}
+                >
+                  Scatter
+                </button>
+              </div>
             </div>
             <div className="tb-phone-row">
               <button

@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 import { defaultSelected } from './default-selected';
 import { lazyModule } from './lazy';
+import { isPhoneViewport, readSavedView, readView } from './view-preference';
 
 const defaultSelectedSet = new Set<string>(defaultSelected);
 const barViewIds = new Set(['intelligence', 'cost-task', 'tokens-ranking', 'tokens-total', 'time-task']);
@@ -19,9 +20,8 @@ export function getLoadedPage(page: string | null): ComponentType | null {
   return benchmarks.get()?.Benchmarks ?? null;
 }
 
-/** Preload only the extra data or chart chunks required by a Benchmarks query string. Returns null for default `/`. */
+/** Preload only the extra data or chart chunks required by a Benchmarks query string, viewport default, or saved view. Returns null for default desktop `/`. */
 export function preloadBenchmarkSearch(search: string): Promise<unknown> | null {
-  if (!search) return null;
   const params = new URLSearchParams(search);
   const tasks: Promise<unknown>[] = [];
   const selected = params.get('selected');
@@ -31,10 +31,9 @@ export function preloadBenchmarkSearch(search: string): Promise<unknown> | null 
   if (params.get('pricing') === 'subscription' || params.has('plan')) {
     tasks.push(import('./data/subscriptions'));
   }
-  const chartParam = params.get('chart');
-  const resolvedId = chartParam === 'tokens-task' && params.get('scatter') === 'false' ? 'tokens-ranking' : chartParam;
-  if (resolvedId && barViewIds.has(resolvedId)) {
-    const phone = typeof matchMedia === 'function' && matchMedia('(max-width: 600px)').matches;
+  const phone = isPhoneViewport();
+  const resolvedId = readView(search, { phone, saved: readSavedView() });
+  if (barViewIds.has(resolvedId)) {
     tasks.push(import('./charts/lazy-views').then<unknown>((m) => (phone ? m.rankingModule : m.barPlotModule).load()));
   }
   return tasks.length ? Promise.all(tasks) : null;

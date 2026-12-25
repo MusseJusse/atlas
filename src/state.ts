@@ -1,6 +1,7 @@
 import { getFamilyIds } from './catalog-store';
 import { defaultSelected } from './default-selected';
 import { metrics, views, type Metric, type ViewId } from './chart-definitions';
+export { defaultView, readExplicitView, readSavedView, readView, saveView, VIEW_STORAGE_KEY } from './view-preference';
 import { readSubscriptionPlansFromStore, type PricingSettings } from './pricing-store';
 import { effortGroup, efforts } from './data/efforts';
 
@@ -58,14 +59,6 @@ export function readSettings(search: string): Settings {
   };
 }
 
-export function readView(search: string): ViewId {
-  const params = new URLSearchParams(search);
-  const id = params.get('chart');
-  // Before axis menus, tokens bars were the tokens-task view with scatter turned off.
-  if (id === 'tokens-task' && params.get('scatter') === 'false') return 'tokens-ranking';
-  return views.find((view) => view.id === id)?.id ?? views[0].id;
-}
-
 /** Mobile ranges put the better end first unless the user chose an order. */
 export function chartDescending(metric: Metric, phone: boolean, descending: Settings['descending']) {
   return descending ?? (phone && metrics[metric].higherIsBetter);
@@ -76,7 +69,12 @@ function sameIds(ids: string[], others: string[]) {
   return ids.length === others.length && ids.every((id) => others.includes(id));
 }
 
-export function writeSettings(settings: Settings, view: ViewId) {
+export function writeSettings(
+  settings: Settings,
+  view: ViewId,
+  defaultViewId: ViewId = views[0].id,
+  keepChart = false,
+) {
   const params = new URLSearchParams();
   if (!sameIds(settings.selected, defaults.selected))
     params.set('selected', settings.selected.join(','));
@@ -92,6 +90,6 @@ export function writeSettings(settings: Settings, view: ViewId) {
   if (settings.combined) params.set('combined', 'true');
   if (settings.descending !== null) params.set('sort', settings.descending ? 'desc' : 'asc');
   if (settings.linear.length) params.set('linear', settings.linear.join(','));
-  if (view !== views[0].id) params.set('chart', view);
+  if (keepChart || view !== defaultViewId) params.set('chart', view);
   return params.size ? `?${params}` : '/';
 }

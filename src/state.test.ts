@@ -1,7 +1,17 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { efforts } from './data/efforts';
 import './models'; // Registers the family IDs that readSettings accepts.
-import { defaults, readSettings, readView, writeSettings } from './state';
+import {
+  defaultView,
+  defaults,
+  readExplicitView,
+  readSavedView,
+  readSettings,
+  readView,
+  saveView,
+  VIEW_STORAGE_KEY,
+  writeSettings,
+} from './state';
 
 describe('URL settings', () => {
   it('keeps combined bars off by default and round-trips explicit opt-in', () => {
@@ -85,4 +95,59 @@ describe('URL settings', () => {
       expect(url).not.toContain('unknown');
     },
   );
+});
+
+describe('view defaults, URL overrides, and local persistence', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('defaults to ranked intelligence on mobile and cost scatter on desktop', () => {
+    expect(defaultView(true)).toBe('intelligence');
+    expect(defaultView(false)).toBe('cost-intelligence');
+    expect(readView('', { phone: true })).toBe('intelligence');
+    expect(readView('', { phone: false })).toBe('cost-intelligence');
+  });
+
+  it('prefers explicit URL params over saved preference and viewport defaults', () => {
+    expect(readExplicitView('')).toBeNull();
+    expect(readExplicitView('?chart=unknown')).toBeNull();
+    expect(readExplicitView('?chart=cost-intelligence')).toBe('cost-intelligence');
+    expect(readExplicitView('?chart=tokens-task&scatter=false')).toBe('tokens-ranking');
+
+    expect(readView('', { phone: true, saved: 'cost-intelligence' })).toBe('cost-intelligence');
+    expect(readView('', { phone: false, saved: 'intelligence' })).toBe('intelligence');
+    expect(readView('?chart=time-intelligence', { phone: true, saved: 'cost-task' })).toBe('time-intelligence');
+    expect(readView('?chart=cost-intelligence', { phone: true, saved: 'intelligence' })).toBe('cost-intelligence');
+    expect(readView('?chart=intelligence', { phone: false, saved: 'cost-intelligence' })).toBe('intelligence');
+    expect(readView('?chart=unknown', { phone: true, saved: 'time-task' })).toBe('time-task');
+  });
+
+  it('omits chart param for the viewport default unless keeping an explicit override', () => {
+    expect(writeSettings(defaults, 'intelligence', 'intelligence')).toBe('/');
+    expect(writeSettings(defaults, 'cost-intelligence', 'intelligence')).toBe('?chart=cost-intelligence');
+    expect(writeSettings(defaults, 'cost-intelligence', 'cost-intelligence', false)).toBe('/');
+    expect(writeSettings(defaults, 'cost-intelligence', 'cost-intelligence', true)).toBe('?chart=cost-intelligence');
+  });
+
+  it('reads and writes valid views in localStorage and ignores invalid or unavailable storage', () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => { store.set(key, value); },
+    });
+    expect(readSavedView()).toBeNull();
+    saveView('time-intelligence');
+    expect(store.get(VIEW_STORAGE_KEY)).toBe('time-intelligence');
+    expect(readSavedView()).toBe('time-intelligence');
+    store.set(VIEW_STORAGE_KEY, 'not-a-view');
+    expect(readSavedView()).toBeNull();
+
+    vi.stubGlobal('localStorage', {
+      getItem: () => { throw new Error('blocked'); },
+      setItem: () => { throw new Error('blocked'); },
+    });
+    expect(() => saveView('intelligence')).not.toThrow();
+    expect(readSavedView()).toBeNull();
+  });
 });
