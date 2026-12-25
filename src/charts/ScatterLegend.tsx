@@ -11,6 +11,7 @@ export function ScatterLegend({
   linear,
   labels,
   subscription,
+  hideKey = false,
   interactions,
 }: {
   geometry: ScatterGeometry;
@@ -18,6 +19,7 @@ export function ScatterLegend({
   linear: boolean;
   labels: boolean;
   subscription: boolean;
+  hideKey?: boolean;
   interactions: Interactions;
 }) {
   const { stacked, right, left, rowHeight } = geometry;
@@ -28,13 +30,17 @@ export function ScatterLegend({
     : metrics[metric].label;
   return (
     <>
-      <div className="scatter-caption" style={plotWidth}>
-        {axis} · {linear ? 'linear' : 'log'} scale
-      </div>
-      <div className="scatter-key" style={plotWidth}>
-        <span>Lower reasoning levels</span>
-        <span>{labels ? 'Highest shown in table' : 'Highest visible level'}</span>
-      </div>
+      {!hideKey && (
+        <>
+          <div className="scatter-caption" style={plotWidth}>
+            {axis} · {linear ? 'linear' : 'log'} scale
+          </div>
+          <div className="scatter-key" style={plotWidth}>
+            <span>Lower reasoning levels</span>
+            <span>{labels ? 'Highest shown in table' : 'Highest visible level'}</span>
+          </div>
+        </>
+      )}
       {labels && (
         <div
           className={stacked ? 'score-table stacked' : 'score-table alongside'}

@@ -43,7 +43,7 @@ export function scatterGeometry(
   const left = mobile ? 46 : 64;
   const gutter = scatterLabelGutter(width, labelsEnabled);
   const right = width - (gutter || 24);
-  const top = 30;
+  const top = mobile ? 18 : 30;
   const bottom = Math.max(130, height - 60);
   const domain = scatterDomain(rows, metric, linear);
   const x = linear

@@ -109,3 +109,52 @@ export function InspectorOverlay({
     </aside>
   );
 }
+
+/** Bottom sheet showing full model configuration details on phones without shifting chart layout. */
+export function ConfigurationDetailsSheet({
+  model,
+  metric,
+  rows,
+  subscription,
+  buttonRef,
+  onClose,
+}: {
+  model: Model;
+  metric: Metric;
+  rows: readonly Model[];
+  subscription: boolean;
+  buttonRef: RefObject<HTMLButtonElement | null>;
+  onClose: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const backdropPress = useRef(false);
+  useLayoutEffect(() => {
+    dialog.current?.showModal();
+  }, []);
+  return (
+    <dialog
+      ref={dialog}
+      className="m-0 mt-auto max-h-[85svh] w-full max-w-none overflow-y-auto overscroll-contain rounded-t-2xl border-0 bg-panel px-4 pt-4 pb-[calc(20px+env(safe-area-inset-bottom))] text-fg shadow-[var(--shadow-pop)] backdrop:bg-[rgb(9_14_26/0.4)] motion-safe:animate-[sheet-in_220ms_cubic-bezier(0.2,0.8,0.2,1)] motion-safe:backdrop:animate-[fade-in_220ms_ease-out]"
+      aria-label="Configuration details"
+      onClose={() => {
+        onClose();
+        buttonRef.current?.focus({ preventScroll: true });
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') event.stopPropagation();
+      }}
+      onPointerDown={(event) => { backdropPress.current = event.target === event.currentTarget; }}
+      onClick={(event) => { if (backdropPress.current && event.target === event.currentTarget) event.currentTarget.close(); }}
+    >
+      <ConfigurationDetails
+        model={model}
+        metric={metric}
+        rows={rows}
+        mode="scatter"
+        subscription={subscription}
+        pinned
+        onClose={() => dialog.current?.close()}
+      />
+    </dialog>
+  );
+}
