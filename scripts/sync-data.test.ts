@@ -1,29 +1,29 @@
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { runCommand, syncData } from './sync-data';
 import { historySchema, snapshotSchema, fetchSnapshot } from './model-updates';
 import { aaModels, sourceFixture } from './fixtures/aa-source';
 
 const directories: string[] = [];
-afterEach(async () => {
-  await Promise.all(directories.splice(0).map((path) => rm(path, { recursive: true, force: true })));
-});
+let templateDir = '';
+let templateRemote = '';
+let templateOriginalHead = '';
+let templateOriginalStatus = '';
 
-async function fixture() {
-  const directory = await mkdtemp(join(tmpdir(), 'test-data-sync-'));
-  directories.push(directory);
-  const cwd = join(directory, 'repo');
-  const remote = join(directory, 'remote.git');
+beforeAll(async () => {
+  templateDir = await mkdtemp(join(tmpdir(), 'test-data-sync-template-'));
+  const cwd = join(templateDir, 'repo');
+  templateRemote = join(templateDir, 'remote.git');
   await mkdir(join(cwd, 'src/data'), { recursive: true });
   const git = (...args: string[]) => runCommand('git', args, cwd);
-  git('init', '--bare', remote);
+  git('init', '--bare', templateRemote);
   git('init', '-b', 'main');
   git('config', 'user.name', 'Sync test');
   git('config', 'user.email', 'sync@example.com');
   git('config', 'commit.gpgsign', 'false');
-  git('remote', 'add', 'origin', remote);
+  git('remote', 'add', 'origin', templateRemote);
   const { rows: next, fetcher } = sourceFixture([structuredClone(aaModels[0]!)]);
   next[0]!.release.name = 'Baseline';
   const baseline = { ...await fetchSnapshot(fetcher), fetchedAt: '2026-10-13T20:47:14.735Z' };
@@ -43,8 +43,32 @@ async function fixture() {
   git('switch', '-c', 'my-work');
   await writeFile(join(cwd, 'README.md'), 'My uncommitted work');
   await writeFile(join(cwd, 'notes.txt'), 'My untracked notes');
-  const originalHead = git('rev-parse', 'HEAD');
-  const originalStatus = git('status', '--porcelain');
+  templateOriginalHead = git('rev-parse', 'HEAD');
+  templateOriginalStatus = git('status', '--porcelain');
+});
+
+afterEach(async () => {
+  await Promise.all(directories.splice(0).map((path) => rm(path, { recursive: true, force: true })));
+});
+
+afterAll(async () => {
+  if (templateDir) await rm(templateDir, { recursive: true, force: true });
+});
+
+async function fixture() {
+  const directory = await mkdtemp(join(tmpdir(), 'test-data-sync-'));
+  directories.push(directory);
+  await cp(templateDir, directory, { recursive: true });
+  const cwd = join(directory, 'repo');
+  const remote = join(directory, 'remote.git');
+  const configPath = join(cwd, '.git/config');
+  const config = await readFile(configPath, 'utf8');
+  await writeFile(configPath, config.replace(templateRemote, remote));
+  const git = (...args: string[]) => runCommand('git', args, cwd);
+  const { rows: next, fetcher } = sourceFixture([structuredClone(aaModels[0]!)]);
+  next[0]!.release.name = 'Baseline';
+  const originalHead = templateOriginalHead;
+  const originalStatus = templateOriginalStatus;
   const originalWorktrees = git('worktree', 'list', '--porcelain');
   let request: { url: string; headRefName: string; headRefOid: string } | undefined;
   let failValidation = false;

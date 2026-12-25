@@ -1,5 +1,24 @@
-import { expect, it } from 'vitest';
-import { advantage, choices, chooseEffort, costGap, matchesSearch, readPair, variants, writePairUrl } from './comparison';
+import { expect, it, vi } from 'vitest';
+import { advantage, choices, chooseEffort, costGap, matchesSearch, readPair, writePairUrl } from './comparison';
+
+// Fixed rows, so a benchmark sync cannot change which efforts are measured.
+vi.mock('virtual:benchmarks', () => {
+  const orders: Record<string, number> = { low: 20, medium: 30, high: 40, xhigh: 50, max: 60 };
+  const rows = (family: string, name: string, labName: string, measured: string[], unmeasured: string[] = []) =>
+    [...measured, ...unmeasured].map((effort) => ({
+      id: `${family}-${effort}`, family, name, labName, released: '2026-01-01', effort, effortOrder: orders[effort],
+      intelligence: measured.includes(effort) ? 50 : null,
+    }));
+  return { default: { models: [
+    ...rows('gpt-6-3-astra', 'GPT-6.3 Astra', 'OpenAI', ['low', 'medium', 'high', 'max']),
+    ...rows('claude-fable-5-2', 'Claude Fable 5.2', 'Anthropic', ['high']),
+    ...rows('claude-opus-5-5', 'Claude Opus 5.5', 'Anthropic', ['max']),
+    ...rows('gemini-4-neon', 'Gemini 4 Neon', 'Google', ['low', 'xhigh']),
+    ...rows('kimi-k3-1-pro', 'Kimi K3.1 Pro', 'Kimi', ['max'], ['high']),
+    ...rows('gpt-6-luna', 'GPT-6 Luna', 'OpenAI', ['max']),
+    ...rows('speed-only', 'Speed only', 'Test', [], ['high']),
+  ] } };
+});
 
 it('reports savings against the larger value and score differences in points', () => {
   expect(advantage('tokens', 2000, 500)).toEqual({ winner: 1, text: '75% fewer' });
@@ -25,8 +44,7 @@ it('does not pick a winner without two distinguishable measurements', () => {
 });
 
 it('excludes speed-only families and falls back to the nearest measured effort', () => {
-  expect(choices.every((model) => variants(model).every((row) => row.intelligence !== null))).toBe(true);
-  expect(choices.some((model) => model.family === 'claude-opus-4-6')).toBe(false);
+  expect(choices.some((model) => model.family === 'speed-only')).toBe(false);
 
   const kimi = choices.find((model) => model.family === 'kimi-k3-1-pro')!;
   expect(chooseEffort(kimi, 'high').effort).toBe('max');

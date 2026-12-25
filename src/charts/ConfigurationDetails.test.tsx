@@ -7,7 +7,8 @@ import type { Metric } from '../chart-definitions';
 import { ConfigurationDetails } from './ConfigurationDetails';
 
 // Fix formatting inputs so upstream benchmark changes do not alter these UI assertions.
-const sol = { ...models.find((model) => model.id === 'gpt-6-1-sol-xhigh')!, cost: 0.393 };
+const sol: Model = { ...models[0]!, id: 'sol', family: 'gpt-6-1-sol', name: 'GPT-6.1 Sol', lab: 'openai', labName: 'OpenAI',
+  effort: 'xhigh', effortLabel: 'xhigh', cost: 0.393, intelligence: 50, tokens: 9000, tokensTotal: 5000000 };
 
 function render(model: Model, metric: Metric = 'cost') {
   return renderToStaticMarkup(
@@ -21,7 +22,7 @@ function render(model: Model, metric: Metric = 'cost') {
 }
 
 it('shows the full model identity and accessible measurement labels', () => {
-  const opus = models.find((model) => model.id === 'claude-opus-5-5-xhigh')!;
+  const opus = { ...sol, name: 'Claude Opus 5.5', lab: 'anthropic', labName: 'Anthropic' };
   const markup = render(opus);
   expect(markup).toContain(opus.name);
   expect(markup).toContain('src="/logos/anthropic.svg"');
@@ -57,10 +58,18 @@ it('shows the active chart metric and supporting values without duplicate rows',
   }
 });
 
-it('shows the agent configuration, coding score and agent cost with the correct source', async () => {
-  const { codingAgents } = await import('../data/coding-agents');
-  const sol = codingAgents.find((row) => row.family === 'gpt-6-1-sol')!;
-  const markup = render(sol);
+it('shows the agent configuration, coding score and agent cost with the correct source', () => {
+  const agentRow: Model = {
+    ...sol,
+    codingScore: 54.1,
+    cost: 1.5,
+    codingAgent: {
+      name: 'Codex',
+      configuration: 'Codex - GPT-6.1 Sol (max)',
+      source: 'https://artificialanalysis.ai/agents/coding-agents',
+    },
+  };
+  const markup = render(agentRow);
   expect(markup).toContain('Codex - GPT-6.1 Sol (max)');
   expect(markup).toContain('Coding Agent Index v2.0');
   expect(markup).toContain('54.1');
@@ -71,10 +80,19 @@ it('shows the agent configuration, coding score and agent cost with the correct 
   expect(markup.match(/<dt /g)).toHaveLength(2);
 });
 
-it('shows Cyber scores and costs with the evaluation source and fallback settings', async () => {
-  const { cyberModels } = await import('../data/cyber-index');
-  const opus = cyberModels.find((row) => row.family === 'claude-opus-5-5')!;
-  const markup = render(opus);
+it('shows Cyber scores and costs with the evaluation source and fallback settings', () => {
+  const cyberRow: Model = {
+    ...sol,
+    effortLabel: 'Max, Default Fallback',
+    cyberScore: 28.7,
+    cost: 9.75,
+    cyber: {
+      configuration: 'Claude Opus 5.5 (Max, Default Fallback)',
+      trustedAccess: false,
+      source: 'https://artificialanalysis.ai/evaluations/artificial-analysis-cyber-index',
+    },
+  };
+  const markup = render(cyberRow);
   expect(markup).toContain('Max, Default Fallback');
   expect(markup).toContain('Cyber Index');
   expect(markup).toContain('28.7');
@@ -82,21 +100,21 @@ it('shows Cyber scores and costs with the evaluation source and fallback setting
   expect(markup).toContain('href="https://artificialanalysis.ai/evaluations/artificial-analysis-cyber-index"');
   expect(markup).not.toContain('Intelligence index');
   expect(markup.match(/<dt /g)).toHaveLength(2);
-  const trusted = cyberModels.find((row) => row.cyber?.trustedAccess)!;
-  expect(render(trusted)).toContain('trusted access');
 });
 
 it('distinguishes subscription estimates and API fallbacks with provenance', async () => {
-  const { subscriptionRows } = await import('../data/subscriptions');
-  const { defaults } = await import('../state');
-  const [priced] = subscriptionRows([sol], { ...defaults, pricingMode: 'subscription' });
-  const markup = render(priced!);
+  // Loading the module registers the capture date that the card prints.
+  await import('../data/subscriptions');
+  const markup = render({ ...sol, taskPricing: {
+    basis: 'subscription', apiCost: 0.8, plan: 'ChatGPT Pro 10x', feeUsd: 100, confidence: 'high',
+    dataDate: '2026-11-01', ratio: 0.5, resetBoost: 1,
+  } });
   expect(markup).toContain('Estimated subscription cost per task');
   expect(markup).toContain('Measured API cost per task');
   expect(markup).toContain('External coding token mix');
   expect(markup).toContain('ChatGPT Pro 10x');
-  const [fallback] = subscriptionRows([{ ...sol, family: 'unknown' }], { ...defaults, pricingMode: 'subscription' });
-  expect(render(fallback!)).toContain('API fallback');
-  expect(render(fallback!)).not.toContain('Estimated subscription cost per task');
+  const fallback = render({ ...sol, taskPricing: { basis: 'api-fallback', reason: 'No subscription estimate for this model.' } });
+  expect(fallback).toContain('API fallback');
+  expect(fallback).not.toContain('Estimated subscription cost per task');
   expect(render(sol)).toContain('Cost per task (API)');
 });

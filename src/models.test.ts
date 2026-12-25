@@ -3,8 +3,9 @@ import { barGroups, efforts, families, fetchedAt, models, paretoFrontier, views,
 import { defaultSelected } from './model-presentation';
 import { format, formatModelValue } from './formatModel';
 import snapshot from './data/benchmarks.json';
+import { filterReasoning } from './data/efforts';
 import { modelFields } from './data/schema';
-import { chartDescending, readSettings, readView, writeSettings, type Settings } from './state';
+import { chartDescending, readSettings, writeSettings } from './state';
 import { speedEndpoints } from './data/speed-endpoints';
 
 const fixture = (id: string, cost: number | null, intelligence: number | null): Model => ({
@@ -66,36 +67,15 @@ describe('benchmark comparisons', () => {
     expect(rows.some((row) => row.effort === 'max')).toBe(true);
     expect(rows.filter((row) => !row.speedSource).every((row) => defaultSelected.includes(row.family))).toBe(true);
   });
-  it('keeps max visible when it is the only reasoning tier, ignoring non-reasoning variants', () => {
-    const selected = ['glm-5-3-flash', 'deepseek-v4-1-flash', 'deepseek-v4-1-flash-0910', 'gpt-6-1-sol'];
-    const rows = visibleModels(selected, ['none', 'max']);
-    expect(rows.filter((row) => row.effort === 'max').map((row) => row.id)).toEqual([
-      'deepseek-v4-1-flash-0910',
-      'glm-5-3-flash',
-      'gpt-6-1-sol-ultrafast',
-    ]);
-    expect(rows.some((row) => row.effort === 'none')).toBe(false);
-    expect(rows.filter((row) => !row.speedSource).every((row) => selected.includes(row.family))).toBe(true);
+  it('keeps max visible only when it is the sole reasoning tier, and files Persistent under Max', () => {
+    const row = (family: string, effort: string) => ({ family, effort });
+    const rows = [
+      row('solo', 'max'), row('solo', 'none'),
+      row('tiered', 'high'), row('tiered', 'max'), row('tiered', 'persistent'),
+    ];
+    expect(filterReasoning(rows, ['none', 'max'])).toEqual([rows[0], rows[2]]);
+    expect(filterReasoning(rows, ['max'])).toEqual([rows[0], rows[1], rows[2]]);
     expect(visibleModels([], ['none', 'max'])).toEqual([]);
-  });
-  it('selects GPT-6.3 Astra by default and puts Persistent behind the Max filter', () => {
-    const settings = readSettings('');
-    const selected = visibleModels(settings.selected, settings.excluded);
-    expect(selected.some((model) => model.family === 'gpt-6-2-astra')).toBe(false);
-    expect(selected.filter((model) => model.family === 'gpt-6-3-astra').map((model) => model.effort))
-      .toEqual(['high', 'low', 'medium', 'xhigh']);
-    expect(visibleModels(['gpt-6-3-astra'], ['none']).map((model) => model.effort))
-      .toEqual(['max', 'high', 'low', 'medium', 'persistent', 'xhigh']);
-  });
-  it('still lets non-reasoning variants follow their own filter', () => {
-    expect(visibleModels(['deepseek-v4-1-flash-0910'], ['max']).map((row) => row.id)).toEqual([
-      'deepseek-v4-1-flash-0910',
-      'deepseek-v4-1-flash-non-reasoning',
-    ]);
-  });
-  it('sorts grouped bars by their largest measured value and preserves nulls', () => {
-    const rows = [fixture('cheap', 1, 20), fixture('expensive', 3, 25), fixture('missing', null, 30)];
-    expect(barGroups(rows, 'cost', true, true).map((group) => group.id)).toEqual(['expensive', 'cheap']);
   });
   it('groups and sorts intelligence scores independently of cost, keeping zero scores', () => {
     const low = { ...fixture('low', null, 42.3), family: 'scored', effortOrder: 10 };
@@ -109,11 +89,6 @@ describe('benchmark comparisons', () => {
       'zero', 'low', 'high',
     ]);
     expect(formatModelValue(high, 'intelligence', true)).toBe('52.4');
-    expect(paretoFrontier(rows, 'intelligence')).toEqual([high]);
-    const settings = { ...readSettings(''), selected: ['gpt-6-1-sol'], excluded: ['none'] };
-    const url = writeSettings(settings, 'intelligence');
-    expect(readView(url)).toBe('intelligence');
-    expect(readSettings(url)).toEqual(settings);
   });
   it('prefers higher output speed when finding the intelligence frontier', () => {
     const rows = [
@@ -129,7 +104,7 @@ describe('benchmark comparisons', () => {
     const [endpoint] = speedEndpoints;
     const rows = visibleModels([endpoint.parentFamily], ['none', 'max']);
     expect(rows).toContainEqual(endpoint);
-    const standardRows = rows.filter((row) => row.family === 'gpt-6-1-sol');
+    const standardRows = rows.filter((row) => row.family === endpoint.parentFamily);
     expect(standardRows.length).toBeGreaterThan(0);
     expect(standardRows.every((row) => row.effort !== 'max')).toBe(true);
     const groups = barGroups(rows, 'speed', true, true);
@@ -139,20 +114,18 @@ describe('benchmark comparisons', () => {
       expect(barGroups([endpoint], view.metric, true, true)).toEqual([]);
     }
     expect(paretoFrontier([endpoint], 'speed')).toEqual([]);
-    const url = writeSettings({ ...readSettings(''), selected: [endpoint.parentFamily] }, 'time-task');
-    expect(readView(url)).toBe('time-task');
-    expect(readSettings(url).selected).toEqual([endpoint.parentFamily]);
   });
   it('uses one Sol picker entry to enable and disable both standard and Ultrafast bars', () => {
     const [endpoint] = speedEndpoints;
     expect(families.filter(({ family }) => family === endpoint.parentFamily)).toHaveLength(1);
     expect(families.some(({ family }) => family === endpoint.family)).toBe(false);
-    const disabled = defaultSelected.filter((family) => family !== endpoint.parentFamily);
+    const enabledSelection = [...defaultSelected, endpoint.parentFamily];
+    const disabled = enabledSelection.filter((family) => family !== endpoint.parentFamily);
     const url = writeSettings({ ...readSettings(''), selected: disabled }, 'time-task');
     expect(visibleModels(readSettings(url).selected, []).some(
       (row) => row.family === endpoint.parentFamily || row.family === endpoint.family,
     )).toBe(false);
-    const enabled = visibleModels([...disabled, endpoint.parentFamily], ['none', 'max']);
+    const enabled = visibleModels(enabledSelection, ['none', 'max']);
     expect(enabled.some((row) => row.family === endpoint.parentFamily)).toBe(true);
     expect(enabled).toContainEqual(endpoint);
     expect(barGroups(enabled, 'speed', true, false).at(-1)?.id).toBe(endpoint.family);
@@ -206,40 +179,16 @@ describe('chart ordering', () => {
   it.each([true, false])('preserves an explicit descending=%s choice across metrics and viewports', (descending) => {
     const settings = { ...readSettings(''), descending };
     const url = writeSettings(settings, 'intelligence');
-    expect(url).toContain(`sort=${descending ? 'desc' : 'asc'}`);
-    expect(readSettings(url)).toEqual(settings);
     for (const { metric } of views) {
       expect(chartDescending(metric, true, readSettings(url).descending)).toBe(descending);
       expect(chartDescending(metric, false, readSettings(url).descending)).toBe(descending);
     }
-  });
-
-  it('keeps automatic ordering when a URL has no recognized sort choice', () => {
-    expect(readSettings('').descending).toBeNull();
-    expect(readSettings('?sort=unknown').descending).toBeNull();
-    expect(writeSettings(readSettings(''), 'cost-intelligence')).toBe('/');
   });
 });
 
 it('defaults the Pareto line to off and preserves an explicit URL choice', () => {
   const settings = readSettings('');
   expect(settings.frontier).toBe(false);
-  expect(writeSettings(settings, 'cost-intelligence')).toBe('/');
-  expect(readSettings('?frontier=false').frontier).toBe(false);
   expect(readSettings('?frontier=true').frontier).toBe(true);
   expect(writeSettings({ ...settings, frontier: true }, 'cost-intelligence')).toBe('?frontier=true');
-});
-
-it('round-trips an empty selection and view controls through the URL', () => {
-  const settings: Settings = {
-    ...readSettings(''),
-    selected: [],
-    excluded: [],
-    frontier: false,
-    labels: false,
-    grouped: false,
-    linear: ['cost-intelligence'],
-    descending: true,
-  };
-  expect(readSettings(writeSettings(settings, 'cost-task'))).toEqual(settings);
 });

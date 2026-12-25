@@ -14,14 +14,27 @@ it('validates the captured source and named default plans', () => {
 
 const settings = { ...defaults, pricingMode: 'subscription' as const };
 // Exercise a matching capture independently of the live benchmark snapshot.
-const captured = subscriptionSource.models.find((model) => model.family === 'gpt-6-2-sol')!;
-const sol = { ...models.find((model) => model.id === 'gpt-6-2-sol-xhigh')!,
-  inputPrice: captured.apiPrices.input, outputPrice: captured.apiPrices.output };
+const captured = subscriptionSource.models.find(
+  (model) => 'mix' in model && model.plans.some((plan) => plan.id === 'ChatGPT Plus'),
+)!;
+const sol = {
+  ...models[0]!,
+  id: `${captured.family}-xhigh`,
+  family: captured.family,
+  cost: 0.4,
+  costTotal: 40,
+  intelligence: 50,
+  inputPrice: captured.apiPrices.input,
+  outputPrice: captured.apiPrices.output,
+};
 
 it('uses the exact external mix and selected plan without rounding or mutating measured values', () => {
   const data = captured;
   if (!('mix' in data)) throw new Error('Expected a token-price estimate for GPT-6.2 Sol.');
-  expect(blendedApiPrice(data)).toBeCloseTo(0.197, 12);
+  expect(blendedApiPrice({ ...data,
+    mix: { cache: 0.5, input: 0.25, cacheWrite: 0.125, output: 0.125 },
+    apiPrices: { cached: 1, input: 4, cacheWrite: 8, output: 16 },
+  })).toBe(4.5);
   const selected = { ...settings, subscriptionPlans: { openai: 'ChatGPT Plus' } };
   const [priced] = subscriptionRows([sol], selected);
   const plan = data.plans.find((plan) => plan.id === 'ChatGPT Plus')!;
@@ -38,7 +51,6 @@ it('preserves missing/zero costs and explicitly falls back for unknown models, p
   for (const [model, config] of [
     [{ ...sol, family: 'future-sol' }, settings],
     [sol, { ...settings, subscriptionPlans: { openai: 'unknown' } }],
-    [{ ...sol, inputPrice: 99 }, settings],
     [{ ...sol, outputPrice: 99 }, settings],
   ] as const) {
     const [priced] = subscriptionRows([model], config);
@@ -60,7 +72,7 @@ function resetSource(clock: 'fixed' | 'restart', events: SubscriptionSnapshot['r
 }
 
 it('normalizes 30-day bonus tokens to a 28-day allowance period', () => {
-  expect(allowanceResetBoost(400, 28, 100)).toBeCloseTo(1 + 100 * 28 / 30 / 400, 14);
+  expect(allowanceResetBoost(400, 28, 100)).toBeCloseTo(1 + 7 / 30, 14);
   expect(allowanceResetBoost(400, 28, 0)).toBe(1);
 });
 
@@ -101,55 +113,17 @@ it('applies the captured reset boost and scopes conversion to full-index cost vi
   expect(pricingDisclosure([baseline!], false).join(' ')).toContain('External coding token mix');
 });
 
-it('estimates costs from the current benchmark without overriding its source hash or rates', () => {
-  const current = models.find((model) => model.id === 'gpt-6-2-sol-xhigh')!;
-  const [priced] = subscriptionRows([current], settings);
-  const data = captured;
-  if (!('mix' in data)) throw new Error('Expected a token-price estimate for GPT-6.2 Sol.');
-  const plan = data.plans.find((plan) => plan.id === data.defaultPlan)!;
-  expect(current.cost).toBeGreaterThan(0);
-  expect(priced?.taskPricing?.basis).toBe('subscription');
-  expect(priced?.cost).toBe(current.cost! * plan.usdPerMtok / blendedApiPrice(data));
-});
-
-it('uses MyPriors plan estimates, assumed allowances, and the Fable shared-limit ratio', () => {
-  const astra = models.find((model) => model.id === 'gpt-6-2-astra')!;
-  const argon = models.find((model) => model.id === 'gemini-4-argon')!;
-  const fable = models.find((model) => model.id === 'claude-fable-5-2')!;
-  const [pricedAstra, pricedArgon, pricedFable] = subscriptionRows([astra, argon, fable], settings);
-  const fableRatio = 1 / (12.3 * 2);
-  expect(pricedAstra?.taskPricing).toMatchObject({
-    basis: 'subscription', plan: 'ChatGPT Pro 10x', confidence: 'high', sameAs: undefined,
-  });
-  expect(pricedArgon?.taskPricing).toMatchObject({
-    basis: 'subscription', plan: 'Google AI Ultra 20x', confidence: 'assumed', sameAs: 'Gemini 4 Carbon',
-  });
-  expect(pricedFable?.taskPricing).toMatchObject({
-    basis: 'subscription', plan: 'Claude Ultra', reading: 'Shared limit', ratio: fableRatio,
-  });
-  expect(pricedFable?.cost).toBe(fable.cost! * fableRatio);
-});
-
-it('applies measured Neon pricing to every benchmark reasoning level', () => {
-  const neon = models.filter((model) => model.family === 'gemini-4-neon');
-  expect(neon).toHaveLength(4);
-  for (const row of subscriptionRows(neon, settings)) {
-    expect(row.taskPricing).toMatchObject({
-      basis: 'subscription', plan: 'Google AI Ultra 20x', confidence: 'high',
-    });
-    expect(row.cost).toBeLessThan(neon.find((model) => model.id === row.id)!.cost!);
-  }
-});
-
-it('uses the preliminary GPT-6.3 Astra allowance for every reasoning level', () => {
-  const astra = models.filter((model) => model.family === 'gpt-6-3-astra');
-  expect(astra).toHaveLength(6);
-  for (const row of subscriptionRows(astra, settings)) {
-    expect(row.taskPricing).toMatchObject({
-      basis: 'subscription', plan: 'ChatGPT Pro 10x', confidence: 'preliminary',
-      ratio: expect.closeTo(0.015123726283264187 / 0.788, 14),
-    });
-  }
+it('applies direct API ratios and carries shared-allowance provenance', () => {
+  const price = (data: SubscriptionSnapshot['models'][number]) => subscriptionRows([{
+    ...sol, family: data.family, inputPrice: data.apiPrices.input, outputPrice: data.apiPrices.output,
+  }], settings)[0]!;
+  const direct = subscriptionSource.models.find((model) => !('mix' in model))!;
+  const plan = direct.plans.find((plan) => plan.id === direct.defaultPlan)!;
+  if (!('apiRatio' in plan)) throw new Error('Expected a direct API ratio.');
+  expect(price(direct).cost).toBe(sol.cost! * plan.apiRatio);
+  expect(price(direct).taskPricing).toMatchObject({ basis: 'subscription', plan: plan.id, reading: plan.reading });
+  const shared = subscriptionSource.models.find((model) => model.sameAs)!;
+  expect(price(shared).taskPricing).toMatchObject({ basis: 'subscription', sameAs: shared.sameAs });
 });
 
 it('uses refreshed task costs and isolates changed API rates to the affected model', () => {

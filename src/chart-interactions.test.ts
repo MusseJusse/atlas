@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { models, visibleModels, type Model } from './models';
+import { models, type Model } from './models';
 import { resolveChartInteraction } from './chart-interactions';
 import { scatterRows } from './scatter-data';
 
@@ -15,32 +15,13 @@ it('shares preview and pin precedence with keyed efficiency records', () => {
 });
 
 it('lets a visible hover replace a filtered pin and restores the pin when re-enabled', () => {
-  const selected = ['claude-fable-5-2', 'gpt-6-2-sol'];
-  const rows = scatterRows(visibleModels(selected, []), 'cost', false);
-  const pin = rows.find((row) => row.family === selected[0])!;
-  const hover = rows.find((row) => row.family === selected[1])!;
+  const pin: Model = { ...models[0]!, id: 'pin', cost: 2, intelligence: 30 };
+  const hover: Model = { ...pin, id: 'hover' };
+  const rows = [pin, hover];
   expect(resolveChartInteraction(rows, pin.id, hover.id).activeModel).toBe(pin);
-
-  const filtered = scatterRows(visibleModels([selected[1]!], []), 'cost', false);
-  expect(resolveChartInteraction(filtered, pin.id, hover.id)).toEqual({
-    pinned: null,
-    activeModel: hover,
-  });
-  expect(resolveChartInteraction(filtered, pin.id, null).activeModel).toBeNull();
-  expect(resolveChartInteraction(rows, pin.id, hover.id).pinned).toBe(pin);
-});
-
-it('resolves bar pins and previews after reasoning filters change', () => {
-  const rows = visibleModels(['claude-fable-5-2'], []).filter((row) => row.intelligence !== null);
-  const pin = rows.find((row) => row.effort === 'high')!;
-  const hover = rows.find((row) => row.effort !== pin.effort)!;
-  const filtered = visibleModels(['claude-fable-5-2'], [pin.effort])
-    .filter((row) => row.intelligence !== null);
-  expect(resolveChartInteraction(filtered, pin.id, hover.id)).toEqual({
-    pinned: null,
-    activeModel: hover,
-  });
-  expect(resolveChartInteraction(filtered, null, pin.id).activeModel).toBeNull();
+  expect(resolveChartInteraction([hover], pin.id, hover.id)).toEqual({ pinned: null, activeModel: hover });
+  expect(resolveChartInteraction([hover], pin.id, null).activeModel).toBeNull();
+  expect(resolveChartInteraction([hover], null, pin.id).activeModel).toBeNull();
   expect(resolveChartInteraction(rows, pin.id, hover.id).pinned).toBe(pin);
 });
 

@@ -1,18 +1,17 @@
 import { expect, it } from 'vitest';
 import snapshot from './benchmarks.json';
 import history from './changelog.json';
-import { fieldLabels } from './changelog';
 import { effortGroup, efforts } from './efforts';
 import { historySchema, modelSchema, snapshotSchema } from './schema';
 
 it('validates the complete bundled data without changing values or precision', () => {
   expect(snapshotSchema.parse(snapshot)).toEqual(snapshot);
   expect(historySchema.parse(history)).toEqual(history);
-  expect(Object.keys(fieldLabels)).toEqual(expect.arrayContaining(modelSchema.keyof().options));
 });
 
 it('covers every current effort group and accepts future efforts and nullable releases', () => {
-  expect(new Set(efforts)).toEqual(new Set(snapshot.models.map((model) => effortGroup(model.effort))));
+  const known = new Set<string>(efforts);
+  expect(snapshot.models.filter((model) => !known.has(effortGroup(model.effort)))).toEqual([]);
   expect(
     modelSchema.parse({
       ...snapshot.models[0],

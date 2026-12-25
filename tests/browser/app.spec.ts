@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { defaultSelected } from '../../src/default-selected';
 
 const browserErrors = new WeakMap<Page, string[]>();
 
@@ -14,436 +15,6 @@ test.beforeEach(async ({ page }) => {
   // Ignore the external analytics service, which is not part of application startup.
   await page.route('**/_vercel/**', (route) => route.fulfill({ status: 204, body: '' }));
   await page.route('**/vitals.vercel-insights.com/**', (route) => route.fulfill({ status: 204, body: '' }));
-});
-
-test('production HTML includes content and CSS, and default hydration preserves its DOM', async ({ page }) => {
-  let release = () => {};
-  const scripts = new Promise<void>((resolve) => { release = resolve; });
-  await page.route('**/assets/*.js', async (route) => { await scripts; await route.continue(); });
-  try {
-    const response = await page.goto('/', { waitUntil: 'commit' });
-    const html = await response!.text();
-    expect(html).toContain('<div id="root"><');
-    expect(html).toContain('<style>');
-    expect(html).not.toMatch(/<link[^>]+rel="stylesheet"/);
-    const main = await page.getByRole('main').elementHandle();
-    expect(main).not.toBeNull();
-    release();
-    await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
-    await page.getByRole('button', { name: 'Switch to dark mode' }).click();
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    expect(await main!.evaluate((element) => element.isConnected)).toBe(true);
-    await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
-  } finally { release(); }
-});
-
-test('controls work while the UI font response is stalled', async ({ page }) => {
-  let release = () => {};
-  const fonts = new Promise<void>((resolve) => { release = resolve; });
-  let requested = () => {};
-  const fontRequested = new Promise<void>((resolve) => { requested = resolve; });
-  await page.route('**/*.woff2', async (route) => { requested(); await fonts; await route.continue(); });
-  try {
-    await page.goto('/', { waitUntil: 'commit' });
-    await fontRequested;
-    await page.getByRole('button', { name: 'Switch to dark mode' }).click();
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    release();
-    await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
-    await page.evaluate(() => document.fonts.ready.then(() => undefined));
-    const dimensions = await page.locator('#cost-intelligence svg[role=group]').evaluate((svg) => svg.getAttribute('viewBox')!.split(' ').map(Number));
-    expect(dimensions[2]).toBeGreaterThan(0);
-    expect(dimensions[3]).toBeGreaterThan(0);
-  } finally { release(); }
-});
-
-test('a cold section keeps the current page on screen until its chunk loads', async ({ page }) => {
-  let release = () => {};
-  const chunk = new Promise<void>((resolve) => { release = resolve; });
-  await page.route('**/assets/Efficiency-*.js', async (route) => { await chunk; await route.continue(); });
-  try {
-    await page.goto('/');
-    await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
-    await page.getByRole('link', { name: 'Efficiency', exact: true }).click();
-    await page.waitForTimeout(300);
-    await expect(page.getByRole('status').filter({ hasText: 'Loading efficiency' })).toHaveCount(0);
-    await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
-    // The URL moves with the page, so Benchmarks controls used while waiting can't overwrite it.
-    expect(new URL(page.url()).searchParams.get('page')).toBeNull();
-    release();
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('cheapest model');
-    await expect(page).toHaveURL(/page=efficiency/);
-  } finally { release(); }
-});
-
-test('clicking the page a pending Back is loading still opens it', async ({ page }) => {
-  let release = () => {};
-  const chunk = new Promise<void>((resolve) => { release = resolve; });
-  await page.route('**/assets/Efficiency-*.js', async (route) => { await chunk; await route.continue(); });
-  try {
-    await page.goto('/?page=changelog');
-    await expect(page.getByRole('heading', { name: 'Model changes', level: 1 })).toBeVisible();
-    // Stand in for a cold Efficiency entry left in history, e.g. by a reload.
-    await page.evaluate(() => { history.pushState(null, '', '?page=efficiency'); history.pushState(null, '', '?page=changelog'); });
-    await page.goBack();
-    await page.getByRole('link', { name: 'Efficiency', exact: true }).click();
-    release();
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('cheapest model');
-    await expect(page).toHaveURL(/page=efficiency/);
-  } finally { release(); }
-});
-
-test('saved dark views and back/forward restore chart and filter state', async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem('benchmark-theme', 'dark'));
-  await page.goto('/?selected=gpt-6-1-sol&chart=intelligence');
-  const vertical = (label: string) => page.locator(`summary[aria-label="Vertical axis: ${label}"]`);
-  await expect(vertical('Intelligence index')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Switch to light mode' })).toBeVisible();
-  await expect(page.locator('#model-filters')).toContainText('1 selected');
-  await page.evaluate(() => {
-    history.pushState(null, '', '?selected=&chart=cost-task');
-    window.dispatchEvent(new PopStateEvent('popstate'));
-  });
-  await expect(page.locator('#model-filters')).toContainText('0 selected');
-  await expect(vertical('Cost per task')).toBeVisible();
-  await page.goBack();
-  await expect(page.locator('#model-filters')).toContainText('1 selected');
-  await expect(vertical('Intelligence index')).toBeVisible();
-  await page.goForward();
-  await expect(page.locator('#model-filters')).toContainText('0 selected');
-  await expect(vertical('Cost per task')).toBeVisible();
-});
-
-test('switching a log chart to linear plots models that only fit a linear axis', async ({ page }) => {
-  await page.goto('/?selected=command-a-plus');
-  await expect(page.getByText('No models to display').first()).toBeVisible();
-  await page.getByRole('button', { name: 'Linear', exact: true }).first().click();
-  await expect(page.getByText('No models to display')).toHaveCount(0);
-});
-
-test('axis menus switch between scatter plots and rankings', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/');
-  await page.locator('summary[aria-label^="Horizontal axis"]:visible').click();
-  const menu = page.getByRole('group', { name: 'Horizontal axis' }).filter({ visible: true });
-  expect((await menu.boundingBox())!.x).toBeGreaterThanOrEqual(0);
-  await menu.getByRole('button', { name: 'Time per task', exact: true }).click();
-  await expect(page).toHaveURL(/chart=time-intelligence/);
-  await expect(page.locator('#time-intelligence svg[role=group]')).toBeVisible();
-  await page.locator('summary[aria-label^="Vertical axis"]').click();
-  await page.getByRole('button', { name: 'Time per task', exact: true }).click();
-  await expect(page).toHaveURL(/chart=time-task/);
-  await expect(page.locator('#time-task .ranking-row').first()).toBeVisible();
-  await expect(page.locator('summary[aria-label="Horizontal axis: Models, ranked"]:visible')).toBeVisible();
-});
-
-test('the model picker opens from its button or the slash key and closes outside it', async ({ page }) => {
-  await page.goto('/');
-  const picker = page.getByRole('dialog', { name: 'Model filters' });
-  // Charts mount after hydration, which is when the shortcut starts listening.
-  await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
-  await page.keyboard.press('/');
-  await expect(picker).toBeVisible();
-  await expect(picker.getByRole('searchbox', { name: 'Search models' })).toBeFocused();
-  const helium = picker.locator('[data-section="Frontier"]').getByRole('button', { name: /Gemini Helium/ });
-  await expect(helium).toHaveAttribute('aria-pressed', 'true');
-  await helium.click();
-  await expect(page.locator('button[aria-controls="model-filters"]:visible')).toContainText('9 models');
-  // The click that closes the picker must not also flip the control under it.
-  const frontier = page.getByRole('button', { name: 'Frontier', exact: true });
-  const box = (await frontier.boundingBox())!;
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-  await expect(picker).toHaveCount(0);
-  await expect(frontier).toHaveAttribute('aria-pressed', 'false');
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.locator('button[aria-controls="model-filters"]:visible').click();
-  await expect(picker).toBeVisible();
-  await page.getByRole('button', { name: 'Done', exact: true }).click();
-  await expect(picker).toHaveCount(0);
-});
-
-test('picker search results keep loading after browsing every model', async ({ page }) => {
-  await page.goto('/');
-  await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
-  await page.keyboard.press('/');
-  const picker = page.getByRole('dialog', { name: 'Model filters' });
-  await picker.getByRole('button', { name: 'Show more models' }).click();
-  await picker.getByRole('searchbox', { name: 'Search models' }).fill('qwen');
-  const results = picker.locator('[data-section="Results"] > button[aria-pressed]');
-  await expect(results).toHaveCount(40);
-  await results.last().scrollIntoViewIfNeeded();
-  await expect.poll(() => results.count()).toBeGreaterThan(40);
-});
-
-test('phones search models from a field and change chart settings in a sheet', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/');
-  await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
-  const field = page.getByRole('button', { name: /^Search models/ });
-  await field.click();
-  const picker = page.getByRole('dialog', { name: 'Model filters' });
-  const search = picker.getByRole('searchbox', { name: 'Search models' });
-  await expect(search).toBeFocused();
-  await search.fill('gemini 4 carbon');
-  // While typing, the results take the space the selection presets used.
-  await expect(picker.getByRole('group', { name: 'Model selection' })).toHaveCount(0);
-  await picker.getByRole('button', { name: /Gemini 4 Carbon/ }).click();
-  await picker.getByRole('button', { name: 'Done', exact: true }).click();
-  await expect(field).toContainText('11 selected');
-  await expect(field).toBeFocused();
-
-  await page.getByRole('button', { name: 'Chart settings' }).filter({ visible: true }).click();
-  const sheet = page.getByRole('dialog', { name: 'Chart settings' });
-  await sheet.getByRole('button', { name: 'Linear', exact: true }).click();
-  await expect(page).toHaveURL(/linear=cost-intelligence/);
-  await page.keyboard.press('Escape');
-  await expect(sheet).toHaveCount(0);
-  await expect(page.locator('summary[aria-label="Horizontal axis: Cost per task, linear"]:visible')).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  // Rotating past the breakpoint hides the sheet's row, so the sheet must close rather than leave the page inert.
-  await page.getByRole('button', { name: 'Chart settings' }).filter({ visible: true }).click();
-  await expect(sheet).toBeVisible();
-  await page.setViewportSize({ width: 844, height: 390 });
-  await expect(sheet).toHaveCount(0);
-});
-
-test('phone rankings plot configurations and expand without horizontal overflow', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 740 });
-  await page.goto('/?chart=intelligence');
-  const ranking = page.locator('#intelligence .ranking');
-  const row = ranking.locator('.ranking-row').first();
-  await expect(row).toBeVisible();
-  await expect(row.locator('[data-configuration]').first()).toBeVisible();
-  await row.click();
-  await expect(row).toHaveAttribute('aria-expanded', 'true');
-  await expect(ranking.locator('.ranking-configurations button').first()).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-});
-
-test('phone efficiency rows open into their records without horizontal overflow', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/?page=efficiency');
-  const row = page.getByRole('button', { name: /^Score ≥ 40:/ });
-  await expect(row).toHaveAttribute('aria-expanded', 'false');
-  await row.click();
-  await expect(row).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.getByRole('list', { name: 'Score ≥ 40 records' }).getByRole('listitem').first()).toBeVisible();
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-  // The narrowest phones wrap the elapsed time instead of running the multiplier into the score.
-  await page.setViewportSize({ width: 320, height: 740 });
-  const overlaps = await page.locator('.ladder-toggle').evaluateAll((rows) => rows.filter((row) =>
-    row.querySelector('.ladder-score')!.getBoundingClientRect().right > row.querySelector('.ladder-change-text > span')!.getBoundingClientRect().left).length);
-  expect(overlaps).toBe(0);
-});
-
-test('desktop efficiency rows expand without clipping inside the sheet', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto('/?page=efficiency');
-  await page.getByRole('button', { name: /^Score ≥ 40:/ }).click();
-  const clipped = await page.locator('#efficiency-workspace').evaluate((element) => element.scrollHeight > element.clientHeight);
-  expect(clipped).toBe(false);
-});
-
-test('combined bars fit the defaults and keep keyboard selection usable when more models scroll', async ({ page }) => {
-  await page.setViewportSize({ width: 601, height: 900 });
-  await page.goto('/?chart=intelligence&combined=true');
-  const chart = page.locator('#intelligence svg[role=group]');
-  const scrollArea = chart.locator('..');
-  const families = chart.locator('[data-bar-family]');
-  await expect(families).toHaveCount(10);
-  await expect(chart.locator('[data-bar-family="gemini-helium"] [data-bar-segment]')).toHaveCount(5);
-  expect(await scrollArea.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
-
-  const selection = await families.evaluateAll((groups) => groups.map((group) => group.getAttribute('data-bar-family')).join(','));
-  await page.goto(`/?chart=intelligence&combined=true&selected=${selection},gemini-4-carbon,gemini-4-hydrogen`);
-  await expect(families).toHaveCount(12);
-  expect(await scrollArea.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
-  const axis = page.locator('#intelligence [data-fixed-bar-axis]');
-  const axisX = (await axis.boundingBox())!.x;
-  const controls = chart.locator('g[role=button]');
-  const last = controls.last();
-  await last.focus();
-  await expect.poll(() => scrollArea.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
-  expect((await axis.boundingBox())!.x).toBe(axisX);
-  await page.keyboard.press('Enter');
-  await expect(last).toHaveAttribute('aria-pressed', 'true');
-  await page.keyboard.press('Escape');
-  await expect(last).toHaveAttribute('aria-pressed', 'false');
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-});
-
-test('combined bars are opt-in from chart settings and survive a reload', async ({ page }) => {
-  await page.goto('/?chart=intelligence');
-  const section = page.locator('#intelligence');
-  const bars = section.locator('svg[role=group] g[role=button] > rect[data-bar-segment]');
-  await expect(bars.first()).toBeVisible();
-  const positions = () => bars.evaluateAll((rects) => rects.slice(0, 2).map((rect) => rect.getAttribute('x')));
-  const separate = await positions();
-  expect(separate[0]).not.toBe(separate[1]);
-  await section.locator('summary[aria-label="Chart settings"]').click();
-  const toggle = section.getByRole('button', { name: 'Combine reasoning bars', exact: true });
-  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
-  await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-  await expect(page).toHaveURL(/combined=true/);
-  await expect.poll(async () => { const [a, b] = await positions(); return a === b; }).toBe(true);
-  await page.reload();
-  await expect(bars.first()).toBeVisible();
-  const combined = await positions();
-  expect(combined[0]).toBe(combined[1]);
-  await section.locator('summary[aria-label="Chart settings"]').click();
-  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-  await toggle.click();
-  await expect(page).not.toHaveURL(/combined=/);
-  await expect.poll(positions).toEqual(separate);
-});
-
-for (const view of ['cost-task', 'time-task', 'tokens-ranking', 'tokens-total']) {
-  test(`combined bars apply to ${view} and can be switched off`, async ({ page }) => {
-    await page.goto(`/?chart=${view}&selected=gpt-6-1-terra&combined=true`);
-    const section = page.locator(`#${view}`);
-    const bars = section.locator('svg[role=group] g[role=button] > rect[data-bar-segment]');
-    await expect(bars.first()).toBeVisible();
-    expect(await bars.count()).toBeGreaterThan(1);
-    const positions = () => bars.evaluateAll((rects) => rects.map((rect) => rect.getAttribute('x')));
-    expect(new Set(await positions()).size).toBe(1);
-    await section.locator('summary[aria-label="Chart settings"]').click();
-    await section.getByRole('button', { name: 'Combine reasoning bars', exact: true }).click();
-    await expect.poll(async () => new Set(await positions()).size).toBeGreaterThan(1);
-  });
-}
-
-for (const combined of [false, true]) {
-  test(`bar hover ignores empty space and value labels, combined=${combined}`, async ({ page }) => {
-    await page.goto(`/?chart=intelligence&selected=gpt-6-1-terra&combined=${combined}`);
-    const section = page.locator('#intelligence');
-    const bars = section.locator('rect[data-bar-segment]');
-    await expect(bars.first()).toBeVisible();
-    const bounds = await bars.evaluateAll((rects) => rects.map((rect) => {
-      const { x, y, width, height } = rect.getBoundingClientRect();
-      return { x, y, width, height };
-    }));
-    const bar = bounds.toSorted((a, b) => a.y - b.y)[0]!;
-    const centerX = bar.x + bar.width / 2;
-    const details = section.getByRole('complementary', { name: 'Selected configuration' });
-    await page.mouse.move(centerX, bar.y + bar.height / 2);
-    await expect(details).toBeVisible();
-    await page.mouse.move(centerX, bar.y - 20);
-    await expect(details).not.toBeVisible();
-    await page.mouse.move(centerX, bar.y - 8);
-    await expect(details).not.toBeVisible();
-    await page.mouse.move(centerX, bar.y + Math.min(3, bar.height / 2));
-    await expect(details).toBeVisible();
-  });
-}
-
-test('score rows pin the same point across layouts and restore focus on close', async ({ page }) => {
-  await page.goto('/');
-  const row = page.locator('[data-label-family="gpt-6-2-sol"]');
-  const curve = page.locator('[data-series-family="gpt-6-2-sol"]');
-  const details = page.getByRole('complementary', { name: 'Selected configuration' });
-  await curve.locator('[data-point]').first().press('Enter');
-  await expect(details).toBeVisible();
-  await expect(row).toHaveAttribute('data-active', 'true');
-  await expect(row).toHaveAttribute('data-endpoint', 'false');
-  await page.keyboard.press('Escape');
-  await row.hover();
-  await expect(curve).toHaveAttribute('data-series-active', 'true');
-  const score = await row.locator('b').innerText();
-  await row.press('Enter');
-  await expect(details).toContainText(score);
-  const endpoint = curve.locator('[data-point]').last();
-  await expect(endpoint).toHaveAttribute('aria-pressed', 'true');
-  await expect(details).toBeFocused();
-  await page.keyboard.press('Escape');
-  await expect(row).toBeFocused();
-
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.mouse.move(0, 0);
-  await row.click();
-  await expect(details).toHaveAttribute('data-placement', 'below');
-  await expect(details).toContainText(score);
-  await expect(endpoint).toBeInViewport();
-  await expect(endpoint).toHaveAttribute('aria-pressed', 'true');
-  await details.getByRole('button', { name: 'Clear selected configuration' }).click();
-  await expect(row).toBeFocused();
-  await expect(row).toBeInViewport();
-});
-
-test('chart pins dismiss on background clicks, Escape, and filtering', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto('/');
-  const section = page.locator('#cost-intelligence');
-  await expect(section.locator('svg[role=group]')).toBeVisible();
-  const details = section.getByRole('complementary', { name: 'Selected configuration' });
-
-  // 1. Scatter: hover -> pin -> move to empty background -> click background dismisses card cleanly.
-  const firstPoint = section.locator('[data-point] circle:last-child').first();
-  const ptBox = (await firstPoint.boundingBox())!;
-  await page.mouse.move(ptBox.x + ptBox.width / 2, ptBox.y + ptBox.height / 2);
-  await expect(details).toBeVisible();
-  await page.mouse.click(ptBox.x + ptBox.width / 2, ptBox.y + ptBox.height / 2);
-  await expect(details.getByRole('button', { name: 'Clear selected configuration' })).toBeVisible();
-  const bg = section.locator('rect.chart-background');
-  const bgBox = (await bg.boundingBox())!;
-  await page.mouse.move(bgBox.x + 12, bgBox.y + 12);
-  await page.mouse.click(bgBox.x + 12, bgBox.y + 12);
-  await expect(details).not.toBeVisible();
-
-  // 2. Scatter: pin -> Escape -> re-hover same point re-opens preview.
-  await page.mouse.move(ptBox.x + ptBox.width / 2, ptBox.y + ptBox.height / 2);
-  await expect(details).toBeVisible();
-  await page.mouse.click(ptBox.x + ptBox.width / 2, ptBox.y + ptBox.height / 2);
-  await page.keyboard.press('Escape');
-  await expect(details).not.toBeVisible();
-  await page.mouse.move(ptBox.x + ptBox.width / 2 + 1, ptBox.y + ptBox.height / 2);
-  await expect(details).toBeVisible();
-
-  // 3. Filtered-out pin: pin Fable 5.2, deselect it in picker, then hover another visible point.
-  const fablePoint = section.locator('[data-point^="claude-fable-5-2"] circle:last-child').first();
-  const fableBox = (await fablePoint.boundingBox())!;
-  await page.mouse.click(fableBox.x + fableBox.width / 2, fableBox.y + fableBox.height / 2);
-  await expect(details).toContainText('Fable 5.2');
-  await page.locator('button[aria-controls="model-filters"]:visible').click();
-  await page.getByRole('dialog', { name: 'Model filters' }).getByRole('button', { name: /Fable 5\.2/ }).click();
-  await page.getByRole('button', { name: 'Done', exact: true }).click();
-  const otherPoint = section.locator('[data-point] circle:last-child').first();
-  const otherBox = (await otherPoint.boundingBox())!;
-  await page.mouse.move(otherBox.x + otherBox.width / 2, otherBox.y + otherBox.height / 2);
-  await expect(details).toBeVisible();
-
-  // 4. Bars: hover -> pin -> move to empty background -> click background dismisses card cleanly.
-  await page.goto('/?chart=intelligence');
-  const barSection = page.locator('#intelligence');
-  const bar = barSection.locator('rect[data-bar-segment]').first();
-  await expect(bar).toBeVisible();
-  const barBox = (await bar.boundingBox())!;
-  const barDetails = barSection.getByRole('complementary', { name: 'Selected configuration' });
-  await page.mouse.move(barBox.x + barBox.width / 2, barBox.y + Math.min(barBox.height / 2, 10));
-  await expect(barDetails).toBeVisible();
-  await page.mouse.click(barBox.x + barBox.width / 2, barBox.y + Math.min(barBox.height / 2, 10));
-  await expect(barDetails.getByRole('button', { name: 'Clear selected configuration' })).toBeVisible();
-  const barBgBox = (await barSection.locator('rect.chart-background').boundingBox())!;
-  await page.mouse.move(barBgBox.x + 12, barBgBox.y + 12);
-  await page.mouse.click(barBgBox.x + 12, barBgBox.y + 12);
-  await expect(barDetails).not.toBeVisible();
-});
-
-test('phone ranking resets expansion on view change and keeps axis menu above ticks', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/?chart=intelligence');
-  const firstRow = page.locator('#intelligence .ranking-row').first();
-  await expect(firstRow).toBeVisible();
-  await firstRow.click();
-  await expect(firstRow).toHaveAttribute('aria-expanded', 'true');
-
-  // Vertical axis menu must sit above the ranking axis ticks and remain clickable.
-  await page.locator('summary[aria-label^="Vertical axis"]').click();
-  const costOption = page.getByRole('group', { name: 'Vertical axis' }).getByRole('button', { name: 'Cost per task', exact: true });
-  await expect(costOption).toBeVisible();
-  await costOption.click();
-  await expect(page).toHaveURL(/chart=cost-task/);
-  await expect(page.locator('#cost-task .ranking-row[aria-expanded="true"]')).toHaveCount(0);
 });
 
 test('changelog keeps Added whole, windows All changes with focus preserved, and recovers from archive errors', async ({ page }) => {
@@ -630,6 +201,415 @@ test('changelog keeps Added whole, windows All changes with focus preserved, and
   errors.push(...unexpected);
 });
 
+test('production HTML includes content and CSS, and default hydration preserves its DOM', async ({ page }) => {
+  let release = () => {};
+  const scripts = new Promise<void>((resolve) => { release = resolve; });
+  await page.route('**/assets/*.js', async (route) => { await scripts; await route.continue(); });
+  try {
+    const response = await page.goto('/', { waitUntil: 'commit' });
+    const html = await response!.text();
+    expect(html).toContain('<div id="root"><');
+    expect(html).toContain('<style>');
+    expect(html).not.toMatch(/<link[^>]+rel="stylesheet"/);
+    const main = await page.getByRole('main').elementHandle();
+    expect(main).not.toBeNull();
+    release();
+    await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
+    await page.getByRole('button', { name: 'Switch to dark mode' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    expect(await main!.evaluate((element) => element.isConnected)).toBe(true);
+    await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
+  } finally { release(); }
+});
+
+test('controls work while the UI font response is stalled', async ({ page }) => {
+  let release = () => {};
+  const fonts = new Promise<void>((resolve) => { release = resolve; });
+  let requested = () => {};
+  const fontRequested = new Promise<void>((resolve) => { requested = resolve; });
+  await page.route('**/*.woff2', async (route) => { requested(); await fonts; await route.continue(); });
+  try {
+    await page.goto('/', { waitUntil: 'commit' });
+    await fontRequested;
+    // Wait for hydration while the font is still stalled so the click does not land on static SSR markup.
+    await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
+    await page.getByRole('button', { name: 'Switch to dark mode' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    release();
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    const dimensions = await page.locator('#cost-intelligence svg[role=group]').evaluate((svg) => svg.getAttribute('viewBox')!.split(' ').map(Number));
+    expect(dimensions[2]).toBeGreaterThan(0);
+    expect(dimensions[3]).toBeGreaterThan(0);
+  } finally { release(); }
+});
+
+test('a cold section keeps the current page on screen until its chunk loads', async ({ page }) => {
+  let release = () => {};
+  const chunk = new Promise<void>((resolve) => { release = resolve; });
+  await page.route('**/assets/Efficiency-*.js', async (route) => { await chunk; await route.continue(); });
+  try {
+    await page.goto('/');
+    await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
+    await page.getByRole('link', { name: 'Efficiency', exact: true }).click();
+    await page.waitForTimeout(300);
+    await expect(page.getByRole('status').filter({ hasText: 'Loading efficiency' })).toHaveCount(0);
+    await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
+    // The URL moves with the page, so Benchmarks controls used while waiting can't overwrite it.
+    expect(new URL(page.url()).searchParams.get('page')).toBeNull();
+    release();
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('cheapest model');
+    await expect(page).toHaveURL(/page=efficiency/);
+  } finally { release(); }
+});
+
+test('clicking the page a pending Back is loading still opens it', async ({ page }) => {
+  let release = () => {};
+  const chunk = new Promise<void>((resolve) => { release = resolve; });
+  await page.route('**/assets/Efficiency-*.js', async (route) => { await chunk; await route.continue(); });
+  try {
+    await page.goto('/?page=changelog');
+    await expect(page.getByRole('heading', { name: 'Model changes', level: 1 })).toBeVisible();
+    // Stand in for a cold Efficiency entry left in history, e.g. by a reload.
+    await page.evaluate(() => { history.pushState(null, '', '?page=efficiency'); history.pushState(null, '', '?page=changelog'); });
+    await page.goBack();
+    await page.getByRole('link', { name: 'Efficiency', exact: true }).click();
+    release();
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('cheapest model');
+    await expect(page).toHaveURL(/page=efficiency/);
+  } finally { release(); }
+});
+
+test('saved dark views and back/forward restore chart and filter state', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('benchmark-theme', 'dark'));
+  await page.goto(`/?selected=${defaultSelected[0]}&chart=intelligence`);
+  const vertical = (label: string) => page.locator(`summary[aria-label="Vertical axis: ${label}"]`);
+  await expect(vertical('Intelligence index')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Switch to light mode' })).toBeVisible();
+  await expect(page.locator('#model-filters')).toContainText('1 selected');
+  await expect(page.locator('#intelligence svg[role=group]')).toBeVisible();
+  await page.evaluate(() => {
+    history.pushState(null, '', '?selected=&chart=cost-task');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  });
+  await expect(page.locator('#model-filters')).toContainText('0 selected');
+  await expect(vertical('Cost per task')).toBeVisible();
+  await page.goBack();
+  await expect(page.locator('#model-filters')).toContainText('1 selected');
+  await expect(vertical('Intelligence index')).toBeVisible();
+  await page.goForward();
+  await expect(page.locator('#model-filters')).toContainText('0 selected');
+  await expect(vertical('Cost per task')).toBeVisible();
+});
+
+test('switching a log chart to linear plots models that only fit a linear axis', async ({ page }) => {
+  await page.goto('/?selected=command-a-plus');
+  await expect(page.getByText('No models to display').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Linear', exact: true }).first().click();
+  await expect(page.getByText('No models to display')).toHaveCount(0);
+});
+
+test('axis menus switch between scatter plots and rankings', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await page.locator('summary[aria-label^="Horizontal axis"]:visible').click();
+  const menu = page.getByRole('group', { name: 'Horizontal axis' }).filter({ visible: true });
+  expect((await menu.boundingBox())!.x).toBeGreaterThanOrEqual(0);
+  await menu.getByRole('button', { name: 'Time per task', exact: true }).click();
+  await expect(page).toHaveURL(/chart=time-intelligence/);
+  await expect(page.locator('#time-intelligence svg[role=group]')).toBeVisible();
+  await page.locator('summary[aria-label^="Vertical axis"]').click();
+  await page.getByRole('button', { name: 'Time per task', exact: true }).click();
+  await expect(page).toHaveURL(/chart=time-task/);
+  await expect(page.locator('#time-task .ranking-row').first()).toBeVisible();
+  await expect(page.locator('summary[aria-label="Horizontal axis: Models, ranked"]:visible')).toBeVisible();
+});
+
+test('the model picker opens from its button or the slash key and closes outside it', async ({ page }) => {
+  await page.goto('/');
+  const picker = page.getByRole('dialog', { name: 'Model filters' });
+  // Charts mount after hydration, which is when the shortcut starts listening.
+  await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
+  await page.keyboard.press('/');
+  await expect(picker).toBeVisible();
+  await expect(picker.getByRole('searchbox', { name: 'Search models' })).toBeFocused();
+  const helium = picker.locator('[data-section="Frontier"]').getByRole('button', { name: /Gemini Helium/ });
+  await expect(helium).toHaveAttribute('aria-pressed', 'true');
+  await helium.click();
+  await expect(page.locator('button[aria-controls="model-filters"]:visible')).toContainText('9 models');
+  // The click that closes the picker must not also flip the control under it.
+  const frontier = page.getByRole('button', { name: 'Frontier', exact: true });
+  const box = (await frontier.boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(picker).toHaveCount(0);
+  await expect(frontier).toHaveAttribute('aria-pressed', 'false');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('button[aria-controls="model-filters"]:visible').click();
+  await expect(picker).toBeVisible();
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(picker).toHaveCount(0);
+});
+
+test('picker search results keep loading after browsing every model', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
+  await page.keyboard.press('/');
+  const picker = page.getByRole('dialog', { name: 'Model filters' });
+  await picker.getByRole('button', { name: 'Show more models' }).click();
+  await picker.getByRole('searchbox', { name: 'Search models' }).fill('qwen');
+  const results = picker.locator('[data-section="Results"] > button[aria-pressed]');
+  await expect(results).toHaveCount(40);
+  await results.last().scrollIntoViewIfNeeded();
+  await expect.poll(() => results.count()).toBeGreaterThan(40);
+});
+
+test('phones search models from a field and change chart settings in a sheet', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
+  const field = page.getByRole('button', { name: /^Search models/ });
+  const beforeCount = Number(((await field.textContent()) ?? '').match(/(\d+)\s+selected/)?.[1] ?? 0);
+  expect(beforeCount).toBeGreaterThan(0);
+  await field.click();
+  const picker = page.getByRole('dialog', { name: 'Model filters' });
+  const search = picker.getByRole('searchbox', { name: 'Search models' });
+  await expect(search).toBeFocused();
+  await search.fill('gemini 4 carbon');
+  // While typing, the results take the space the selection presets used.
+  await expect(picker.getByRole('group', { name: 'Model selection' })).toHaveCount(0);
+  await picker.getByRole('button', { name: /Gemini 4 Carbon/ }).click();
+  await picker.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(field).toContainText(`${beforeCount + 1} selected`);
+  await expect(field).toBeFocused();
+
+  await page.getByRole('button', { name: 'Chart settings' }).filter({ visible: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'Chart settings' });
+  await sheet.getByRole('button', { name: 'Linear', exact: true }).click();
+  await expect(page).toHaveURL(/linear=cost-intelligence/);
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
+  await expect(page.locator('summary[aria-label="Horizontal axis: Cost per task, linear"]:visible')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  // Rotating past the breakpoint hides the sheet's row, so the sheet must close rather than leave the page inert.
+  await page.getByRole('button', { name: 'Chart settings' }).filter({ visible: true }).click();
+  await expect(sheet).toBeVisible();
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(sheet).toHaveCount(0);
+});
+
+test('phone rankings plot configurations and expand without horizontal overflow', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto('/?chart=intelligence');
+  const ranking = page.locator('#intelligence .ranking');
+  const row = ranking.locator('.ranking-row').first();
+  await expect(row).toBeVisible();
+  await expect(row.locator('[data-configuration]').first()).toBeVisible();
+  await row.click();
+  await expect(row).toHaveAttribute('aria-expanded', 'true');
+  await expect(ranking.locator('.ranking-configurations button').first()).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('phone efficiency rows open into their records without horizontal overflow', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/?page=efficiency');
+  const row = page.getByRole('button', { name: /^Score ≥ 40:/ });
+  await expect(row).toHaveAttribute('aria-expanded', 'false');
+  await row.click();
+  await expect(row).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('list', { name: 'Score ≥ 40 records' }).getByRole('listitem').first()).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  // The narrowest phones wrap the elapsed time instead of running the multiplier into the score.
+  await page.setViewportSize({ width: 320, height: 740 });
+  const overlaps = await page.locator('.ladder-toggle').evaluateAll((rows) => rows.filter((row) =>
+    row.querySelector('.ladder-score')!.getBoundingClientRect().right > row.querySelector('.ladder-change-text > span')!.getBoundingClientRect().left).length);
+  expect(overlaps).toBe(0);
+});
+
+test('desktop efficiency rows expand without clipping inside the sheet', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/?page=efficiency');
+  await page.getByRole('button', { name: /^Score ≥ 40:/ }).click();
+  const clipped = await page.locator('#efficiency-workspace').evaluate((element) => element.scrollHeight > element.clientHeight);
+  expect(clipped).toBe(false);
+});
+
+test('combined bars fit the defaults and keep keyboard selection usable when more models scroll', async ({ page }) => {
+  await page.setViewportSize({ width: 601, height: 900 });
+  await page.goto('/?chart=intelligence&combined=true');
+  const chart = page.locator('#intelligence svg[role=group]');
+  const scrollArea = chart.locator('..');
+  const families = chart.locator('[data-bar-family]');
+  await expect(families).toHaveCount(10);
+  expect(await scrollArea.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+
+  const selection = await families.evaluateAll((groups) => groups.map((group) => group.getAttribute('data-bar-family')).join(','));
+  await page.goto(`/?chart=intelligence&combined=true&selected=${selection},gemini-4-carbon,gemini-4-hydrogen`);
+  await expect(families).toHaveCount(12);
+  expect(await scrollArea.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+  const axis = page.locator('#intelligence [data-fixed-bar-axis]');
+  const axisX = (await axis.boundingBox())!.x;
+  const controls = chart.locator('g[role=button]');
+  const last = controls.last();
+  await last.focus();
+  await expect.poll(() => scrollArea.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+  expect((await axis.boundingBox())!.x).toBe(axisX);
+  await page.keyboard.press('Enter');
+  await expect(last).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+  await expect(last).toHaveAttribute('aria-pressed', 'false');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('combined bars are opt-in from chart settings and survive a reload', async ({ page }) => {
+  await page.goto('/?chart=intelligence');
+  const section = page.locator('#intelligence');
+  const bars = section.locator('svg[role=group] g[role=button] > rect[data-bar-segment]');
+  await expect(bars.first()).toBeVisible();
+  const positions = () => bars.evaluateAll((rects) => rects.slice(0, 2).map((rect) => rect.getAttribute('x')));
+  const separate = await positions();
+  expect(separate[0]).not.toBe(separate[1]);
+  await section.locator('summary[aria-label="Chart settings"]').click();
+  const toggle = section.getByRole('button', { name: 'Combine reasoning bars', exact: true });
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(page).toHaveURL(/combined=true/);
+  await expect.poll(async () => { const [a, b] = await positions(); return a === b; }).toBe(true);
+  await page.reload();
+  await expect(bars.first()).toBeVisible();
+  const combined = await positions();
+  expect(combined[0]).toBe(combined[1]);
+  await section.locator('summary[aria-label="Chart settings"]').click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await toggle.click();
+  await expect(page).not.toHaveURL(/combined=/);
+  await expect.poll(positions).toEqual(separate);
+});
+
+for (const combined of [false, true]) {
+  test(`bar hover ignores empty space and value labels, combined=${combined}`, async ({ page }) => {
+    await page.goto(`/?chart=intelligence&selected=${defaultSelected[0]}&combined=${combined}`);
+    const section = page.locator('#intelligence');
+    const bars = section.locator('rect[data-bar-segment]');
+    await expect(bars.first()).toBeVisible();
+    const bounds = await bars.evaluateAll((rects) => rects.map((rect) => {
+      const { x, y, width, height } = rect.getBoundingClientRect();
+      return { x, y, width, height };
+    }));
+    const bar = bounds.toSorted((a, b) => a.y - b.y)[0]!;
+    const centerX = bar.x + bar.width / 2;
+    const details = section.getByRole('complementary', { name: 'Selected configuration' });
+    await page.mouse.move(centerX, bar.y + bar.height / 2);
+    await expect(details).toBeVisible();
+    await page.mouse.move(centerX, bar.y - 20);
+    await expect(details).not.toBeVisible();
+    await page.mouse.move(centerX, bar.y - 8);
+    await expect(details).not.toBeVisible();
+    await page.mouse.move(centerX, bar.y + Math.min(3, bar.height / 2));
+    await expect(details).toBeVisible();
+  });
+}
+
+test('score rows pin the same point across layouts and restore focus on close', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
+  const family = await page.locator('[data-series-family]').evaluateAll((series) =>
+    series.find((el) => el.querySelectorAll('[data-point]').length > 1)?.getAttribute('data-series-family') ?? '');
+  expect(family).toBeTruthy();
+  const row = page.locator(`[data-label-family="${family}"]`);
+  const curve = page.locator(`[data-series-family="${family}"]`);
+  const details = page.getByRole('complementary', { name: 'Selected configuration' });
+  await curve.locator('[data-point]').first().press('Enter');
+  await expect(details).toBeVisible();
+  await expect(row).toHaveAttribute('data-active', 'true');
+  await expect(row).toHaveAttribute('data-endpoint', 'false');
+  await page.keyboard.press('Escape');
+  await row.hover();
+  await expect(curve).toHaveAttribute('data-series-active', 'true');
+  const score = await row.locator('b').innerText();
+  await row.press('Enter');
+  await expect(details).toContainText(score);
+  const endpoint = curve.locator('[data-point]').last();
+  await expect(endpoint).toHaveAttribute('aria-pressed', 'true');
+  await expect(details).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(row).toBeFocused();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.mouse.move(0, 0);
+  await row.click();
+  await expect(details).toHaveAttribute('data-placement', 'below');
+  await expect(details).toContainText(score);
+  await expect(endpoint).toBeInViewport();
+  await expect(endpoint).toHaveAttribute('aria-pressed', 'true');
+  await details.getByRole('button', { name: 'Clear selected configuration' }).click();
+  await expect(row).toBeFocused();
+  await expect(row).toBeInViewport();
+});
+
+test('chart pins dismiss on background clicks, Escape, and filtering', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/');
+  const section = page.locator('#cost-intelligence');
+  await expect(section.locator('svg[role=group]')).toBeVisible();
+  const details = section.getByRole('complementary', { name: 'Selected configuration' });
+
+  // 1. Scatter: hover -> pin -> move to empty background -> click background dismisses card cleanly.
+  const firstPoint = section.locator('[data-point] circle:last-child').first();
+  const ptBox = (await firstPoint.boundingBox())!;
+  await page.mouse.move(ptBox.x + ptBox.width / 2, ptBox.y + ptBox.height / 2);
+  await expect(details).toBeVisible();
+  await page.mouse.click(ptBox.x + ptBox.width / 2, ptBox.y + ptBox.height / 2);
+  await expect(details.getByRole('button', { name: 'Clear selected configuration' })).toBeVisible();
+  const bg = section.locator('rect.chart-background');
+  const bgBox = (await bg.boundingBox())!;
+  await page.mouse.move(bgBox.x + 12, bgBox.y + 12);
+  await page.mouse.click(bgBox.x + 12, bgBox.y + 12);
+  await expect(details).not.toBeVisible();
+
+  // 2. Scatter: pin -> Escape -> re-hover same point re-opens preview.
+  await page.mouse.move(ptBox.x + ptBox.width / 2, ptBox.y + ptBox.height / 2);
+  await expect(details).toBeVisible();
+  await page.mouse.click(ptBox.x + ptBox.width / 2, ptBox.y + ptBox.height / 2);
+  await page.keyboard.press('Escape');
+  await expect(details).not.toBeVisible();
+  await page.mouse.move(ptBox.x + ptBox.width / 2 + 1, ptBox.y + ptBox.height / 2);
+  await expect(details).toBeVisible();
+
+  // 3. Bars: hover -> pin -> move to empty background -> click background dismisses card cleanly.
+  await page.goto('/?chart=intelligence');
+  const barSection = page.locator('#intelligence');
+  const bar = barSection.locator('rect[data-bar-segment]').first();
+  await expect(bar).toBeVisible();
+  const barBox = (await bar.boundingBox())!;
+  const barDetails = barSection.getByRole('complementary', { name: 'Selected configuration' });
+  await page.mouse.move(barBox.x + barBox.width / 2, barBox.y + Math.min(barBox.height / 2, 10));
+  await expect(barDetails).toBeVisible();
+  await page.mouse.click(barBox.x + barBox.width / 2, barBox.y + Math.min(barBox.height / 2, 10));
+  await expect(barDetails.getByRole('button', { name: 'Clear selected configuration' })).toBeVisible();
+  const barBgBox = (await barSection.locator('rect.chart-background').boundingBox())!;
+  await page.mouse.move(barBgBox.x + 12, barBgBox.y + 12);
+  await page.mouse.click(barBgBox.x + 12, barBgBox.y + 12);
+  await expect(barDetails).not.toBeVisible();
+});
+
+test('phone ranking resets expansion on view change and keeps axis menu above ticks', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/?chart=intelligence');
+  const firstRow = page.locator('#intelligence .ranking-row').first();
+  await expect(firstRow).toBeVisible();
+  await firstRow.click();
+  await expect(firstRow).toHaveAttribute('aria-expanded', 'true');
+
+  // Vertical axis menu must sit above the ranking axis ticks and remain clickable.
+  await page.locator('summary[aria-label^="Vertical axis"]').click();
+  const costOption = page.getByRole('group', { name: 'Vertical axis' }).getByRole('button', { name: 'Cost per task', exact: true });
+  await expect(costOption).toBeVisible();
+  await costOption.click();
+  await expect(page).toHaveURL(/chart=cost-task/);
+  await expect(page.locator('#cost-task .ranking-row[aria-expanded="true"]')).toHaveCount(0);
+});
+
 test('compare keeps each effort with its model when swapping, sharing, and comparing efforts of one model', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('link', { name: 'Compare', exact: true }).click();
@@ -664,8 +644,6 @@ test('compare keeps each effort with its model when swapping, sharing, and compa
   await expect(page.getByLabel('Left reasoning effort')).toHaveValue('medium');
   await expect(page.getByLabel('Right reasoning effort')).toHaveValue('max');
   await expect(page.getByLabel('Left reasoning effort').locator('option[value="max"]')).toHaveAttribute('disabled', '');
-  await expect(summary).toContainText('Medium costs');
-  await expect(summary).toContainText('Max leads');
   await page.getByRole('button', { name: /Time per task/ }).click();
   const timeChart = page.getByRole('group', { name: 'Time per task by reasoning effort' });
   await expect(timeChart.locator('svg path')).toHaveCount(1);

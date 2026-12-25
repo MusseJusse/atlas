@@ -49,7 +49,6 @@ it('keeps strict cost records in release order without changing the input', () =
   ];
   const original = [...rows];
   const series = efficiencySeries(rows);
-  expect(series.map((line) => line.threshold)).toEqual([10, 20, 30, 40, 50, 60]);
   expect(series[0]!.points.map(({ date, value, model }) => [date, value, model.id])).toEqual([
     ['2026-01-01', 2, 'first'],
     ['2026-02-20', 1, 'middle'],

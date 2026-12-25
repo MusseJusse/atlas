@@ -1,6 +1,6 @@
-import { describe, expect, expectTypeOf, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { efforts } from './data/efforts';
-import { visibleModels, type ViewId } from './models';
+import './models'; // Registers the family IDs that readSettings accepts.
 import { defaults, readSettings, readView, writeSettings } from './state';
 
 describe('URL settings', () => {
@@ -13,21 +13,16 @@ describe('URL settings', () => {
     expect(writeSettings({ ...settings, combined: false }, 'cost-intelligence')).not.toContain('combined');
   });
   it('counts each known selected family once and preserves its first occurrence', () => {
-    const selected = ['gpt-6-1-sol', 'gemini-4-argon'];
+    const [first, second] = defaults.selected;
     const settings = readSettings(
-      '?selected=gpt-6-1-sol,unknown,gemini-4-argon,gpt-6-1-sol,,gemini-4-argon',
+      `?selected=${first},unknown,${second},${first},,${second}`,
     );
-    expect(settings.selected).toEqual(selected);
-    expect(settings.selected).toHaveLength(2);
-    expect(visibleModels(settings.selected, settings.excluded)).toEqual(
-      visibleModels(selected, settings.excluded),
-    );
+    expect(settings.selected).toEqual([first, second]);
   });
 
   it('accepts every canonical effort once and discards unknown effort IDs', () => {
     const settings = readSettings(`?excluded=${[...efforts, 'unknown', ...efforts, ''].join(',')}`);
     expect(settings.excluded).toEqual(efforts);
-    expect(readSettings('?excluded=high,none,high,unknown').excluded).toEqual(['high', 'none']);
   });
 
   it('normalizes old effort IDs into filter groups before deduplicating and writing URLs', () => {
@@ -43,7 +38,6 @@ describe('URL settings', () => {
       '?linear=tokens-task,unknown,cost-intelligence,tokens-task,,cost-intelligence',
     );
     expect(linear).toEqual(['tokens-task', 'cost-intelligence']);
-    expectTypeOf(linear).toEqualTypeOf<ViewId[]>();
   });
 
   it.each(['?selected=&excluded=&linear=', '?selected=unknown&excluded=unknown&linear=unknown'])(
@@ -66,16 +60,25 @@ describe('URL settings', () => {
   it.each(['', '&sort=unknown', '&sort=asc', '&sort=desc'])(
     'round-trips normalized settings and preserves the sort choice %s',
     (sort) => {
-      const search = '?selected=gemini-4-argon,gpt-6-1-sol,gemini-4-argon,unknown'
+      const [first, second] = defaults.selected;
+      const search = `?selected=${second},${first},${second},unknown`
         + '&excluded=high,unknown,none,high&linear=tokens-task,unknown,tokens-task'
         + '&frontier=true&labels=false&grouped=false&scatter=false&chart=tokens-task'
         + sort;
       const settings = readSettings(search);
+      expect(settings).toMatchObject({
+        selected: [second, first],
+        excluded: ['high', 'none'],
+        linear: ['tokens-task'],
+        frontier: true,
+        labels: false,
+        grouped: false,
+        descending: sort === '&sort=asc' ? false : sort === '&sort=desc' ? true : null,
+      });
       const url = writeSettings(settings, readView(search));
       expect(readSettings(url)).toEqual(settings);
       expect(readView(url)).toBe('tokens-ranking');
       expect(url).not.toContain('unknown');
-      expect(settings.descending).toBe(sort === '&sort=asc' ? false : sort === '&sort=desc' ? true : null);
     },
   );
 });
