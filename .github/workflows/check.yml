@@ -55,4 +55,4 @@ jobs:
             echo "Failed: build=$build_status check=$check_status unit=$unit_status browser=$browser_status"
             exit 1
           fi
-      - run: pnpm test:browser
+      - run: pnpm exec playwright test
