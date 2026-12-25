@@ -37,5 +37,38 @@ export default defineConfig({
   },
   // Pre-bundle Preact so the app and the Prefresh runtime share one instance in dev.
   optimizeDeps: { include: ['preact'] },
-  test: { exclude: [...configDefaults.exclude, 'tests/browser/**'] },
+  test: {
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: 'unit',
+          isolate: false,
+          exclude: [
+            ...configDefaults.exclude,
+            'tests/browser/**',
+            'scripts/benchmark-data.test.ts',
+            'src/Charts.test.tsx',
+            'src/Efficiency.test.tsx',
+            'src/comparison.test.ts',
+            'src/data/speed-endpoints.test.ts',
+          ],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: 'isolated',
+          isolate: true,
+          include: [
+            'scripts/benchmark-data.test.ts',
+            'src/Charts.test.tsx',
+            'src/Efficiency.test.tsx',
+            'src/comparison.test.ts',
+            'src/data/speed-endpoints.test.ts',
+          ],
+        },
+      },
+    ],
+  },
 });
