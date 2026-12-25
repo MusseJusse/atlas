@@ -220,7 +220,7 @@
     align-items: center;
     border-bottom: 1px solid var(--line);
     margin-top: 8px;
-    padding: 6px 0 8px;
+    padding: 3px 0;
   }
   .touch-dock-idle {
     width: 100%;
@@ -244,49 +244,46 @@
     display: flex;
     flex-direction: column;
     justify-content: center;
-    gap: 6px;
+    gap: 3px;
     border-radius: 6px;
   }
   .touch-dock-top {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
     align-items: center;
-    gap: 8px;
-    min-width: 0;
-    height: 28px;
+    gap: 2px 10px;
+    height: 38px;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 18px;
+    white-space: nowrap;
   }
+  .touch-dock-top:not(:has(.touch-dock-peer)) { grid-template-rows: 1fr 0; }
   .touch-dock-model {
     display: flex;
     align-items: center;
     gap: 6px;
     min-width: 0;
-    flex: 1;
   }
-  .touch-dock-model strong {
-    font-size: 14px;
-    font-weight: 600;
-    letter-spacing: -0.01em;
+  .touch-dock-model strong, .touch-dock-peer > span {
     overflow: hidden;
     text-overflow: ellipsis;
-    white-space: nowrap;
   }
-  .touch-dock-values {
-    display: flex;
-    align-items: baseline;
-    gap: 5px;
-    flex-shrink: 0;
-    font-size: 14px;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
+  .touch-dock-model strong { font-weight: 600; letter-spacing: -0.01em; }
+  .touch-dock-score, .touch-dock-metric, .touch-dock-delta { text-align: right; }
+  .touch-dock-peer, .touch-dock-delta { font-size: 12px; }
+  @media (width <= 375px) {
+    .touch-dock-top { font-size: 13px; column-gap: 5px; }
+    .touch-dock-peer, .touch-dock-delta { font-size: 11.5px; }
   }
-  .touch-dock-score { color: var(--fg); }
-  .touch-dock-sep { color: var(--fg-3); font-weight: 400; }
-  .touch-dock-metric { color: var(--fg-2); font-weight: 550; }
+  .touch-dock-peer { display: flex; gap: 3px; min-width: 0; grid-column: 1; color: var(--fg-2); font-weight: 400; }
+  .touch-dock-delta[data-tone='better'] { color: var(--positive); }
+  .touch-dock-delta[data-tone='worse'] { color: var(--negative); }
   .touch-dock-actions {
+    grid-area: 1 / 4 / 3 / 5;
     display: flex;
     align-items: center;
     margin-right: -8px;
-    flex-shrink: 0;
   }
   .touch-dock-icon-btn {
     display: inline-flex;

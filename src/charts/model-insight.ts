@@ -1,14 +1,12 @@
 import type { Model } from '../data/schema';
 import { format, metrics, shortName, type Metric } from '../formatModel';
+import { isPrimaryPeer, scoreComparison, scoreGapMagnitude, scoresTied, SCORE_TIE_EPS } from './insight-peer';
 
 export type InsightOptions = {
   metric: Metric;
   mode: 'scatter' | 'bars';
   subscription?: boolean;
 };
-
-/** Matches the two-decimal Intelligence score shown in ConfigurationDetails and ScatterLegend. */
-const SCORE_TIE_EPS = 0.005;
 
 const THRESHOLDS: Partial<Record<Metric, readonly number[]>> = {
   cost: [0.01, 0.02, 0.05, 0.1, 0.2, 0.25, 0.5, 1, 2, 3, 5, 8, 10, 15, 20, 25, 50, 100],
@@ -17,17 +15,9 @@ const THRESHOLDS: Partial<Record<Metric, readonly number[]>> = {
   tokensTotal: [5_000_000, 10_000_000, 25_000_000, 50_000_000, 100_000_000, 250_000_000, 500_000_000],
 };
 
-function scoresTied(a: number, b: number) {
-  return Math.abs(a - b) < SCORE_TIE_EPS;
-}
-
 function formatScoreGap(a: number, b: number) {
-  const diff = Math.abs(a - b);
-  if (diff >= 0.05) {
-    const text = diff.toFixed(1);
-    return `${text} ${text === '1.0' ? 'point' : 'points'}`;
-  }
-  return `${diff.toFixed(2)} points`;
+  const text = scoreGapMagnitude(a, b);
+  return `${text} ${text === '1.0' ? 'point' : 'points'}`;
 }
 
 function formatMultiplier(ratio: number) {
@@ -39,27 +29,10 @@ function formatPercent(percent: number, value: number) {
   return `${Math.round(percent)}%`;
 }
 
-function effortName(model: Model) {
-  return model.effort === 'none' ? 'no reasoning' : `${model.effortLabel} effort`;
-}
-
-/** Refer to a peer concisely: effort only within the same family, family name for top configs, or "Name (effort)" otherwise. */
-function peerLabel(peer: Model, subject: Model, rows: readonly Model[], rankMetric: Metric): string {
-  if (peer.family === subject.family) return effortName(peer);
-  const name = shortName(peer);
-  const familyRows = rows.filter((row) => row.family === peer.family);
-  if (familyRows.length <= 1) return name;
-  const higherIsBetter = metrics[rankMetric].higherIsBetter;
-  const primary = familyRows.reduce((best, candidate) => {
-    const bestVal = best[rankMetric];
-    const candVal = candidate[rankMetric];
-    if (bestVal != null && candVal != null && bestVal !== candVal) {
-      return (candVal > bestVal) === higherIsBetter ? candidate : best;
-    }
-    return candidate.effortOrder > best.effortOrder ? candidate : best;
-  });
-  if (primary.id === peer.id) return name;
-  return `${name} (${peer.effort === 'none' ? 'no reasoning' : peer.effortLabel})`;
+function peerLabel(peer: Model, subject: Model, rows: readonly Model[], rankMetric: Metric) {
+  const effort = peer.effort === 'none' ? 'no reasoning' : peer.effortLabel;
+  if (peer.family === subject.family) return peer.effort === 'none' ? effort : `${effort} effort`;
+  return isPrimaryPeer(peer, rows, rankMetric) ? shortName(peer) : `${shortName(peer)} (${effort})`;
 }
 
 function costNoun(model: Model, subscription: boolean) {
@@ -245,19 +218,6 @@ function findCleanThreshold(model: Model, rows: readonly Model[], metric: Metric
   return best;
 }
 
-function isBetterResource(a: number, b: number, metric: Metric) {
-  return metrics[metric].higherIsBetter ? a > b : a < b;
-}
-
-function isMeaningfullyBetterResource(candidate: number, subject: number, metric: Metric) {
-  if (metrics[metric].higherIsBetter) {
-    if (candidate <= subject) return false;
-    return subject <= 0 ? candidate > 0 : (candidate - subject) / subject >= 0.01;
-  }
-  if (candidate >= subject) return false;
-  return subject > 0 && (subject - candidate) / subject >= 0.01;
-}
-
 function scoreAndResourceInsight(
   model: Model,
   rows: readonly Model[],
@@ -266,141 +226,66 @@ function scoreAndResourceInsight(
 ): string {
   const score = model.intelligence!;
   const value = model[resourceMetric]!;
-  const higherIsBetter = metrics[resourceMetric].higherIsBetter;
-
-  const scoredRows = rows.filter((row) => row.intelligence != null && row[resourceMetric] != null);
-  if (scoredRows.length <= 1) {
+  const comparison = scoreComparison(model, rows, resourceMetric);
+  if (!comparison) {
     return resourceMetric === 'cost' && value === 0
       ? `Free (${zeroPhrase('cost', model, subscription)}) — only visible model in this view.`
       : 'Only visible model in this view.';
   }
 
-  const maxScore = Math.max(...scoredRows.map((row) => row.intelligence!));
-  const topScorers = scoredRows.filter((row) => scoresTied(row.intelligence!, maxScore));
-  const isTopScore = scoresTied(score, maxScore);
+  const { peer, scoredRows, kind } = comparison;
+  const name = peerLabel(peer, model, scoredRows, 'intelligence');
+  const gap = formatScoreGap(score, peer.intelligence!);
+  const delta = resourceDelta(value, peer[resourceMetric]!, resourceMetric, model, subscription);
+  const isBestResource = scoredRows.every((row) => metrics[resourceMetric].higherIsBetter
+    ? row[resourceMetric]! <= value + 1e-9
+    : row[resourceMetric]! >= value - 1e-9);
 
-  const bestResourceValue = scoredRows.reduce(
-    (best, row) => (isBetterResource(row[resourceMetric]!, best, resourceMetric) ? row[resourceMetric]! : best),
-    scoredRows[0]![resourceMetric]!,
-  );
-  const isBestResource = Math.abs(value - bestResourceValue) <= 1e-9;
-
-  // Prefer the best-resource leader (and a peer other than `model` when tied).
-  const sortByBestResource = (a: Model, b: Model) =>
-    (a[resourceMetric]! - b[resourceMetric]!) * (higherIsBetter ? -1 : 1) || b.intelligence! - a.intelligence!;
-  const leader = [...topScorers].sort(sortByBestResource)[0]!;
-
-  // 1. Overall #1 or tied for #1 on Intelligence.
-  if (isTopScore) {
-    if (topScorers.length > 1) {
-      const otherTop = topScorers.filter((row) => row.id !== model.id).sort(sortByBestResource)[0]!;
-      const name = peerLabel(otherTop, model, scoredRows, 'intelligence');
-      const delta = resourceDelta(value, otherTop[resourceMetric]!, resourceMetric, model, subscription);
-      if (resourceMetric === 'cost' && value === 0 && otherTop[resourceMetric]! > 0) {
-        return `Tied for highest score, at ${zeroPhrase('cost', model, subscription)}.`;
-      }
-      if (delta.relation === 'better') {
-        return `Tied for highest score, ${delta.phrase} than ${name}.`;
-      }
-      if (delta.relation === 'worse') {
-        return `Tied for highest score with ${name}, ${delta.phrase}.`;
-      }
-      return `Tied with ${name} for highest score ${delta.phrase}.`;
+  if (kind === 'tie') {
+    if (resourceMetric === 'cost' && value === 0 && peer.cost! > 0) {
+      return `Tied for highest score, at ${zeroPhrase('cost', model, subscription)}.`;
     }
-
-    if (isBestResource) {
-      if (resourceMetric === 'cost' && value === 0) {
-        return `Highest score at ${zeroPhrase('cost', model, subscription)}.`;
-      }
-      const bestLabel = bestMetricLabel(resourceMetric, model, subscription).toLowerCase();
-      return resourceMetric === 'tokens' || resourceMetric === 'tokensTotal'
-        ? `Highest score with ${bestLabel} in this view.`
-        : `Highest score and ${bestLabel} in this view.`;
-    }
-
-    const runnerUp = scoredRows
-      .filter((row) => row.id !== model.id)
-      .toSorted((a, b) => b.intelligence! - a.intelligence! || sortByBestResource(a, b))[0]!;
-    const gap = formatScoreGap(score, runnerUp.intelligence!);
-    const name = peerLabel(runnerUp, model, scoredRows, 'intelligence');
-    const delta = resourceDelta(value, runnerUp[resourceMetric]!, resourceMetric, model, subscription);
-    return `Highest score — ${gap} ahead of ${name} ${delta.phrase}.`;
+    if (delta.relation === 'better') return `Tied for highest score, ${delta.phrase} than ${name}.`;
+    if (delta.relation === 'worse') return `Tied for highest score with ${name}, ${delta.phrase}.`;
+    return `Tied with ${name} for highest score ${delta.phrase}.`;
   }
 
-  // 2. Free ($0) models when not #1 overall.
-  if (resourceMetric === 'cost' && value === 0) {
-    const freeRows = scoredRows.filter((row) => row.cost === 0);
-    const bestFree = freeRows.toSorted((a, b) => b.intelligence! - a.intelligence!)[0]!;
-    if (bestFree.id !== model.id && bestFree.intelligence! >= score + SCORE_TIE_EPS) {
-      const gap = formatScoreGap(bestFree.intelligence!, score);
-      const name = peerLabel(bestFree, model, scoredRows, 'intelligence');
-      return `${name} scores ${gap} higher, also at ${zeroPhrase('cost', model, subscription)}.`;
+  if (kind === 'leader') {
+    if (!isBestResource) return `Highest score — ${gap} ahead of ${name} ${delta.phrase}.`;
+    if (resourceMetric === 'cost' && value === 0) {
+      return `Highest score at ${zeroPhrase('cost', model, subscription)}.`;
     }
-    const gap = formatScoreGap(leader.intelligence!, score);
-    const name = peerLabel(leader, model, scoredRows, 'intelligence');
-    const freeLead = freeRows.length > 1 && bestFree.id === model.id
-      ? 'Highest-scoring free model'
-      : `Free (${zeroPhrase('cost', model, subscription)})`;
+    const bestLabel = bestMetricLabel(resourceMetric, model, subscription).toLowerCase();
+    return resourceMetric === 'tokens' || resourceMetric === 'tokensTotal'
+      ? `Highest score with ${bestLabel} in this view.`
+      : `Highest score and ${bestLabel} in this view.`;
+  }
+
+  if (kind === 'freePeer') return `${name} scores ${gap} higher, also at ${zeroPhrase('cost', model, subscription)}.`;
+  if (kind === 'free') {
+    const freeLead = comparison.best ? 'Highest-scoring free model' : `Free (${zeroPhrase('cost', model, subscription)})`;
     return `${freeLead} — ${gap} behind ${name}.`;
   }
 
-  // 3. Check for strict Pareto dominance: another visible model matches/beats score AND matches/beats resource.
-  const dominators = scoredRows.filter((other) => {
-    if (other.id === model.id) return false;
-    const scoreAtLeast = other.intelligence! >= score - SCORE_TIE_EPS;
-    const resourceAtLeast = higherIsBetter
-      ? other[resourceMetric]! >= value - 1e-9
-      : other[resourceMetric]! <= value + 1e-9;
-    if (!scoreAtLeast || !resourceAtLeast) return false;
-    const strictlyBetterScore = other.intelligence! >= score + 0.05;
-    const strictlyBetterResource = isMeaningfullyBetterResource(other[resourceMetric]!, value, resourceMetric);
-    return strictlyBetterScore || strictlyBetterResource;
-  });
-
-  // 4. Best-resource model (lowest cost / fastest / fewest tokens) when not dominated (3+ models so 2-model views show the exact % saving).
-  if (isBestResource && dominators.length === 0 && scoredRows.length >= 3) {
-    const gap = formatScoreGap(leader.intelligence!, score);
-    const name = peerLabel(leader, model, scoredRows, 'intelligence');
-    return `${bestMetricLabel(resourceMetric, model, subscription)} in this view — ${gap} behind ${name}.`;
-  }
-
-  // 5. Pareto-efficient tradeoff model (not dominated by any visible configuration).
-  if (dominators.length === 0) {
-    const leaderGap = leader.intelligence! - score;
-    const threshold = leaderGap >= 5 ? findCleanThreshold(model, rows, resourceMetric) : null;
+  if (kind === 'tradeoff') {
+    if (isBestResource && scoredRows.length >= 3) {
+      return `${bestMetricLabel(resourceMetric, model, subscription)} in this view — ${gap} behind ${name}.`;
+    }
+    const threshold = peer.intelligence! - score >= 5 ? findCleanThreshold(model, rows, resourceMetric) : null;
     if (threshold !== null) {
       return `Highest-scoring model under ${formatThreshold(threshold, resourceMetric, model, subscription)}.`;
     }
-    const gap = formatScoreGap(leader.intelligence!, score);
-    const name = peerLabel(leader, model, scoredRows, 'intelligence');
-    const delta = resourceDelta(value, leader[resourceMetric]!, resourceMetric, model, subscription);
-    return `${gap} behind ${name} ${delta.phrase}.`;
   }
 
-  // 6. Dominated model: if the overall leader itself dominates it, compare directly to the leader.
-  const leaderDominates = dominators.some((row) => row.id === leader.id);
-  if (leaderDominates) {
-    const gap = formatScoreGap(leader.intelligence!, score);
-    const name = peerLabel(leader, model, scoredRows, 'intelligence');
-    if (resourceMetric === 'cost' && leader.cost === 0 && value > 0) {
-      return `${name} scores ${gap} higher at ${zeroPhrase('cost', leader, subscription)}.`;
-    }
-    const delta = resourceDelta(value, leader[resourceMetric]!, resourceMetric, model, subscription);
-    return `${gap} behind ${name} ${delta.phrase}.`;
+  if (kind === 'dominated') {
+    if (scoresTied(peer.intelligence!, score)) return `Matches ${name} on score ${delta.phrase}.`;
+    const saving = resourceDelta(peer[resourceMetric]!, value, resourceMetric, peer, subscription);
+    return `${name} scores ${gap} higher ${saving.phrase}.`;
   }
-
-  // Otherwise highlight the highest-scoring dominator (strictly better on score and/or resource).
-  const bestDominator = dominators.toSorted(
-    (a, b) => b.intelligence! - a.intelligence! || sortByBestResource(a, b),
-  )[0]!;
-  const name = peerLabel(bestDominator, model, scoredRows, 'intelligence');
-  if (scoresTied(bestDominator.intelligence!, score)) {
-    const delta = resourceDelta(value, bestDominator[resourceMetric]!, resourceMetric, model, subscription);
-    return `Matches ${name} on score ${delta.phrase}.`;
+  if (resourceMetric === 'cost' && peer.cost === 0 && value > 0) {
+    return `${name} scores ${gap} higher at ${zeroPhrase('cost', peer, subscription)}.`;
   }
-  const gap = formatScoreGap(bestDominator.intelligence!, score);
-  const delta = resourceDelta(bestDominator[resourceMetric]!, value, resourceMetric, bestDominator, subscription);
-  return `${name} scores ${gap} higher ${delta.phrase}.`;
+  return `${gap} behind ${name} ${delta.phrase}.`;
 }
 
 function singleMetricComparison(
