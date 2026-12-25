@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'preact/hooks';
+import { useCallback, useEffect, useMemo, useRef } from 'preact/hooks';
 import type { MouseEvent, MutableRefObject } from 'react';
 import { memo } from '../preact-lite';
 import { taskCostLabel } from '../pricing-store';
@@ -8,6 +8,7 @@ import { metrics, type Metric } from '../chart-definitions';
 import type { Settings } from '../state';
 import { isActiveEndpoint, nearestPoint, pinHandlers, type Interactions } from './interactions';
 import { scoreHeaderHeight, type ScatterGeometry, type ScatterRow } from './scatter-geometry';
+import { scatterLabels } from './scatter-labels';
 import { TOUCH_GHOST_MS } from './touch-scrub';
 
 const ScatterGrid = memo(function ScatterGrid({
@@ -163,6 +164,7 @@ const ScatterSeriesGroup = memo(function ScatterSeriesGroup({
 });
 
 export const Scatter = memo(function Scatter({
+  phone,
   metric,
   settings,
   width,
@@ -172,6 +174,7 @@ export const Scatter = memo(function Scatter({
   scrubbing = false,
   lastTouchEndRef,
 }: {
+  phone: boolean;
   metric: Metric;
   settings: Settings;
   width: number;
@@ -202,6 +205,8 @@ export const Scatter = memo(function Scatter({
 
   const { activeModel, pinned, hover, togglePin } = interactions;
   const activeFamily = activeModel?.family ?? interactions.highlighted;
+  const mobileLabels = useMemo(() => phone ? scatterLabels(geometry, width) : [], [phone, geometry, width]);
+  const showMobileLabels = mobileLabels.length > 0 && !activeFamily;
   const activeSeries = activeModel ? series.find((entry) => entry.family === activeModel.family) : undefined;
   const activeIsEndpoint = Boolean(activeModel && activeSeries?.rows.at(-1)?.id === activeModel.id);
   const guide = activeModel
@@ -315,6 +320,14 @@ export const Scatter = memo(function Scatter({
         frontierEnabled={settings.frontier}
         frontierPath={path(frontier)}
       />
+      {/* Draw connectors behind the dots and outlined names above the series lines. */}
+      {showMobileLabels && (
+        <g fill="none" pointerEvents="none" aria-hidden="true" opacity="0.68">
+          {mobileLabels.map(({ point, path }) => (
+            <path key={point.row.id} d={path} stroke={modelColor(point.row)} />
+          ))}
+        </g>
+      )}
       {connectors && (
         <g fill="none" pointerEvents="none" aria-hidden="true">
           {labels.map((row, index) => (
@@ -369,6 +382,16 @@ export const Scatter = memo(function Scatter({
           );
         })}
       </g>
+      {showMobileLabels && (
+        <g pointerEvents="none" aria-hidden="true" fontSize="12" fontWeight="600" textAnchor="middle"
+          stroke="var(--panel)" strokeWidth="4" strokeLinejoin="round" style={{ paintOrder: 'stroke' }}>
+          {mobileLabels.map(({ point, name, x, y }) => (
+            <text key={point.row.id} x={x} y={y + 4} fill={`color-mix(in srgb, ${modelColor(point.row)} 80%, var(--fg))`}>
+              {name}
+            </text>
+          ))}
+        </g>
+      )}
       {guide && (
         <g className="scatter-active-marker" pointerEvents="none" aria-hidden="true">
           <circle
