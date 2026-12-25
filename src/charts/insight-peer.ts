@@ -18,6 +18,10 @@ export function scoreGapMagnitude(a: number, b: number) {
   return gap.toFixed(gap >= 0.05 ? 1 : 2);
 }
 
+export function formatMultiplier(ratio: number) {
+  return `${ratio >= 10 ? Math.round(ratio) : +ratio.toFixed(1)}×`;
+}
+
 /** The leading configuration represents its family without an effort suffix. */
 export function isPrimaryPeer(peer: Model, rows: readonly Model[], rankMetric: Metric) {
   const familyRows = rows.filter((row) => row.family === peer.family);

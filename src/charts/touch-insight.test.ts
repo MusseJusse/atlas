@@ -17,7 +17,27 @@ it('shows changes from the selected effort relative to the best visible alternat
     peer: 'xHigh', score: '−3.3 pts', resource: '−58% cost', tone: 'better',
   });
   expect(touchInsight(top, [low, top], 'time', false)).toEqual({
-    peer: 'Low', score: '+3.3 pts', resource: '+108% time', tone: 'worse',
+    peer: 'Low', score: '+3.3 pts', resource: '2.1× time', tone: 'worse',
+  });
+});
+
+it('uses compact multipliers for large increases and caps tiny reductions at >99% less', () => {
+  const expensive = { ...top, id: 'exp', family: 'exp', name: 'Expensive', intelligence: 55, cost: 6.57 };
+  const cheap = { ...low, id: 'cheap', family: 'cheap', name: 'Cheap', intelligence: 62, cost: 0.2 };
+  const micro = { ...low, id: 'micro', family: 'micro', name: 'Micro', intelligence: 50, cost: 0.0004 };
+  expect(touchInsight(expensive, [expensive, cheap], 'cost', false)).toMatchObject({
+    resource: '33× cost', tone: 'worse',
+  });
+  expect(touchInsight(micro, [micro, cheap], 'cost', false)).toMatchObject({
+    resource: '>99% less cost', tone: 'better',
+  });
+});
+
+it('handles tied scores and tokensTotal comparisons cleanly', () => {
+  const tied = { ...low, id: 'tied', family: 'tied', name: 'Tied', intelligence: 58.712, tokensTotal: 40_000_000 };
+  const base = { ...low, tokensTotal: 20_000_000 };
+  expect(touchInsight(tied, [tied, base], 'tokensTotal', false)).toEqual({
+    peer: 'Opus 5.6', score: '0 pts', resource: '2× tokens', tone: 'worse',
   });
 });
 

@@ -1,6 +1,6 @@
 import type { Model } from '../data/schema';
 import { format, metrics, shortName, type Metric } from '../formatModel';
-import { isPrimaryPeer, resourcesTied, scoreComparison, scoreGapMagnitude, scoresTied } from './insight-peer';
+import { formatMultiplier, isPrimaryPeer, resourcesTied, scoreComparison, scoreGapMagnitude, scoresTied } from './insight-peer';
 import { shortEffortLabel } from './touch-scrub';
 
 export function priceBasis(model: Model) {
@@ -30,6 +30,7 @@ export function touchInsight(model: Model, rows: readonly Model[], metric: Metri
   const resource = tied ? `Same ${unit}`
     : percent === 0 ? `≈0% ${unit}`
     : percent === null ? `vs ${format(0, metric)}`
+    : reference > 0 && value / reference >= 2 ? `${formatMultiplier(value / reference)} ${unit}`
     : percent === 100 && value > 0 && value < reference ? `>99% less ${unit}`
     : `${value < reference ? '−' : '+'}${percent}% ${unit}`;
   return {

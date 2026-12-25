@@ -1,6 +1,6 @@
 import type { Model } from '../data/schema';
 import { format, metrics, shortName, type Metric } from '../formatModel';
-import { isPrimaryPeer, resourcesTied, scoreComparison, scoreGapMagnitude, scoresTied, SCORE_TIE_EPS } from './insight-peer';
+import { formatMultiplier, isPrimaryPeer, resourcesTied, scoreComparison, scoreGapMagnitude, scoresTied, SCORE_TIE_EPS } from './insight-peer';
 
 export type InsightOptions = {
   metric: Metric;
@@ -18,10 +18,6 @@ const THRESHOLDS: Partial<Record<Metric, readonly number[]>> = {
 function formatScoreGap(a: number, b: number) {
   const text = scoreGapMagnitude(a, b);
   return `${text} ${text === '1.0' ? 'point' : 'points'}`;
-}
-
-function formatMultiplier(ratio: number) {
-  return `${ratio >= 10 ? Math.round(ratio) : +ratio.toFixed(1)}×`;
 }
 
 function formatPercent(percent: number, value: number) {
