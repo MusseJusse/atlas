@@ -104,9 +104,11 @@ export function scatterGeometry(
     : linear
       ? [durationTicks(high).filter((value) => value >= low)]
       : durations.map((set) => set.filter((value) => value >= low && value <= high));
-  const logTicks = tickSets.find((ticks) =>
-    (!mobile || ticks.length <= 5) && spacedAxisTicks(ticks, x, metric).length === ticks.length,
+  const roundTicks = tickSets.find((ticks) =>
+    ticks.length > 0 && (!mobile || ticks.length <= 5) && spacedAxisTicks(ticks, x, metric).length === ticks.length,
   ) ?? tickSets.at(-1)!;
+  // A narrow range can fall between every round value, so label whatever evenly spaced ticks fit.
+  const logTicks = roundTicks.length ? roundTicks : spacedAxisTicks(x.ticks(5), x, metric).map((tick) => tick.value);
   const path = (data: ScatterRow[]) =>
     data
       .map((model, index) => `${index ? 'L' : 'M'}${x(model.value)},${y(model.score)}`)
