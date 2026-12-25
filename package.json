@@ -5,10 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 4387 --strictPort",
-    "build": "tsc -b && vite build",
+    "build": "node --experimental-strip-types scripts/verify.ts --build",
     "preview": "vite preview --host 127.0.0.1 --port 4387 --strictPort",
     "test": "vitest run",
     "check": "tsc -b",
+    "verify": "node --experimental-strip-types scripts/verify.ts",
+    "verify:all": "node --experimental-strip-types scripts/verify.ts --browser",
     "data:refresh": "node --experimental-strip-types scripts/refresh-benchmarks.ts",
     "data:check": "pnpm data:refresh --check",
     "data:sync": "node --experimental-strip-types scripts/sync-data.ts",

@@ -38,15 +38,21 @@ const retiredFields = {
   codingTokensTotal: measurement.optional(),
   codingCostTotal: measurement.optional(),
 };
+const retiredFieldKeys = Object.keys(retiredFields) as (keyof typeof retiredFields)[];
+const stripRetiredFields = (
+  model: z.infer<typeof modelSchema> & Partial<Record<keyof typeof retiredFields, unknown>>,
+): z.infer<typeof modelSchema> => {
+  const cleaned = { ...model };
+  for (const key of retiredFieldKeys) delete cleaned[key];
+  return cleaned;
+};
 const historicalField = z.union([modelSchema.keyof(), z.object(retiredFields).keyof()]);
 export const snapshotSchema = z
   .object({
     fetchedAt: z.iso.datetime(),
     source: z.url().optional(),
     sourceHash: text.optional(),
-    models: z.array(modelSchema.extend(retiredFields).transform((model) => modelSchema.parse(Object.fromEntries(
-      Object.entries(model).filter(([key]) => !(key in retiredFields)),
-    )))).nonempty(),
+    models: z.array(modelSchema.extend(retiredFields).transform(stripRetiredFields)).nonempty(),
   })
   .superRefine(({ models }, ctx) => {
     if (new Set(models.map((model) => model.id)).size !== models.length)

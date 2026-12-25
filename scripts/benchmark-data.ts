@@ -227,20 +227,45 @@ export function benchmarkData(): Plugin {
   const historyArchiveUrlId = '\0virtual:changelog-archive-url';
   const historySource = new URL('../src/data/changelog.json', import.meta.url);
   let isBuild = false;
+  let snapshotCache: Promise<BenchmarkSnapshot> | undefined;
+  let historyCache: Promise<ChangeHistory> | undefined;
 
-  async function loadSnapshot() {
-    return snapshotSchema.parse(JSON.parse(await readFile(source, 'utf8')));
+  function loadSnapshot() {
+    snapshotCache ??= readFile(source, 'utf8')
+      .then((raw) => snapshotSchema.parse(JSON.parse(raw)))
+      .catch((error) => {
+        snapshotCache = undefined;
+        throw error;
+      });
+    return snapshotCache;
+  }
+
+  function loadHistory() {
+    historyCache ??= readFile(historySource, 'utf8')
+      .then((raw) => historySchema.parse(JSON.parse(raw)))
+      .catch((error) => {
+        historyCache = undefined;
+        throw error;
+      });
+    return historyCache;
   }
 
   async function loadArchiveJson() {
-    const history = historySchema.parse(JSON.parse(await readFile(historySource, 'utf8')));
-    return JSON.stringify(encodeUpdatedArchive(history));
+    return JSON.stringify(encodeUpdatedArchive(await loadHistory()));
   }
 
   return {
     name: 'benchmark-data',
     configResolved(config) {
       isBuild = config.command === 'build';
+    },
+    buildStart() {
+      snapshotCache = undefined;
+      historyCache = undefined;
+    },
+    watchChange(id) {
+      if (id === fileURLToPath(source)) snapshotCache = undefined;
+      if (id === fileURLToPath(historySource)) historyCache = undefined;
     },
     configureServer(server) {
       server.middlewares.use('/@changelog-archive.json', async (_req, res, next) => {
@@ -270,8 +295,7 @@ export function benchmarkData(): Plugin {
       }
       if (id === historyId) {
         this.addWatchFile(fileURLToPath(historySource));
-        const history = historySchema.parse(JSON.parse(await readFile(historySource, 'utf8')));
-        return summaryChangelogModule(history);
+        return summaryChangelogModule(await loadHistory());
       }
       if (id === historyArchiveUrlId) {
         this.addWatchFile(fileURLToPath(historySource));
