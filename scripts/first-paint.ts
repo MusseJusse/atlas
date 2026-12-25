@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { createServer, type Plugin } from 'vite';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
@@ -88,11 +89,24 @@ export function optimizeCss(css: string): string {
   return css.replace(/^\/\*![\s\S]*?\*\/\s*/, '');
 }
 
+// Vite hashes CSS names before optimizeCss runs, and /assets/ is cached as immutable, so the names carry its version too.
+const cssVersion = createHash('sha256').update(`${matchBrace}${optimizeCss}`).digest('hex').slice(0, 8);
+
 /** Render the default page at build time, with chart frames ready for client measurements. */
 export function firstPaint(): Plugin {
   return {
     name: 'first-paint',
     apply: 'build',
+    config: () => ({
+      build: {
+        rolldownOptions: {
+          output: {
+            assetFileNames: ({ names }) =>
+              names.some((name) => name.endsWith('.css')) ? `assets/[name]-[hash]-${cssVersion}[extname]` : 'assets/[name]-[hash][extname]',
+          },
+        },
+      },
+    }),
     generateBundle(_options, bundle) {
       for (const entry of Object.values(bundle)) {
         if (entry.type === 'asset' && entry.fileName.endsWith('.css')) {
