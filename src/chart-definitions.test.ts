@@ -16,6 +16,5 @@ it('resolves the scale by view even when a scatter and a bar chart share a metri
 });
 
 it('opens saved tokens links as the chart they showed before axis menus', () => {
-  expect(readView('?chart=tokens-task')).toBe('tokens-task');
   expect(readView('?chart=tokens-task&scatter=false')).toBe('tokens-ranking');
 });

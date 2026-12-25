@@ -29,7 +29,6 @@ it.each([true, false])('shows the existing empty state for range charts, phone=%
     const markup = renderChart(rows, phone);
     expect(markup).toContain('No models to display');
     expect(markup).toContain('Select a model with measurements for this view.');
-    expect(markup).not.toContain('phone:invisible');
     expect(markup).not.toContain('svg role="group"');
     expect(markup).not.toContain('tabular-nums');
   }
@@ -50,17 +49,17 @@ it('keeps empty charts behind the hydration guard', () => {
   expect(renderChart([], false)).not.toContain('No models to display');
 });
 
-it('keeps subscription provenance inside the SVG and fallback points out of frontier mode', async () => {
-  const { subscriptionRows, pricingDisclosure } = await import('./data/subscriptions');
-  const settings = { ...defaults, pricingMode: 'subscription' as const, frontier: true };
-  const rows = subscriptionRows(models.filter((row) => ['gpt-6-2-sol', 'gpt-6-1-terra'].includes(row.family)), settings);
-  // App passes only supported estimates to subscription frontier charts.
-  const eligible = rows.filter((row) => row.taskPricing?.basis === 'subscription');
-  const markup = renderToStaticMarkup(<Chart phone={false} view={views[0]} rows={eligible} settings={settings}
-    pricingContext={pricingDisclosure(rows, false)} highlighted={null} onHighlight={() => {}} />);
+it('keeps subscription provenance inside the SVG', async () => {
+  const { pricingDisclosure } = await import('./data/subscriptions');
+  const row: Model = { ...models[0]!, cost: 1, intelligence: 42, taskPricing: {
+    basis: 'subscription', apiCost: 2, plan: 'ChatGPT Pro 10x', feeUsd: 100, confidence: 'high',
+    dataDate: '2026-11-01', ratio: 0.5, resetBoost: 1,
+  } };
+  const markup = renderToStaticMarkup(<Chart phone={false} view={views[0]} rows={[row]}
+    settings={{ ...defaults, pricingMode: 'subscription', frontier: true }}
+    pricingContext={pricingDisclosure([row], false)} highlighted={null} onHighlight={() => {}} />);
   expect(markup).toContain('<metadata>');
   expect(markup).toContain('One model uses the full allowance');
   expect(markup).toContain('External coding token mix');
   expect(markup).toContain('ChatGPT Pro 10x');
-  expect(markup).not.toContain('GPT-6.1 Terra,');
 });

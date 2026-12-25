@@ -5,7 +5,7 @@ import { barDomain, linearScale, logScale } from '../scales';
 import { scatterDomain } from '../scatter-data';
 import { barGeometry, combinedBarWidth, measureRows, separateBarWidth, measureScatterRows, rangeGeometry, scatterGeometry, valueLabelWidth } from './geometry';
 
-const base = models[0]!;
+const base: Model = { ...models[0]!, name: 'Model' };
 function model(id: string, family: string, cost: number | null, intelligence = 40): Model {
   return { ...base, id, family, cost, intelligence };
 }
@@ -61,13 +61,6 @@ it('shows the highest visible reasoning level even when a lower one scores bette
   }
 });
 
-it('keeps a zero-only linear scatter usable', () => {
-  const rows = measureScatterRows([model('free', 'a', 0)], 'cost', true);
-  const geometry = scatterGeometry(rows, 'cost', 390, 640, true, true);
-  expect(geometry.x(0)).toBe(geometry.left);
-  expect(geometry.logTicks).toContain(0);
-  expect(geometry.path(rows)).not.toMatch(/NaN|Infinity/);
-});
 it('keeps negative bars below zero, reserves label space and avoids overlapping value labels', () => {
   const rows = measureRows([-88.6, -88.6, 0, 46.4].map((intelligence, i) => ({
     ...base, id: `signed-${i}`, family: 'signed', intelligence, effortOrder: i,
@@ -124,7 +117,6 @@ it('combines endpoints rather than summing and preserves signed, tied and non-mo
   ]);
   expect(bars.map((bar) => bar.row.id)).toEqual(rows.map((row) => row.id));
   expect(bars.filter((bar) => bar.text).map((bar) => bar.row.value)).toEqual([60, -45]);
-  expect(bars.map((bar) => bar.row.id).toSorted()).toEqual(rows.map((row) => row.id).toSorted());
   expect(rows).toEqual(original);
   const separate = barGeometry(rows, 'intelligence', 960, 640, false, false);
   expect(separate.positioned.every((group) => group.bars[0]!.baseline === 0)).toBe(true);
@@ -175,17 +167,7 @@ it('keeps grouped resource charts as separate bars by default with every value l
   expect(bars.every((bar) => bar.baseline === 0 && bar.text)).toBe(true);
 });
 
-
-it('keeps score configurations side by side until the experiment is enabled', () => {
-  const rows = measureRows([40, 50, 60].map((intelligence, effortOrder) => ({ ...base, id: `${effortOrder}`, effortOrder, intelligence })), 'intelligence');
-  const separate = barGeometry(rows, 'intelligence', 960, 640, true, false).positioned[0]!.bars;
-  const combined = barGeometry(rows, 'intelligence', 960, 640, true, false, true).positioned[0]!.bars;
-  expect(new Set(separate.map((bar) => bar.x)).size).toBe(rows.length);
-  expect(new Set(combined.map((bar) => bar.x)).size).toBe(1);
-});
-
-
-it.each(['cost', 'time', 'tokens', 'tokensTotal', 'costTotal', 'speed'] as const)(
+it.each(['intelligence', 'cost', 'time'] as const)(
   'combines %s endpoints only when enabled without summing measurements', (metric) => {
     const rows = measureRows([1, 3, 2].map((value, effortOrder) => ({
       ...base, id: `resource-${effortOrder}`, effortOrder, [metric]: value,

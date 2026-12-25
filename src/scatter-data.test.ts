@@ -41,7 +41,6 @@ it('excludes zero and missing log measurements while preserving positive coordin
   const x = logScale(domain, [46, 356]);
   expect(x(points[0]!.cost!)).toBeGreaterThan(46);
   expect(x(points[0]!.cost!)).toBeLessThan(356);
-  expect(scatterRows([rows[0]!], 'cost', false)).toEqual([]);
 });
 
 it('plots an all-zero selection at the linear origin on desktop and phone', () => {

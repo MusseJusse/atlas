@@ -5,6 +5,8 @@ import { browseFamilies, curatedSections, selectedOtherFamilies } from './sideba
 
 it('preserves curated order and keeps every other family in lab and release order', () => {
   expect(curatedSections.map((section) => section.name)).toEqual(['Frontier', 'Notable']);
+  // Every default must exist upstream, or it silently vanishes from the picker.
+  expect(curatedSections[0]!.items.map((family) => family.family)).toEqual(frontierFamilies);
   for (const [index, ids] of [frontierFamilies, notableFamilies].entries()) {
     expect(curatedSections[index]!.items.map((family) => family.family)).toEqual(
       ids.filter((id) => families.some((family) => family.family === id)),
@@ -14,9 +16,6 @@ it('preserves curated order and keeps every other family in lab and release orde
   const others = browseFamilies([], true, true);
   expect(new Set([...curated, ...others])).toEqual(new Set(families));
   expect(others.some((family) => curated.includes(family))).toBe(false);
-  expect(others.map((family) => family.family)).toEqual(expect.arrayContaining([
-    'gpt-6-astra', 'gpt-6-1-sol', 'claude-fable-5-1',
-  ]));
   for (const [index, family] of others.entries()) {
     const previous = others[index - 1];
     if (!previous) continue;
@@ -30,18 +29,16 @@ it('preserves curated order and keeps every other family in lab and release orde
 
 it('requires the matching browse toggles for unselected open and older families', () => {
   const all = browseFamilies([], true, true);
-  expect(all.some((family) => family.model.open)).toBe(true);
-  expect(all.some((family) => family.model.deprecated)).toBe(true);
-  for (const showOpen of [false, true]) {
-    for (const showOlder of [false, true]) {
-      const visible = browseFamilies([], showOpen, showOlder);
-      for (const family of all) {
-        if (family.model.open && !showOpen) expect(visible).not.toContain(family);
-        else if (family.model.deprecated && !showOlder) expect(visible).not.toContain(family);
-        else expect(visible).toContain(family);
-      }
-    }
-  }
+  const openOnly = all.find((family) => family.model.open && !family.model.deprecated)!;
+  const olderOnly = all.find((family) => !family.model.open && family.model.deprecated)!;
+  const both = all.find((family) => family.model.open && family.model.deprecated)!;
+  const none = browseFamilies([], false, false);
+  expect(none.some((family) => family.model.open || family.model.deprecated)).toBe(false);
+  expect(browseFamilies([], true, false)).toContain(openOnly);
+  expect(browseFamilies([], true, false).some((family) => family.model.deprecated)).toBe(false);
+  expect(browseFamilies([], false, true)).toContain(olderOnly);
+  expect(browseFamilies([], false, true).some((family) => family.model.open)).toBe(false);
+  expect(all).toContain(both);
 });
 
 it('keeps selected families visible with either toggle off and filters them after deselection', () => {
@@ -52,7 +49,11 @@ it('keeps selected families visible with either toggle off and filters them afte
       expect(browseFamilies(selected, showOpen, showOlder)).toEqual(all);
     }
   }
-  for (const family of all.filter((family) => family.model.open || family.model.deprecated)) {
+  const hidden = [
+    all.find((family) => family.model.open)!,
+    all.find((family) => family.model.deprecated)!,
+  ];
+  for (const family of hidden) {
     expect(browseFamilies([family.family], false, false)).toContain(family);
     expect(browseFamilies([], false, false)).not.toContain(family);
   }

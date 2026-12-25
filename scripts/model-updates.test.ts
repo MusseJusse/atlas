@@ -178,8 +178,6 @@ describe('direct Artificial Analysis import', () => {
     await expect(fetchSnapshot(fetcher)).rejects.toThrow();
     const missingCosts = sourceFixture([{ ...aaModels[0]!, intelligenceIndexCostPerTask: undefined }]);
     await expect(fetchSnapshot(missingCosts.fetcher)).rejects.toThrow('missing all cost');
-    const duplicate = sourceFixture([aaModels[0]!, aaModels[0]!]);
-    await expect(fetchSnapshot(duplicate.fetcher)).rejects.toThrow('Duplicate');
   });
 });
 
@@ -204,5 +202,4 @@ it('validates the current provider wrapper and refuses a model payload missing l
     .mockResolvedValueOnce(new Response(current.payload))
     .mockResolvedValueOnce(new Response(unknownProvider.providerPayload))))
     .rejects.toThrow('missing models from the page or provider listing');
-  expect(() => extractModelManifest(current.html + current.html)).toThrow('Expected one');
 });

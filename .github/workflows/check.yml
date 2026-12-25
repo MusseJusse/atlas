@@ -20,8 +20,19 @@ jobs:
           node-version: '24'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm check
-      - run: pnpm test
-      - run: pnpm build
-      - run: pnpm exec playwright install --only-shell chromium
+      - name: Unit tests, typecheck, build, and Chromium install
+        # None of these depend on each other; `pnpm build` runs `tsc -b` first.
+        run: |
+          set +e
+          pnpm test > /tmp/unit.log 2>&1 & unit=$!
+          pnpm exec playwright install --only-shell chromium > /tmp/browser.log 2>&1 & browser=$!
+          pnpm build; build_status=$?
+          wait $unit; unit_status=$?
+          wait $browser; browser_status=$?
+          echo "::group::Unit tests"; cat /tmp/unit.log; echo "::endgroup::"
+          echo "::group::Playwright install"; cat /tmp/browser.log; echo "::endgroup::"
+          if [ $build_status -ne 0 ] || [ $unit_status -ne 0 ] || [ $browser_status -ne 0 ]; then
+            echo "Failed: build=$build_status unit=$unit_status browser=$browser_status"
+            exit 1
+          fi
       - run: pnpm test:browser

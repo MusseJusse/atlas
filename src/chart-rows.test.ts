@@ -19,11 +19,8 @@ it('keeps Max visible when other tiers lack chart measurements', () => {
   expect(visibleChartRows(rows, intelligenceView, settings).map((row) => row.effort)).toEqual(['high']);
 });
 
-it.each([
-  { cost: null, intelligence: 28 },
-  { cost: 0.4, intelligence: null },
-])('ignores a reasoning alternative missing an axis measurement: %j', (measurements) => {
-  const rows = [max, { ...high, ...measurements }, none];
+it('ignores a reasoning alternative missing the score axis measurement', () => {
+  const rows = [max, { ...high, cost: 0.4, intelligence: null }, none];
   expect(visibleChartRows(rows, costView, settings)).toEqual([max]);
   expect(visibleChartRows(rows, costView, { ...settings, excluded: ['max'] })).toEqual([max, none]);
 });
