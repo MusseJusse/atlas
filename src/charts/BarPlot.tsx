@@ -62,7 +62,7 @@ export function BarChartView({
         onScroll={(event) => updateOverflow(event.currentTarget)}
         ref={scrollerRef}
         style={{ scrollPaddingInline: `${barGeo.left + 8}px 8px` }}
-        {...(scrollable ? { tabIndex: 0, role: 'region', 'aria-label': `${view.label}, scrolls sideways to show all ${barGeo.positioned.length} models` } : {})}
+        {...(scrollable ? { tabIndex: 0, role: 'region', 'aria-label': `${view.label}, scrolls sideways to show all ${barGeo.positioned.length} ${settings.grouped ? 'models' : 'configurations'}` } : {})}
       >
         <svg
           className="absolute inset-0 block size-full font-sans [&_g[role=button]:focus]:[outline:none]"
