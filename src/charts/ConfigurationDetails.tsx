@@ -1,4 +1,6 @@
+import { useMemo } from 'preact/hooks';
 import { PricingDetails } from './PricingDetails';
+import { modelInsight } from './model-insight';
 import { taskCostLabel } from '../pricing-store';
 import { X } from '../IconsExtra';
 import { Logo } from '../Logo';
@@ -10,14 +12,24 @@ import { format, formatModelValue, metrics, shortName, type Metric } from '../fo
 export function ConfigurationDetails({
   model,
   metric,
+  rows,
+  mode = 'scatter',
+  subscription = false,
   pinned,
   onClose,
 }: {
   model: Model;
   metric: Metric;
+  rows?: readonly Model[];
+  mode?: 'scatter' | 'bars';
+  subscription?: boolean;
   pinned: boolean;
   onClose: () => void;
 }) {
+  const insight = useMemo(
+    () => (rows ? modelInsight(model, rows, { metric, mode, subscription }) : null),
+    [model, rows, metric, mode, subscription],
+  );
   // Keep the active chart metric and two supporting values without duplicate rows.
   const displayMetrics = [...new Set<Metric>(['intelligence', metric, 'cost', 'tokensTotal'])].slice(0, model.taskPricing?.basis === 'subscription' ? 2 : 3);
   const measurements = displayMetrics.map((measurement) => [
@@ -47,6 +59,15 @@ export function ConfigurationDetails({
         <span>{model.effort === 'none' ? 'No reasoning' : `Reasoning: ${model.effortLabel.toLowerCase()}`}</span>
         {!pinned && <span className="text-fg-3">Select to pin</span>}
       </div>
+      {insight && (
+        <p
+          className="mt-2.5 mb-0 border-l-2 pl-2.5 text-[12.5px] leading-[1.42] font-[500] text-fg text-pretty"
+          style={{ borderColor: `color-mix(in srgb, ${modelColor(model)} 55%, var(--line-2))` }}
+          data-insight
+        >
+          {insight}
+        </p>
+      )}
       {model.taskPricing?.basis === 'subscription' && (
         <p className="mt-2 mb-0 text-[11px] leading-4 text-fg-2">Assumes one model uses the full allowance. Estimated cost, not measured spend.</p>
       )}

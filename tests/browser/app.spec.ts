@@ -716,3 +716,52 @@ test('compare keeps each effort with its model when swapping, sharing, and compa
   await expect(timeChart.locator('svg path')).toHaveCount(1);
   await expect(timeChart.getByText('Medium')).toHaveCount(0);
 });
+
+test('selecting a model in Benchmarks shows a deterministic insight across mobile and desktop views', async ({ page }) => {
+  // Desktop scatter: pinning a model shows a non-empty insight inside the details card.
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/');
+  await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
+  const details = page.getByRole('complementary', { name: 'Selected configuration' });
+  await page.locator('[data-label-family]').nth(1).click();
+  await expect(details).toBeVisible();
+  const desktopInsight = details.locator('[data-insight]');
+  await expect(desktopInsight).toBeVisible();
+  const apiText = (await desktopInsight.textContent())?.trim() ?? '';
+  expect(apiText.length).toBeGreaterThan(10);
+  expect(apiText).not.toMatch(/NaN|Infinity|undefined/);
+
+  // Switching to subscription pricing updates the insight to reflect estimated pricing.
+  await page.goto('/?pricing=subscription');
+  await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
+  await page.locator('[data-label-family]').first().click();
+  await expect(desktopInsight).toBeVisible();
+  await expect(desktopInsight).toContainText(/estimated cost|est\. per task/i);
+
+  // Mobile scatter across 360px, 375px, and 390px: pinned card sits below the chart with legible insight and no overflow.
+  for (const width of [360, 375, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/');
+    await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
+    await page.locator('[data-label-family]').nth(2).click();
+    await expect(details).toHaveAttribute('data-placement', 'below');
+    const insight = details.locator('[data-insight]');
+    await expect(insight).toBeVisible();
+    const box = (await insight.boundingBox())!;
+    expect(box.width).toBeGreaterThan(200);
+    expect(box.height).toBeLessThan(90);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+
+  // Mobile ranking view: expanding a model and selecting a configuration shows its insight cleanly.
+  await page.setViewportSize({ width: 360, height: 844 });
+  await page.goto('/?chart=intelligence');
+  const firstRow = page.locator('#intelligence .ranking-row').first();
+  await expect(firstRow).toBeVisible();
+  await firstRow.click();
+  await page.locator('#intelligence .ranking-configurations button').first().click();
+  const rankingInsight = page.locator('#intelligence .ranking-inspector [data-insight]');
+  await expect(rankingInsight).toBeVisible();
+  expect((await rankingInsight.textContent())?.trim().length).toBeGreaterThan(10);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
