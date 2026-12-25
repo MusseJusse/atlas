@@ -7,6 +7,7 @@ const wsEndpoint = process.env.PLAYWRIGHT_WS_ENDPOINT;
 export default defineConfig({
   testDir: './tests/browser',
   fullyParallel: true,
+  workers: process.env.CI ? '100%' : undefined,
   forbidOnly: !!process.env.CI,
   use: {
     baseURL,

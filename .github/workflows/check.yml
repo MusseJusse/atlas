@@ -19,9 +19,58 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  check:
+  unit-and-typecheck:
+    name: Typecheck & unit tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Ensure Node 24
+        run: |
+          if [[ "$(node -v 2>/dev/null || true)" != v24.* ]]; then
+            node24_bin=$(ls -d /opt/hostedtoolcache/node/24.*/*/bin 2>/dev/null | sort -V | tail -n 1 || true)
+            if [[ -z "$node24_bin" ]]; then
+              echo "::error::Node 24 is not preinstalled on this runner"
+              exit 1
+            fi
+            echo "$node24_bin" >> "$GITHUB_PATH"
+          fi
+          echo "$PWD/node_modules/.bin" >> "$GITHUB_PATH"
+      - name: Restore dependencies
+        id: deps
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            node_modules
+            ~/.cache/ms-playwright
+          key: ci-deps-v1-node24-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install dependencies
+        if: steps.deps.outputs.cache-hit != 'true'
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pnpm" --no-audit --no-fund "$(node -p 'require("./package.json").packageManager')"
+          "$RUNNER_TEMP/pnpm/node_modules/.bin/pnpm" install --frozen-lockfile
+      - name: Typecheck and unit tests
+        run: |
+          set +e
+          tsc -b > /tmp/check.log 2>&1 & check=$!
+          vitest run; unit_status=$?
+          wait $check; check_status=$?
+          echo "::group::Typecheck"; cat /tmp/check.log; echo "::endgroup::"
+          if [ $check_status -ne 0 ] || [ $unit_status -ne 0 ]; then
+            echo "Failed: check=$check_status unit=$unit_status"
+            exit 1
+          fi
+
+  browser:
+    name: Browser (${{ matrix.shard }}/2)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -51,32 +100,16 @@ jobs:
           npm install --prefix "$RUNNER_TEMP/pnpm" --no-audit --no-fund "$(node -p 'require("./package.json").packageManager')"
           "$RUNNER_TEMP/pnpm/node_modules/.bin/pnpm" install --frozen-lockfile
           playwright install --only-shell chromium
+      # Only shard 1 saves the combined cache on misses so concurrent shards never race to upload the same key.
       - name: Save dependencies and Playwright browser
-        if: steps.deps.outputs.cache-hit != 'true'
+        if: steps.deps.outputs.cache-hit != 'true' && matrix.shard == 1
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             node_modules
             ~/.cache/ms-playwright
           key: ${{ steps.deps.outputs.cache-primary-key }}
-      - name: Build, typecheck, unit tests, and browser tests
-        # Start browser tests as soon as Vite finishes writing dist/, overlapping them with
-        # any remaining typecheck or unit test work instead of blocking behind vitest.
+      - name: Build and run browser shard
         run: |
-          set +e
-          tsc -b > /tmp/check.log 2>&1 & check=$!
-          vitest run > /tmp/unit.log 2>&1 & unit=$!
-          vite build; build_status=$?
-          if [ $build_status -eq 0 ]; then
-            playwright test; browser_status=$?
-          else
-            browser_status=1
-          fi
-          wait $check; check_status=$?
-          wait $unit; unit_status=$?
-          echo "::group::Typecheck"; cat /tmp/check.log; echo "::endgroup::"
-          echo "::group::Unit tests"; cat /tmp/unit.log; echo "::endgroup::"
-          if [ $build_status -ne 0 ] || [ $check_status -ne 0 ] || [ $unit_status -ne 0 ] || [ $browser_status -ne 0 ]; then
-            echo "Failed: build=$build_status check=$check_status unit=$unit_status browser=$browser_status"
-            exit 1
-          fi
+          vite build
+          playwright test --shard=${{ matrix.shard }}/2
