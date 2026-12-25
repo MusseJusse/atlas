@@ -256,13 +256,19 @@ function EffortChart({ pair, metric, choose }: ChartProps) {
     return leftDist <= rightDist ? 0 : 1;
   }
 
+  /** One model fills both sides, so a point's side depends on the current pair rather than its line. */
+  function pointSide(row: Model, index: number) {
+    if (!sameFamily) return index;
+    return row.id === right.id && row.id !== left.id ? 1 : 0;
+  }
+
   return (
     <div className="compare-chart" role="group" aria-label={`${labels[metric]} by reasoning effort`}>
       <div className="compare-key">
         <span>{labels[metric]} by effort{useLog && ' · log scale'}</span>
         <div className="compare-legend">
           {inspected ? (
-            <span className={`side-${inspected.side} compare-readout`}>
+            <span className={`side-${pointSide(inspected.row, inspected.side)} compare-readout`}>
               <i />
               <b>{shortName(inspected.row)}</b>
               {effortLabel(inspected.row)}
@@ -300,7 +306,6 @@ function EffortChart({ pair, metric, choose }: ChartProps) {
                 const isLeft = row.id === left.id;
                 const isRight = row.id === right.id;
                 const selected = sameFamily ? (isLeft || isRight) : row.id === pair[index]!.id;
-                const pointSide = sameFamily ? (isRight && !isLeft ? 1 : 0) : index;
                 const formatted = modelMeasurement(row, metric);
                 const label = `${row.name}, ${effortLabel(row)}, ${formatted}`;
                 return (
@@ -308,9 +313,9 @@ function EffortChart({ pair, metric, choose }: ChartProps) {
                     className={sameFamily ? (isLeft && isRight ? 'side-both' : isRight ? 'side-1' : 'side-0') : undefined}
                     aria-label={label} aria-pressed={selected}
                     style={{ left: `${pointX(row, index)}%`, top: `${y(row[metric])}%` }}
-                    onMouseEnter={() => setInspected({ row, side: pointSide })}
+                    onMouseEnter={() => setInspected({ row, side: index })}
                     onMouseLeave={() => setInspected((cur) => cur?.row.id === row.id ? null : cur)}
-                    onFocus={() => setInspected({ row, side: pointSide })}
+                    onFocus={() => setInspected({ row, side: index })}
                     onBlur={() => setInspected((cur) => cur?.row.id === row.id ? null : cur)}
                     onClick={() => choose(sameFamily ? targetSideForSameFamily(row) : index, row)}>
                     <i />
