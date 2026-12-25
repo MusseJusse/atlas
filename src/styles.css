@@ -211,8 +211,6 @@
   .chart-svg g[role='button']:focus { outline: none; }
   .scatter-pt { cursor: pointer; }
   .scatter-pt:focus-visible > circle:last-child { stroke: var(--accent); stroke-width: 3px; }
-  .scatter-plot-label { font-size: 11px; font-weight: 550; fill: color-mix(in srgb, var(--ink) 78%, var(--fg)); paint-order: stroke; stroke: var(--panel); stroke-width: 3.5px; stroke-linejoin: round; }
-  .scatter-plot-label[data-active='true'] { font-weight: 650; fill: var(--fg); }
   .scatter-active-halo { transition: r 120ms cubic-bezier(0.2, 0.8, 0.2, 1), fill-opacity 120ms ease-out; }
   @media (prefers-reduced-motion: reduce) { .scatter-active-halo { transition: none; } }
   .touch-dock {

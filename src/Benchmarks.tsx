@@ -20,17 +20,8 @@ import {
   visibleModelsFromStore,
 } from './catalog-store';
 import { metrics, resolveView, viewDescriptions, views, type ViewId } from './chart-definitions';
-import {
-  chartDescending,
-  defaultView,
-  readSavedView,
-  readSettings,
-  readView,
-  saveView,
-  writeSettings,
-  type Settings,
-} from './state';
-import { COMPACT_SCATTER_FALLBACK_QUERY, isCompactViewport, PHONE_MEDIA_QUERY } from './view-preference';
+import { chartDescending, defaultView, readSettings, readView, writeSettings, type Settings } from './state';
+import { COMPACT_SCATTER_FALLBACK_QUERY, isCompactViewport } from './view-preference';
 import { formatUtcDate } from './formatDate';
 import { SiteHeader } from './SiteHeader';
 import { isSearchShortcut, usePage } from './usePage';
@@ -49,27 +40,19 @@ export function Benchmarks() {
   usePage('Atlas · AI model benchmarks');
   const search = typeof location === 'undefined' ? '' : location.search;
   const [settings, setSettings] = useState(() => readSettings(search));
-  const [savedView, setSavedView] = useState<ViewId | null>(() => readSavedView());
-  const [active, setActive] = useState<ViewId>(() =>
-    readView(search, { compact: isCompactViewport(), saved: savedView }),
-  );
+  const [active, setActive] = useState<ViewId>(() => readView(search, isCompactViewport()));
   const [pickerOpen, setPickerOpen] = useState<PickerOpen>(false);
   const [sidebarMod, warmSidebar] = useLazyModule(sidebarModule, pickerOpen);
   const catalog = useLateStore(catalogStore);
   const subscriptions = useLateStore(pricingStore);
   const keyboardProxy = useRef<HTMLInputElement>(null);
   const [highlighted, setHighlighted] = useState<string | null>(null);
-  const phone = useMediaQuery(PHONE_MEDIA_QUERY);
+  const phone = useMediaQuery('(max-width: 600px)');
   const compact = useMediaQuery(COMPACT_SCATTER_FALLBACK_QUERY);
   const update = useCallback(
     (patch: Partial<Settings>) => setSettings((current) => ({ ...current, ...patch })),
     [],
   );
-  const selectView = useCallback((next: ViewId) => {
-    setActive(next);
-    setSavedView(next);
-    saveView(next);
-  }, []);
 
   useEffect(() => {
     if (settings.pricingMode !== 'subscription') return;
@@ -95,8 +78,6 @@ export function Benchmarks() {
   }, [pickerOpen, sidebarMod]);
 
   const view = views.find((view) => view.id === active) ?? views[0]!;
-  const lastBarView = useRef<ViewId>(view.mode === 'bars' ? view.id : 'intelligence');
-  if (view.mode === 'bars') lastBarView.current = view.id;
   const { scatter, linear } = resolveView(view, settings);
   // Subscription estimates apply only to the cost views.
   const pricing = view.metric === 'cost';
@@ -145,9 +126,9 @@ export function Benchmarks() {
 
   // A layout effect, so the URL is saved with the view. Any later and a quick Back or Forward gets overwritten.
   useLayoutEffect(() => {
-    const nextUrl = writeSettings(settings, active, defaultView(compact), savedView !== null && savedView !== active);
+    const nextUrl = writeSettings(settings, active, defaultView(compact));
     if (nextUrl !== (location.search || '/')) history.replaceState(null, '', nextUrl);
-  }, [settings, active, compact, savedView]);
+  }, [settings, active, compact]);
   useLayoutEffect(() => {
     let navigation = 0;
     const pop = () => {
@@ -159,10 +140,8 @@ export function Benchmarks() {
       const apply = () => {
         // A newer Back or Forward has replaced this one while its chart was loading.
         if (id !== navigation) return;
-        const saved = readSavedView();
-        setSavedView(saved);
         setSettings(readSettings(nextSearch));
-        setActive(readView(nextSearch, { compact: isCompactViewport(), saved }));
+        setActive(readView(nextSearch, isCompactViewport()));
       };
       if (preload) void preload.catch(() => {}).finally(apply);
       else apply();
@@ -178,7 +157,7 @@ export function Benchmarks() {
       <a href="#benchmark-workspace" className="sr-only skip-link">
         Skip to benchmarks
       </a>
-      <SiteHeader current="benchmarks" onCurrent={() => selectView(defaultView(compact))} />
+      <SiteHeader current="benchmarks" onCurrent={() => setActive(defaultView(compact))} />
       {SidebarComponent ? (
         <SidebarComponent
           settings={settings}
@@ -202,7 +181,7 @@ export function Benchmarks() {
                 label={metrics[scatter ? 'intelligence' : view.metric].label}
                 options={verticalOptions}
                 current={scatter ? 'intelligence' : view.id}
-                choose={(id) => { if (!(scatter && id === 'intelligence')) selectView(id); }}
+                choose={(id) => { if (!(scatter && id === 'intelligence')) setActive(id); }}
                 align="start"
               />
               {scatter && <span className="axis-vs" aria-hidden="true">vs</span>}
@@ -211,7 +190,7 @@ export function Benchmarks() {
                 label={scatter ? `${metrics[view.metric].label}, ${linear ? 'linear' : 'log'}` : 'Models, ranked'}
                 options={horizontalOptions}
                 current={scatter ? view.id : 'models'}
-                choose={(id) => { if (id !== 'models') selectView(id); else if (scatter) selectView(lastBarView.current); }}
+                choose={(id) => { if (id !== 'models') setActive(id); else if (scatter) setActive('intelligence'); }}
                 align="end"
               >
                 {scatter ? <span className="choice-lbl">{metrics[view.metric].label}</span> : undefined}

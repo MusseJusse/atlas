@@ -4,7 +4,7 @@ import { App } from './App';
 import { views } from './chart-definitions';
 import { LoadFailed } from './LoadFailed';
 import { preloadPage } from './routes';
-import { isCompactViewport, readSavedView, readView } from './view-preference';
+import { isCompactViewport, readView } from './view-preference';
 import './styles.css';
 
 const root = document.getElementById('root');
@@ -30,7 +30,7 @@ try {
 }
 
 const initialPage = new URLSearchParams(location.search).get('page');
-const initialView = readView(location.search, { compact: isCompactViewport(), saved: readSavedView() });
+const initialView = readView(location.search, isCompactViewport());
 const canHydrate = !location.search && defaultTheme && initialView === views[0].id && root.hasChildNodes();
 
 function replaceRoot(content: typeof app) {

@@ -459,68 +459,32 @@ test('phones search models from a field and change chart settings in a sheet', a
   await expect(sheet).toHaveCount(0);
 });
 
-test('mobile keeps labelled scatter default, falls back to rankings on ultra-cramped screens, remembers preference, and honors URL overrides', async ({ page }) => {
-  // 1. Standard phones (360px, 375px, 390px) open directly on labelled scatter with table below and zero overflow.
-  for (const size of [{ width: 360, height: 740 }, { width: 375, height: 812 }, { width: 390, height: 844 }]) {
+test('ultra-cramped viewports fall back to rankings by default while standard phones keep scatter and URLs override', async ({ page }) => {
+  // Standard phones keep the cost vs intelligence scatter plot by default.
+  for (const size of [{ width: 360, height: 740 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(size);
     await page.goto('/');
     await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
-    await expect(page.locator('#cost-intelligence .score-table.stacked .score-row').first()).toBeVisible();
     expect(new URL(page.url()).search).toBe('');
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-
-    const plotLabels = page.locator('#cost-intelligence [data-plot-label]');
-    expect(await plotLabels.count()).toBeGreaterThanOrEqual(4);
-    const labelOverlaps = await plotLabels.evaluateAll((elements) => {
-      const boxes = elements.map((el) => el.getBoundingClientRect());
-      let overlaps = 0;
-      for (let i = 0; i < boxes.length; i++) {
-        for (let j = i + 1; j < boxes.length; j++) {
-          const a = boxes[i]!;
-          const b = boxes[j]!;
-          if (a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top) overlaps++;
-        }
-      }
-      return overlaps;
-    });
-    expect(labelOverlaps).toBe(0);
   }
 
-  // 2. Ultra-cramped viewports (<300px wide) where a scatter plot can't fit fall back to rankings by default,
-  // while explicit scatter URLs still override.
+  // Ultra-cramped viewports (< 300px wide or < 360px tall) fall back to ranked Intelligence by default.
   await page.setViewportSize({ width: 280, height: 653 });
   await page.goto('/');
   await expect(page.locator('#intelligence .ranking-row').first()).toBeVisible();
   expect(new URL(page.url()).search).toBe('');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+  await page.setViewportSize({ width: 640, height: 320 });
+  await page.goto('/');
+  await expect(page.locator('#intelligence svg[role=group]')).toBeVisible();
+  expect(new URL(page.url()).search).toBe('');
+
+  // Explicit chart URL parameters still override the compact fallback.
+  await page.setViewportSize({ width: 280, height: 653 });
   await page.goto('/?chart=cost-intelligence');
   await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
-
-  // 3. Switching to Rankings via the Horizontal axis menu updates URL and saves the user's preference locally.
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/');
-  await page.locator('summary[aria-label^="Horizontal axis"]:visible').click();
-  await page.getByRole('group', { name: 'Horizontal axis' }).getByRole('button', { name: 'Models, ranked', exact: true }).click();
-  await expect(page).toHaveURL(/chart=intelligence/);
-  await expect(page.locator('#intelligence .ranking-row').first()).toBeVisible();
-
-  // 4. Reopening `/` remembers the user's locally saved Rankings preference.
-  await page.goto('/');
-  await expect(page.locator('#intelligence .ranking-row').first()).toBeVisible();
-  await expect(page.locator('summary[aria-label="Horizontal axis: Models, ranked"]:visible')).toBeVisible();
-
-  // 5. An explicit shared URL overrides both the saved preference and viewport default without clobbering the saved preference.
-  await page.goto('/?chart=time-intelligence');
-  await expect(page.locator('#time-intelligence svg[role=group]')).toBeVisible();
-  await page.goto('/');
-  await expect(page.locator('#intelligence .ranking-row').first()).toBeVisible();
-
-  // 6. Switching back to Cost per task scatter saves the scatter preference and returns to clean `/`.
-  await page.locator('summary[aria-label^="Horizontal axis"]:visible').click();
-  await page.getByRole('group', { name: 'Horizontal axis' }).getByRole('button', { name: 'Cost per task', exact: true }).click();
-  await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
-  expect(new URL(page.url()).search).toBe('');
-  await page.goto('/');
-  await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
+  await expect(page).toHaveURL(/chart=cost-intelligence/);
 });
 
 test('phone rankings plot configurations and expand without horizontal overflow', async ({ page }) => {

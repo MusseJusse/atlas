@@ -1,7 +1,7 @@
 import type { ComponentType } from 'react';
 import { defaultSelected } from './default-selected';
 import { lazyModule } from './lazy';
-import { isCompactViewport, isPhoneViewport, readSavedView, readView } from './view-preference';
+import { isCompactViewport, readView } from './view-preference';
 
 const defaultSelectedSet = new Set<string>(defaultSelected);
 const barViewIds = new Set(['intelligence', 'cost-task', 'tokens-ranking', 'tokens-total', 'time-task']);
@@ -31,9 +31,9 @@ export function preloadBenchmarkSearch(search: string): Promise<unknown> | null 
   if (params.get('pricing') === 'subscription' || params.has('plan')) {
     tasks.push(import('./data/subscriptions'));
   }
-  const phone = isPhoneViewport();
-  const resolvedId = readView(search, { compact: isCompactViewport(), saved: readSavedView() });
+  const resolvedId = readView(search, isCompactViewport());
   if (barViewIds.has(resolvedId)) {
+    const phone = typeof matchMedia === 'function' && matchMedia('(max-width: 600px)').matches;
     tasks.push(import('./charts/lazy-views').then<unknown>((m) => (phone ? m.rankingModule : m.barPlotModule).load()));
   }
   return tasks.length ? Promise.all(tasks) : null;

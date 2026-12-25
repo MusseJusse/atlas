@@ -1,7 +1,7 @@
 import { getFamilyIds } from './catalog-store';
 import { defaultSelected } from './default-selected';
 import { metrics, views, type Metric, type ViewId } from './chart-definitions';
-export { defaultView, readExplicitView, readSavedView, readView, saveView, VIEW_STORAGE_KEY } from './view-preference';
+export { defaultView, readView } from './view-preference';
 import { readSubscriptionPlansFromStore, type PricingSettings } from './pricing-store';
 import { effortGroup, efforts } from './data/efforts';
 
@@ -73,7 +73,6 @@ export function writeSettings(
   settings: Settings,
   view: ViewId,
   defaultViewId: ViewId = views[0].id,
-  keepChart = false,
 ) {
   const params = new URLSearchParams();
   if (!sameIds(settings.selected, defaults.selected))
@@ -90,6 +89,6 @@ export function writeSettings(
   if (settings.combined) params.set('combined', 'true');
   if (settings.descending !== null) params.set('sort', settings.descending ? 'desc' : 'asc');
   if (settings.linear.length) params.set('linear', settings.linear.join(','));
-  if (keepChart || view !== defaultViewId) params.set('chart', view);
+  if (view !== defaultViewId) params.set('chart', view);
   return params.size ? `?${params}` : '/';
 }
