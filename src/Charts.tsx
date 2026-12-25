@@ -1,23 +1,17 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useCallback, useMemo, useRef, useState } from 'preact/hooks';
 import type { MouseEvent } from 'react';
 import { memo } from './preact-lite';
 import { resolveChartInteraction } from './chart-interactions';
 import { useChartSize } from './useChartSize';
 import { useHydrated } from './useHydrated';
 import type { Model } from './data/schema';
-import { scoreLabels, metrics, resolveView, type View } from './chart-definitions';
+import { metrics, resolveView, type View } from './chart-definitions';
 import { chartDescending, type Settings } from './state';
 import { Scatter } from './charts/Scatter';
 import { ScatterLegend } from './charts/ScatterLegend';
 import { measureRows, measureScatterRows, scatterGeometry } from './charts/scatter-geometry';
-import {
-  getLoadedBarPlot,
-  getLoadedInspector,
-  getLoadedRanking,
-  loadBarPlot,
-  loadInspector,
-  loadRanking,
-} from './charts/lazy-views';
+import { barPlotModule, inspectorModule, rankingModule } from './charts/lazy-views';
+import { useLazyModule } from './lazy';
 import type { Interactions } from './charts/interactions';
 
 export const Chart = memo(function Chart({
@@ -34,19 +28,17 @@ export const Chart = memo(function Chart({
   settings: Settings;
   highlighted: string | null;
   pricingContext?: string[];
-  onHighlight?: (id: string | null) => void;
 }) {
   const ready = useHydrated();
-  const { scatter, linear, score } = resolveView(view, settings);
+  const { scatter, linear } = resolveView(view, settings);
   const { ref, width, height } = useChartSize(ready && (scatter || !phone));
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [pinnedId, setPinnedId] = useState<string | null>(null);
   // Chart-local hover highlight (scatter end labels & ranking rows) stays isolated from App/Sidebar.
   const [localHighlighted, setLocalHighlighted] = useState<string | null>(null);
   const [prevViewId, setPrevViewId] = useState(view.id);
-  const [barPlot, setBarPlot] = useState(getLoadedBarPlot);
-  const [rankingMod, setRankingMod] = useState(getLoadedRanking);
-  const [inspector, setInspector] = useState(getLoadedInspector);
+  const [barPlot] = useLazyModule(barPlotModule, !scatter && !phone);
+  const [rankingMod] = useLazyModule(rankingModule, !scatter && phone);
 
   if (prevViewId !== view.id) {
     setPrevViewId(view.id);
@@ -55,23 +47,12 @@ export const Chart = memo(function Chart({
     setLocalHighlighted(null);
   }
 
-  useEffect(() => {
-    if (scatter) return;
-    let active = true;
-    if (phone) {
-      if (!rankingMod) void loadRanking().then((mod) => { if (active) setRankingMod(mod); });
-    } else if (!barPlot) {
-      void loadBarPlot().then((mod) => { if (active) setBarPlot(mod); });
-    }
-    return () => { active = false; };
-  }, [scatter, phone, barPlot, rankingMod]);
-
   const prepared = useMemo(
     () =>
       scatter
-        ? { scatter: true, rows: measureScatterRows(rows, view.metric, linear, score) } as const
+        ? { scatter: true, rows: measureScatterRows(rows, view.metric, linear) } as const
         : { scatter: false, rows: measureRows(rows, view.metric) } as const,
-    [rows, view.metric, scatter, linear, score],
+    [rows, view.metric, scatter, linear],
   );
   const validRows = prepared.rows;
 
@@ -82,15 +63,9 @@ export const Chart = memo(function Chart({
 
   const validFamilies = useMemo(() => new Set(validRows.map((row) => row.family)), [validRows]);
   const { pinned, activeModel } = resolveChartInteraction(validRows, pinnedId, hoveredId);
+  const [inspector, warmInspector] = useLazyModule(inspectorModule, activeModel);
   const effectiveHighlight = localHighlighted ?? highlighted;
   const resolvedHighlight = effectiveHighlight && validFamilies.has(effectiveHighlight) ? effectiveHighlight : null;
-
-  useEffect(() => {
-    if (!activeModel || inspector) return;
-    let active = true;
-    void loadInspector().then((mod) => { if (active) setInspector(mod); });
-    return () => { active = false; };
-  }, [activeModel, inspector]);
 
   // Gate hover suppression on the *resolved* pin so filtering out a pinned model never locks hover.
   const resolvedPinnedRef = useRef(pinned);
@@ -98,22 +73,13 @@ export const Chart = memo(function Chart({
 
   const handleHover = useCallback((model: Model | null) => {
     // Always allow clearing stale hover state on mouseleave even while pinned, so later background clicks dismiss cleanly.
-    if (model === null) {
-      setHoveredId((previous) => (previous === null ? previous : null));
-      return;
-    }
-    if (resolvedPinnedRef.current !== null) return;
-    const next = model.id;
-    setHoveredId((previous) => (previous === next ? previous : next));
+    if (model === null) setHoveredId(null);
+    else if (resolvedPinnedRef.current === null) setHoveredId(model.id);
   }, []);
 
   const handleTogglePin = useCallback((model: Model) => {
     setHoveredId(null);
     setPinnedId((previous) => (previous === model.id ? null : model.id));
-  }, []);
-
-  const handleHighlight = useCallback((id: string | null) => {
-    setLocalHighlighted((previous) => (previous === id ? previous : id));
   }, []);
 
   const interactions = useMemo<Interactions>(
@@ -123,9 +89,9 @@ export const Chart = memo(function Chart({
       highlighted: resolvedHighlight,
       hover: handleHover,
       togglePin: handleTogglePin,
-      highlight: handleHighlight,
+      highlight: setLocalHighlighted,
     }),
-    [pinned, activeModel, resolvedHighlight, handleHover, handleTogglePin, handleHighlight],
+    [pinned, activeModel, resolvedHighlight, handleHover, handleTogglePin],
   );
 
   const container = useRef<HTMLDivElement>(null);
@@ -159,12 +125,29 @@ export const Chart = memo(function Chart({
   const BarView = barPlot?.BarChartView;
   const RankingComponent = rankingMod?.Ranking;
   const Overlay = inspector?.InspectorOverlay;
+  const cardBelow = detailsBelow && pinned !== null;
+  // A phone ranking shows its card inside the expanded row instead.
+  const card = (scatter || !phone) && activeModel && Overlay && (
+    <Overlay
+      detailsBelow={cardBelow}
+      activeModel={activeModel}
+      pinned={pinned}
+      metric={view.metric}
+      descending={settings.descending}
+      width={width}
+      height={height}
+      scatterGeo={scatterGeo}
+      container={container}
+      pinOrigin={pinOrigin}
+      onClose={clearSelection}
+    />
+  );
 
   return (
     <div
       ref={container}
       className="chart-wrap"
-      onPointerEnter={!inspector ? () => void loadInspector().then(setInspector).catch(() => {}) : undefined}
+      onPointerEnter={warmInspector}
       onKeyDown={(event) => {
         if (event.key === 'Escape') clearSelection();
       }}
@@ -186,7 +169,7 @@ export const Chart = memo(function Chart({
                 style={{ width }}
                 viewBox={`0 0 ${width} ${height}`}
                 role="group"
-                aria-label={`${metrics[view.metric].label} versus ${scoreLabels[score]}`}
+                aria-label={`${metrics[view.metric].label} versus ${metrics.intelligence.label}`}
                 onClick={closeOnBackground}
               >
                 <title>{view.label}{pricingContext ? ', estimated subscription pricing' : ', Artificial Analysis benchmarks'}</title>
@@ -194,10 +177,7 @@ export const Chart = memo(function Chart({
                 {pricingContext && <metadata>{JSON.stringify({ pricing: pricingContext })}</metadata>}
                 <rect className="chart-background" width={width} height={height} fill="var(--panel)" />
                 <Scatter
-                  rows={prepared.rows}
                   metric={view.metric}
-                  scoreMetric={score}
-                  linear={linear}
                   settings={settings}
                   width={width}
                   height={height}
@@ -218,50 +198,13 @@ export const Chart = memo(function Chart({
               onBackgroundClick={closeOnBackground}
             />
           ) : null)}
-        {activeModel && Overlay && !(detailsBelow && pinned) && (
-          <Overlay
-            scatter={scatter}
-            phone={phone}
-            detailsBelow={false}
-            activeModel={activeModel}
-            pinned={pinned}
-            metric={view.metric}
-            labels={settings.labels}
-            descending={settings.descending}
-            width={width}
-            height={height}
-            scatterGeo={scatterGeo}
-            container={container}
-            pinOrigin={pinOrigin}
-            onClose={clearSelection}
-          />
-        )}
+        {!cardBelow && card}
       </div>
       {/* Narrow scatter plots have no free corner, so a pinned card sits below the plot instead of covering points. */}
-      {detailsBelow && pinned && activeModel && Overlay && (
-        <Overlay
-          scatter={scatter}
-          phone={phone}
-          detailsBelow
-          activeModel={activeModel}
-          pinned={pinned}
-          metric={view.metric}
-          labels={settings.labels}
-          descending={settings.descending}
-          width={width}
-          height={height}
-          scatterGeo={scatterGeo}
-          container={container}
-          pinOrigin={pinOrigin}
-          onClose={clearSelection}
-        />
-      )}
-      {ready && validRows.length > 0 && !scatter && phone && RankingComponent && (
-        <div className="phone-only">
-          {!prepared.scatter && <RankingComponent rows={prepared.rows} metric={view.metric} grouped={settings.grouped}
-            descending={chartDescending(view.metric, true, settings.descending)} interactions={interactions}
-            logarithmic={false} />}
-        </div>
+      {cardBelow && card}
+      {ready && validRows.length > 0 && !prepared.scatter && phone && RankingComponent && (
+        <RankingComponent rows={prepared.rows} metric={view.metric} grouped={settings.grouped}
+          descending={chartDescending(view.metric, true, settings.descending)} interactions={interactions} />
       )}
       {ready && scatterGeo && (
         <ScatterLegend

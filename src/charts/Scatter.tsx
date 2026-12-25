@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef } from 'preact/hooks';
+import { useCallback, useEffect, useRef } from 'preact/hooks';
 import type { MouseEvent } from 'react';
 import { memo } from '../preact-lite';
 import { taskCostLabel } from '../pricing-store';
 import { modelColor } from '../model-presentation';
 import { formatTick, formatModelValue } from '../formatModel';
-import { scoreLabels, metrics, type Metric, type ScoreMetric } from '../chart-definitions';
+import { metrics, type Metric } from '../chart-definitions';
 import type { Settings } from '../state';
 import { isActiveEndpoint, nearestPoint, pinHandlers, type Interactions } from './interactions';
-import { scatterGeometry, scoreHeaderHeight, type ScatterGeometry, type ScatterRow } from './scatter-geometry';
+import { scoreHeaderHeight, type ScatterGeometry, type ScatterRow } from './scatter-geometry';
 
 const ScatterGrid = memo(function ScatterGrid({
   top,
@@ -32,10 +32,9 @@ const ScatterGrid = memo(function ScatterGrid({
   frontierEnabled: boolean;
   frontierPath: string;
 }) {
-  const yTicks = useMemo(() => y.ticks(6), [y]);
   return (
     <>
-      {yTicks.map((tick) => (
+      {y.ticks(6).map((tick) => (
         <g key={tick} transform={`translate(0,${y(tick)})`}>
           <line x1={left} x2={right} stroke="var(--grid)" strokeWidth="0.85" />
           <text x={left - 17} y={4} textAnchor="end" fill="var(--fg-3)" fontSize="12">
@@ -76,7 +75,6 @@ const ScatterSeriesGroup = memo(function ScatterSeriesGroup({
   x,
   y,
   metric,
-  scoreMetric,
   frontierEnabled,
   frontierIds,
   onFrontierFamily,
@@ -95,7 +93,6 @@ const ScatterSeriesGroup = memo(function ScatterSeriesGroup({
   x: ScatterGeometry['x'];
   y: ScatterGeometry['y'];
   metric: Metric;
-  scoreMetric: ScoreMetric;
   frontierEnabled: boolean;
   frontierIds: Set<string>;
   onFrontierFamily: boolean;
@@ -135,7 +132,7 @@ const ScatterSeriesGroup = memo(function ScatterSeriesGroup({
             key={model.id}
             role="button"
             tabindex={0}
-            aria-label={`${model.codingAgent?.configuration ?? `${model.name}, ${model.effortLabel}`}, ${metric === 'cost' ? taskCostLabel(model) : metrics[metric].label} ${formatModelValue(model, metric)}, ${scoreLabels[scoreMetric]} ${model.score.toFixed(2)}`}
+            aria-label={`${model.name}, ${model.effortLabel}, ${metric === 'cost' ? taskCostLabel(model) : metrics[metric].label} ${formatModelValue(model, metric)}, ${metrics.intelligence.label} ${model.score.toFixed(2)}`}
             aria-pressed={pinnedPointId === model.id}
             className="scatter-pt"
             opacity={frontierEnabled && !onFrontier && !isActiveSeries ? 0.15 : 1}
@@ -163,7 +160,7 @@ const ScatterSeriesGroup = memo(function ScatterSeriesGroup({
               cy={cy}
               r={endpoint ? 6.7 : 4.2}
               fill={endpoint ? color : 'var(--panel)'}
-              stroke={onFrontier && frontierEnabled ? 'var(--accent)' : endpoint ? 'var(--panel)' : color}
+              stroke={onFrontier ? 'var(--accent)' : endpoint ? 'var(--panel)' : color}
               strokeWidth={endpoint ? 1.7 : 2.2}
             />
           </g>
@@ -174,31 +171,20 @@ const ScatterSeriesGroup = memo(function ScatterSeriesGroup({
 });
 
 export const Scatter = memo(function Scatter({
-  rows,
   metric,
-  scoreMetric = 'intelligence',
-  linear,
   settings,
   width,
   height,
   interactions,
-  geometry: providedGeometry,
+  geometry,
 }: {
-  rows: ScatterRow[];
   metric: Metric;
-  scoreMetric?: ScoreMetric;
-  linear: boolean;
   settings: Settings;
   width: number;
   height: number;
   interactions: Interactions;
-  geometry?: ScatterGeometry;
+  geometry: ScatterGeometry;
 }) {
-  const fallbackGeometry = useMemo(
-    () => (providedGeometry ? null : scatterGeometry(rows, metric, width, height, settings.labels, linear, settings.frontier)),
-    [providedGeometry, rows, metric, width, height, settings.labels, linear, settings.frontier],
-  );
-  const geometry = providedGeometry ?? fallbackGeometry!;
   const {
     left,
     right,
@@ -223,16 +209,11 @@ export const Scatter = memo(function Scatter({
   const guide = activeModel
     ? {
         x: x(activeModel[metric]!),
-        y: y(activeModel[scoreMetric]!),
+        y: y(activeModel.intelligence!),
         color: modelColor(activeModel),
       }
     : null;
 
-  const frontierPath = useMemo(() => path(frontier), [path, frontier]);
-  const seriesPaths = useMemo(() => series.map((entry) => path(entry.rows)), [path, series]);
-
-  // Cache SVG bounding rect across mousemove events to avoid per-pixel getScreenCTM() layout reads.
-  const svgRectRef = useRef<{ svg: SVGSVGElement; rect: DOMRect } | null>(null);
   const hoverRafRef = useRef(0);
   const pendingHoverRef = useRef<ScatterRow | null | undefined>(undefined);
   const lastHoveredIdRef = useRef<string | null>(null);
@@ -249,29 +230,12 @@ export const Scatter = memo(function Scatter({
   const hoverRef = useRef(hover);
   hoverRef.current = hover;
 
-  useEffect(() => {
-    svgRectRef.current = null;
-  }, [width, height]);
+  useEffect(() => () => cancelAnimationFrame(hoverRafRef.current), []);
 
-  useEffect(() => {
-    const invalidate = () => { svgRectRef.current = null; };
-    window.addEventListener('scroll', invalidate, { passive: true });
-    return () => {
-      window.removeEventListener('scroll', invalidate);
-      if (hoverRafRef.current) cancelAnimationFrame(hoverRafRef.current);
-    };
-  }, []);
-
-  const resolvePointAt = useCallback((event: MouseEvent<SVGGElement>, fallback: ScatterRow, freshRect: boolean) => {
+  const resolvePointAt = useCallback((event: MouseEvent<SVGGElement>, fallback: ScatterRow) => {
     const svg = event.currentTarget.ownerSVGElement;
     if (!svg) return fallback;
-    let rect: DOMRect;
-    if (!freshRect && svgRectRef.current && svgRectRef.current.svg === svg) {
-      rect = svgRectRef.current.rect;
-    } else {
-      rect = svg.getBoundingClientRect();
-      svgRectRef.current = { svg, rect };
-    }
+    const rect = svg.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return fallback;
     const { width: svgW, height: svgH } = sizeRef.current;
     const pointX = ((event.clientX - rect.left) * svgW) / rect.width;
@@ -296,14 +260,13 @@ export const Scatter = memo(function Scatter({
   const handlePointMove = useCallback(
     (event: MouseEvent<SVGGElement>, fallback: ScatterRow) => {
       if (pinnedRef.current) return;
-      const nearest = resolvePointAt(event, fallback, false);
+      const nearest = resolvePointAt(event, fallback);
       scheduleHover(nearest);
     },
     [resolvePointAt, scheduleHover],
   );
 
   const handlePointLeave = useCallback(() => {
-    svgRectRef.current = null;
     // Always clear hover state on pointer leave, even while pinned, so later dismissal doesn't revive a ghost preview.
     if (pinnedRef.current) {
       lastHoveredIdRef.current = null;
@@ -326,7 +289,7 @@ export const Scatter = memo(function Scatter({
 
   const handlePointClick = useCallback(
     (event: MouseEvent<SVGGElement>, fallback: ScatterRow) => {
-      const nearest = resolvePointAt(event, fallback, true);
+      const nearest = resolvePointAt(event, fallback);
       togglePin(nearest);
       if (nearest.id !== fallback.id)
         event.currentTarget.ownerSVGElement?.querySelector<SVGGElement>(`[data-point="${CSS.escape(nearest.id)}"]`)?.focus({ preventScroll: true });
@@ -346,7 +309,7 @@ export const Scatter = memo(function Scatter({
         logTicks={logTicks}
         metric={metric}
         frontierEnabled={settings.frontier}
-        frontierPath={frontierPath}
+        frontierPath={path(frontier)}
       />
       {connectors && (
         <g fill="none" pointerEvents="none" aria-hidden="true">
@@ -375,17 +338,16 @@ export const Scatter = memo(function Scatter({
         </g>
       )}
       <g className={activeFamily ? 'scatter-dimmed' : undefined}>
-        {series.map((entry, index) => {
+        {series.map((entry) => {
           const isActiveSeries = activeFamily === entry.family;
           return (
             <ScatterSeriesGroup
-              key={entry.id}
+              key={entry.family}
               series={entry}
-              pathD={seriesPaths[index]!}
+              pathD={path(entry.rows)}
               x={x}
               y={y}
               metric={metric}
-              scoreMetric={scoreMetric}
               frontierEnabled={settings.frontier}
               frontierIds={frontierIds}
               onFrontierFamily={frontierFamilies.has(entry.family)}

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { createServer, type Plugin } from 'vite';
-import { createElement } from 'react';
-import { renderToString } from 'react-dom/server';
+import { createElement } from 'preact';
+import { renderToString } from 'preact-render-to-string';
 import { benchmarkData } from './benchmark-data.ts';
 
 /** Compile JSX straight to Preact's runtime. */
@@ -35,29 +35,15 @@ export function optimizeCss(css: string): string {
       const baseParts: string[] = [];
       const respParts: string[] = [];
       let i = 0;
-      while (i < inner.length) {
-        const start = i;
-        while (i < inner.length && inner[i] !== '{' && inner[i] !== ';') i++;
-        if (i >= inner.length) {
-          baseParts.push(inner.slice(start));
-          break;
-        }
-        if (inner[i] === ';') {
-          i++;
-          baseParts.push(inner.slice(start, i));
-          continue;
-        }
-        const header = inner.slice(start, i);
-        const end = matchBrace(inner, i);
-        if (end === -1) {
-          baseParts.push(inner.slice(start));
-          break;
-        }
-        const block = inner.slice(start, end + 1);
-        if (header.startsWith('@media') && /(?:width|height)/.test(header)) respParts.push(block);
+      for (let open = inner.indexOf('{'); open !== -1; open = inner.indexOf('{', i)) {
+        const end = matchBrace(inner, open);
+        if (end === -1) break;
+        const block = inner.slice(i, end + 1);
+        if (/^@media[^{]*(?:width|height)/.test(block)) respParts.push(block);
         else baseParts.push(block);
         i = end + 1;
       }
+      baseParts.push(inner.slice(i));
       const replacement = `${utilToken}${baseParts.join('')}}${respParts.length ? `@layer responsive{${respParts.join('')}}` : ''}`;
       css = css.slice(0, utilStart) + replacement + css.slice(close + 1);
     }
@@ -128,7 +114,7 @@ export function firstPaint(): Plugin {
         let markup: string;
         try {
           const { Benchmarks } = await server.ssrLoadModule('/src/Benchmarks.tsx') as typeof import('../src/Benchmarks');
-          markup = renderToString(createElement(Benchmarks));
+          markup = renderToString(createElement(Benchmarks, null));
         } finally {
           await server.close();
         }

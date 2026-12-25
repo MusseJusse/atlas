@@ -1,10 +1,9 @@
-import { linearScale, logScale } from '../scales';
+import { durationTicks, linearScale, logScale } from '../scales';
 import { scatterDomain, scatterRows } from '../scatter-data';
 import { paretoFrontier } from '../catalog-store';
 import type { Model } from '../data/schema';
 import { formatTick } from '../formatModel';
-import { durationTicks } from '../scales';
-import type { Metric, ScoreMetric } from '../chart-definitions';
+import type { Metric } from '../chart-definitions';
 
 export type MeasuredRow = Model & { value: number };
 export type ScatterRow = MeasuredRow & { score: number };
@@ -17,16 +16,16 @@ export function measureRows(rows: Model[], metric: Metric): MeasuredRow[] {
   });
 }
 
-export function measureScatterRows(rows: Model[], metric: Metric, linear: boolean, score: ScoreMetric = 'intelligence'): ScatterRow[] {
+export function measureScatterRows(rows: Model[], metric: Metric, linear: boolean): ScatterRow[] {
   // scatterRows guarantees both measurements before this single projection.
-  return scatterRows(rows, metric, linear, score).map((row) => ({ ...row, value: row[metric]!, score: row[score]! }));
+  return scatterRows(rows, metric, linear).map((row) => ({ ...row, value: row[metric]!, score: row.intelligence! }));
 }
 
 // Leave room for the elbows between the plot and the score columns.
 export const scoreTableWidth = 284;
 export const scoreHeaderHeight = 38;
 
-export function scatterLabelGutter(width: number, labels: boolean) {
+function scatterLabelGutter(width: number, labels: boolean) {
   return labels && width >= 812 ? scoreTableWidth + 76 : 0;
 }
 
@@ -50,32 +49,16 @@ export function scatterGeometry(
   const x = linear
     ? linearScale(domain, [left, right], { nice: true })
     : logScale(domain, [left, right]);
-  let minScore = 30;
-  let maxScore = 50;
-  for (let i = 0; i < rows.length; i++) {
-    const s = rows[i]!.score;
-    if (s < minScore) minScore = s;
-    if (s > maxScore) maxScore = s;
-  }
-  const scoreMin = Math.max(0, Math.floor((minScore - 4) / 10) * 10);
-  const scoreMax = Math.ceil((maxScore + 2) / 5) * 5;
+  const scores = rows.map((row) => row.score);
+  const scoreMin = Math.max(0, Math.floor((Math.min(30, ...scores) - 4) / 10) * 10);
+  const scoreMax = Math.ceil((Math.max(50, ...scores) + 2) / 5) * 5;
   const y = linearScale([scoreMin, scoreMax], [bottom, top]);
-  const frontier = frontierEnabled ? paretoFrontier(rows, metric, (row) => row.score) : [];
-  const frontierIds = frontierEnabled ? new Set(frontier.map((row) => row.id)) : new Set<string>();
-  const frontierFamilies = frontierEnabled ? new Set(frontier.map((row) => row.family)) : new Set<string>();
-  const grouped = new Map<string, ScatterRow[]>();
-  for (const row of rows) {
-    const id = row.codingAgent ? row.id : row.family;
-    let list = grouped.get(id);
-    if (!list) {
-      list = [];
-      grouped.set(id, list);
-    }
-    list.push(row);
-  }
-  const series = [...grouped].map(([id, list]) => ({
-    id,
-    family: list[0]!.family,
+  const frontier = frontierEnabled ? paretoFrontier(rows, metric) : [];
+  const frontierIds = new Set(frontier.map((row) => row.id));
+  const frontierFamilies = new Set(frontier.map((row) => row.family));
+  const grouped = Map.groupBy(rows, (row) => row.family);
+  const series = [...grouped].map(([family, list]) => ({
+    family,
     rows: list.length > 1 ? list.toSorted((a, b) => a.effortOrder - b.effortOrder) : list,
   }));
   const points = rows.map((row) => ({ row, x: x(row.value), y: y(row.score) }));
@@ -108,7 +91,7 @@ export function scatterGeometry(
     ticks.length > 0 && (!mobile || ticks.length <= 5) && spacedAxisTicks(ticks, x, metric).length === ticks.length,
   ) ?? tickSets.at(-1)!;
   // A narrow range can fall between every round value, so label whatever evenly spaced ticks fit.
-  const logTicks = roundTicks.length ? roundTicks : spacedAxisTicks(x.ticks(5), x, metric).map((tick) => tick.value);
+  const logTicks = roundTicks.length ? roundTicks : spacedAxisTicks(x.ticks(5), x, metric);
   const path = (data: ScatterRow[]) =>
     data
       .map((model, index) => `${index ? 'L' : 'M'}${x(model.value)},${y(model.score)}`)
@@ -140,13 +123,13 @@ export type ScatterGeometry = ReturnType<typeof scatterGeometry>;
 export function spacedAxisTicks(values: number[], position: (value: number) => number, metric: Metric) {
   let edge = -Infinity;
   const used = new Set<string>();
-  return values.flatMap((value) => {
+  return values.filter((value) => {
     const label = formatTick(value, metric);
     const x = position(value);
     const halfWidth = label.length * 3.5;
-    if (used.has(label) || x - halfWidth < edge + 10) return [];
+    if (used.has(label) || x - halfWidth < edge + 10) return false;
     edge = x + halfWidth;
     used.add(label);
-    return [{ value, label, x }];
+    return true;
   });
 }

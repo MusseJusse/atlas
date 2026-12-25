@@ -22,20 +22,14 @@ const otherFamilies = families
       (b.model.released ?? '').localeCompare(a.model.released ?? ''),
   );
 
-function toSet(selected: string[] | ReadonlySet<string>): ReadonlySet<string> {
-  return selected instanceof Set ? selected : new Set(selected);
+export function selectedOtherFamilies(selected: ReadonlySet<string>) {
+  return otherFamilies.filter((family) => selected.has(family.family));
 }
 
-export function selectedOtherFamilies(selected: string[] | ReadonlySet<string>) {
-  const selectedSet = toSet(selected);
-  return otherFamilies.filter((family) => selectedSet.has(family.family));
-}
-
-export function browseFamilies(selected: string[] | ReadonlySet<string>, showOpen: boolean, showOlder: boolean) {
-  const selectedSet = toSet(selected);
+export function browseFamilies(selected: ReadonlySet<string>, showOpen: boolean, showOlder: boolean) {
   return otherFamilies.filter(
     (family) =>
-      selectedSet.has(family.family) ||
+      selected.has(family.family) ||
       ((showOpen || !family.model.open) && (showOlder || !family.model.deprecated)),
   );
 }

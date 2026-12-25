@@ -1,16 +1,16 @@
-import { renderToStaticMarkup } from 'react-dom/server';
+import { renderToStaticMarkup } from 'preact-render-to-string';
 import { expect, it } from 'vitest';
 import { Changelog } from './Changelog';
-import { countChanges, type ChangeHistory, type ModelChange } from './data/changelog';
+import { countChanges, type ModelChange, type SummaryChangeHistory } from './data/changelog';
 
-const history: ChangeHistory = {
+const history: SummaryChangeHistory = {
   source: 'https://artificialanalysis.ai/models',
   baselineFetchedAt: '2026-10-13T20:47:14.735Z',
   updates: [
     {
       checkedAt: '2026-10-18T02:23:00.000Z',
-      previousFetchedAt: '2026-10-13T20:47:14.735Z',
       fetchedAt: '2026-10-17T12:00:00.000Z',
+      counts: { added: 1, updated: 1, removed: 1, nonTiming: 0 },
       changes: [
         {
           id: 'example',
@@ -45,7 +45,6 @@ it('defaults to added changes and preserves exact field values', () => {
   expect(markup).toContain('$1e-13');
   expect(markup).toContain('$2e-13');
   expect(markup).toContain('18 Oct 2026, 02:23 UTC');
-  expect(markup).toContain('17 Oct 2026, 12:00 UTC');
 });
 
 it('groups repeated added efforts into one model row ordered from no reasoning up to max', () => {

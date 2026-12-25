@@ -1,6 +1,6 @@
 # Atlas
 
-AI model benchmarks at [atlas.mussejusse.com](https://atlas.mussejusse.com). Built with React on Preact (through `@preact/compat`), TypeScript, Tailwind CSS, and Vite.
+AI model benchmarks at [atlas.mussejusse.com](https://atlas.mussejusse.com). Built with Preact, TypeScript, Tailwind CSS, and Vite.
 
 ## Development
 
@@ -30,7 +30,7 @@ pnpm data:refresh   # Update benchmarks.json and changelog.json locally
 pnpm data:sync      # Refresh in a temp worktree, run checks, and open/update a PR
 ```
 
-`coding-agents.json`, `cyber-index.json`, and `subscriptions.json` are separate manual snapshots.
+`subscriptions.json` is a separate manual snapshot.
 
 ## Local service (macOS)
 

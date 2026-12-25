@@ -5,11 +5,10 @@
 
 /* Efficiency price ladder. Rows share one log cost axis; positions are percentages of the track. */
 .efficiency-workspace {
-  --expanded: #f4f7fc;
+  --expanded: light-dark(#f4f7fc, #1f3049);
   overflow: hidden;
-  box-shadow: 0 1px 3px #101c3510, 0 0 0 1px var(--line);
+  box-shadow: var(--shadow-card);
 }
-:root[data-theme='dark'] .efficiency-workspace { --expanded: #1f3049; }
 
 /* Miniature legend mirroring the actual right-to-left arrow mark. */
 .ladder-legend { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; font-size: 12px; color: var(--fg-2); }
@@ -23,14 +22,13 @@
 
 /* Shared 3-column grid: threshold | log cost track | price drop + chevron. */
 .ladder-grid { display: grid; grid-template-columns: 88px minmax(0, 1fr) 172px; align-items: center; column-gap: 20px; padding-inline: 28px; }
-.ladder-header { padding-top: 2px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.ladder-header { padding-top: 2px; padding-bottom: 8px; }
 .ladder-col-label { font-size: 11px; font-weight: 500; color: var(--fg-3); white-space: nowrap; }
 .ladder-col-right { padding-right: 36px; text-align: right; }
 .ladder-axis { position: relative; height: 18px; font-size: 11px; color: var(--fg-3); }
 .ladder-axis > span { position: absolute; top: 1px; transform: translateX(-50%); white-space: nowrap; }
 
 .ladder-row { --row-bg: var(--panel); border-top: 1px solid var(--line); background: var(--row-bg); transition: background-color 140ms ease; }
-.ladder-header + .ladder-row { border-top: 0; }
 .ladder-open { --row-bg: var(--expanded); }
 .ladder-empty { min-height: 62px; }
 .ladder-toggle { width: 100%; min-height: 62px; padding-block: 0; text-align: left; }
@@ -83,7 +81,6 @@
 .ladder-records li { min-height: 36px; padding-block: 6px; border-top: 1px solid color-mix(in srgb, var(--line) 50%, transparent); font-size: 13px; }
 .ladder-records li:first-child { border-top: 0; }
 .ladder-date-cell { display: grid; grid-template-columns: 16px minmax(0, 1fr); column-gap: 8px; align-items: center; align-self: stretch; }
-.ladder-rail-spacer { display: block; width: 16px; }
 .ladder-records time { color: var(--fg-2); font-size: 12px; white-space: nowrap; }
 .ladder-model { min-width: 0; }
 .ladder-model b { font-weight: 600; white-space: nowrap; }
@@ -110,7 +107,6 @@
 @media (width <= 840px) {
   .ladder-grid { grid-template-columns: auto minmax(0, 1fr); row-gap: 4px; padding-inline: 16px; }
   .ladder-header { display: none; }
-  .ladder-header + .ladder-row { border-top: 1px solid var(--line); }
   .ladder-track { grid-column: 1 / -1; grid-row: 2; margin-inline: 10px; min-height: 44px; }
   .ladder-gridlines { display: none; }
   .ladder-track .ladder-dot, .ladder-track .ladder-arrow, .ladder-track .ladder-head, .ladder-track .ladder-tick { top: 15px; }
@@ -123,13 +119,11 @@
   .ladder-drawer { padding: 0 16px 14px; }
   .ladder-records-head, .ladder-records li { grid-template-columns: 74px minmax(0, 1fr) 114px; column-gap: 8px; }
   .ladder-date-cell { grid-template-columns: 14px minmax(0, 1fr); column-gap: 6px; }
-  .ladder-rail-spacer { width: 14px; }
   .ladder-nums-cell { grid-template-columns: 48px 1fr; column-gap: 8px; }
 }
 @media (width <= 400px) {
   .ladder-records-head, .ladder-records li { grid-template-columns: 62px minmax(0, 1fr) 98px; column-gap: 6px; }
   .ladder-date-cell { grid-template-columns: 12px minmax(0, 1fr); column-gap: 5px; }
-  .ladder-rail-spacer { width: 12px; }
   .ladder-model b { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
   .ladder-nums-cell { grid-template-columns: 42px 1fr; column-gap: 6px; }
 }
@@ -138,12 +132,6 @@
 }
 @media (width <= 600px) {
   .efficiency-workspace { box-shadow: none; }
-}
-@media (width <= 900px) {
-  .efficiency-workspace :where(button, a, input, select, [tabindex]) {
-    scroll-margin-top: calc(var(--header-height) + 8px);
-    scroll-margin-bottom: 8px;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .ladder-row, .ladder-chevron, .ladder-chevron svg { transition: none; }

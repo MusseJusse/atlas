@@ -2,13 +2,6 @@ import { metrics, type Metric } from './formatModel';
 
 export { metrics, type Metric };
 
-export type ScoreMetric = 'intelligence' | 'codingScore' | 'cyberScore';
-export const scoreLabels = {
-  intelligence: 'Intelligence index',
-  codingScore: 'Coding Agent Index v2.0',
-  cyberScore: 'Cyber Index',
-} satisfies Record<ScoreMetric, string>;
-
 /** Scatter views plot their metric across and Intelligence up. Bar views rank one metric. */
 // The tokens scatter keeps its original id, so saved tokens-task links still open it.
 export const views = [
@@ -28,24 +21,20 @@ export const views = [
 }[];
 export type ViewId = (typeof views)[number]['id'];
 
-/** One plain sentence on how to read each chart, shown under its title. */
+/** One plain sentence on how to read each bar chart, shown below the chart. */
 export const viewDescriptions = {
-  'cost-intelligence': "Each point is a reasoning level. Lines join a model's levels. Up and to the left is better.",
   intelligence: 'Artificial Analysis Intelligence index at each reasoning level. Higher is better.',
-  'tokens-task': 'Each point is a reasoning level. Up and to the left uses fewer tokens for more intelligence.',
-  'time-intelligence': 'Each point is a reasoning level. Up and to the left finishes sooner for more intelligence.',
   'tokens-ranking': 'Output tokens used per Intelligence index task. Lower is better.',
   'tokens-total': 'Output tokens used across the full Intelligence index run. Lower is better.',
   'cost-task': 'Cost of one Intelligence index task. Lower is better.',
   'time-task': 'Time spent generating output for one Intelligence index task. Lower is better.',
-} satisfies Record<ViewId, string>;
-export type View = Omit<(typeof views)[number], 'metric' | 'label'> & { metric: Metric; label: string };
+} satisfies Record<Extract<(typeof views)[number], { mode: 'bars' }>['id'], string>;
+export type View = (typeof views)[number];
 
 /** Resolve controls and rendering from the same view, including per-view axis choices. */
 export function resolveView(view: View, settings: { linear: readonly ViewId[] }) {
   return {
     scatter: view.mode === 'scatter',
     linear: settings.linear.includes(view.id),
-    score: 'intelligence' as const,
   };
 }

@@ -7,7 +7,6 @@ import {
   countChanges,
   decodeChangelogArchive,
   fieldLabels,
-  isEpsilonChange,
   isTimingField,
   type ChangeKind,
   type ChangelogArchive,
@@ -18,8 +17,7 @@ import {
 } from './data/changelog';
 import { formatUtcDate, formatUtcDateTime } from './formatDate';
 import { SiteHeader } from './SiteHeader';
-import { usePage } from './usePage';
-import { useHydrated } from './useHydrated';
+import { isSearchShortcut, usePage } from './usePage';
 import { format, shortName } from './formatModel';
 import './changelog.css';
 
@@ -64,7 +62,6 @@ let archivePromise: Promise<ChangelogArchive> | null = null;
 let loadedArchive: ChangelogArchive | null = null;
 
 function loadChangelogArchive(): Promise<ChangelogArchive> {
-  if (loadedArchive) return Promise.resolve(loadedArchive);
   if (!archivePromise) {
     // Use fetch() against the emitted JSON asset so transient network failures can genuinely retry
     // without being poisoned by the browser's ES module error cache.
@@ -73,17 +70,18 @@ function loadChangelogArchive(): Promise<ChangelogArchive> {
         if (!response.ok) throw new Error(`Failed to load change history (${response.status})`);
         return response.json() as Promise<EncodedChangelogArchive>;
       })
-      .then((raw) => {
-        const decoded = decodeChangelogArchive(raw);
-        loadedArchive = decoded;
-        return decoded;
-      })
+      .then((raw) => (loadedArchive = decodeChangelogArchive(raw)))
       .catch((error) => {
         archivePromise = null;
         throw error;
       });
   }
   return archivePromise;
+}
+
+/** Start the download on hover or focus. A failure surfaces when the filter opens. */
+function preloadArchive() {
+  void loadChangelogArchive().catch(() => {});
 }
 
 /**
@@ -143,12 +141,8 @@ function formatChange({ field, before, after }: FieldChange) {
 type DeltaDisplay = { text: string; tone: 'pos' | 'neg' | 'flat' };
 
 function formatDelta({ field, before, after }: FieldChange): DeltaDisplay | null {
-  if (typeof before !== 'number' || typeof after !== 'number' || !Number.isFinite(before) || !Number.isFinite(after)) {
-    return null;
-  }
+  if (typeof before !== 'number' || typeof after !== 'number' || before === after) return null;
   const diff = after - before;
-  if (diff === 0) return null;
-
   const abs = Math.abs(diff);
   const sign = diff > 0 ? '+' : '−';
   const pct = before === 0 ? null : Math.abs(diff / before) * 100;
@@ -164,21 +158,20 @@ function formatDelta({ field, before, after }: FieldChange): DeltaDisplay | null
     const duration = abs < 1 ? `${abs.toFixed(1)}s` : format(abs, 'time');
     return { text: abs < 0.05 ? '<0.1s' : `${sign}${duration}`, tone };
   }
-  if (pct === null || !Number.isFinite(pct)) return null;
+  if (pct === null) return null;
   const percent = pct >= 10 ? Math.round(pct) : pct.toFixed(1);
   return { text: pct < 0.05 ? '<0.1%' : `${sign}${percent}%`, tone };
 }
 
 /** Order rows within a batch: Added -> Removed -> Updated, grouping each model by first-seen order then effort. */
-function orderChanges<Change extends { name: string; effortLabel: string; kind: ChangeKind }>(changes: Change[]) {
-  if (changes.length <= 1) return changes;
+function orderChanges(changes: ModelChange[]) {
   const kindOrder: Record<ChangeKind, number> = { added: 0, removed: 1, updated: 2 };
   const firstSeen = new Map<string, number>();
   for (let i = 0; i < changes.length; i++) {
     const key = `${changes[i]!.kind}:${changes[i]!.name}`;
     if (!firstSeen.has(key)) firstSeen.set(key, i);
   }
-  const rank = (change: Change) => effortRank.get(change.effortLabel.toLowerCase()) ?? -1;
+  const rank = (change: ModelChange) => effortRank.get(change.effortLabel.toLowerCase()) ?? -1;
   return changes.toSorted(
     (a, b) =>
       kindOrder[a.kind] - kindOrder[b.kind] ||
@@ -208,7 +201,7 @@ function buildBatchEntries(
   allowBulkCollapse: boolean,
 ): BatchRowEntry[] {
   const entries: BatchRowEntry[] = [];
-  const bulkBuckets = new Map<string, { field: FieldChange['field']; direction: 'added' | 'cleared'; list: ModelChange[] }>();
+  const bulkBuckets = new Map<string, BulkMigrationEntry>();
 
   if (allowBulkCollapse) {
     for (const change of ordered) {
@@ -218,25 +211,18 @@ function buildBatchEntries(
       if (!direction) continue;
       const bKey = `${f.field}:${direction}`;
       const bucket = bulkBuckets.get(bKey);
-      if (bucket) bucket.list.push(change);
-      else bulkBuckets.set(bKey, { field: f.field, direction, list: [change] });
+      if (bucket) bucket.changes.push(change);
+      else {
+        const key = `bulk:${checkedAt}:${bKey}`;
+        bulkBuckets.set(bKey, { type: 'bulk', key, field: f.field, direction, changes: [change] });
+      }
     }
   }
 
-  const bulkIds = new Set<string>();
-  const qualifyingBulks: BulkMigrationEntry[] = [];
-  for (const [bKey, bucket] of bulkBuckets) {
-    if (bucket.list.length >= BULK_MIGRATION_THRESHOLD) {
-      for (const c of bucket.list) bulkIds.add(c.id);
-      qualifyingBulks.push({
-        type: 'bulk',
-        key: `bulk:${checkedAt}:${bKey}`,
-        field: bucket.field,
-        direction: bucket.direction,
-        changes: bucket.list,
-      });
-    }
-  }
+  const qualifyingBulks = [...bulkBuckets.values()].filter(
+    ({ changes }) => changes.length >= BULK_MIGRATION_THRESHOLD,
+  );
+  const bulkIds = new Set(qualifyingBulks.flatMap(({ changes }) => changes.map(({ id }) => id)));
 
   // Keep the first row's identity for expansion. Match the displayed fields after timing is filtered.
   let previous: GroupedChange | undefined;
@@ -277,8 +263,8 @@ const FieldRow = memo(function FieldRow({
   open: boolean;
   onToggle: (key: string) => void;
 }) {
-  const { rounded, exact } = useMemo(() => formatChange(fieldChange), [fieldChange]);
-  const delta = useMemo(() => formatDelta(fieldChange), [fieldChange]);
+  const { rounded, exact } = formatChange(fieldChange);
+  const delta = formatDelta(fieldChange);
   const expandable = rounded[0] !== exact[0] || rounded[1] !== exact[1];
   const label = fieldLabels[fieldChange.field];
   const unit = fieldUnitSuffix(fieldChange.field);
@@ -435,23 +421,12 @@ const ChangeRow = memo(function ChangeRow({
   );
 });
 
-type BatchSummaryParts = {
-  added: number;
-  removed: number;
-  updated: number;
-  hiddenTiming: number;
-};
-
 type PreparedBatch = {
   checkedAt: string;
-  fetchedAt: string;
   datePart: string;
   timePart: string;
   checkedShort: string;
-  checkedLong: string;
-  fetchedShort: string;
-  showSource: boolean;
-  summaryParts: BatchSummaryParts;
+  summaryParts: { added: number; removed: number; updated: number; hiddenTiming: number };
   entries: BatchRowEntry[];
 };
 
@@ -475,11 +450,11 @@ const BatchHeader = memo(function BatchHeader({ batch, isFirst }: { batch: Prepa
   );
 });
 
-type VirtualItem =
+/** One flat row of the page, shared by the whole and windowed lists. */
+type ListItem =
   | { type: 'header'; key: string; batch: PreparedBatch; isFirst: boolean; estimatedHeight: number }
   | { type: 'bulk'; key: string; entry: BulkMigrationEntry; open: boolean; estimatedHeight: number }
-  | { type: 'change'; key: string; batchCheckedAt: string; change: GroupedChange; showKind: boolean; estimatedHeight: number }
-  | { type: 'source'; key: string; fetchedAt: string; fetchedShort: string; estimatedHeight: number };
+  | { type: 'change'; key: string; batchCheckedAt: string; change: GroupedChange; showKind: boolean; estimatedHeight: number };
 
 function estimateChangeHeight(change: ModelChange) {
   const base = 46;
@@ -499,13 +474,37 @@ function findOffsetIndex(offsets: Float64Array, target: number) {
   return low;
 }
 
+function ChangelogItem({
+  item,
+  expanded,
+  onToggleField,
+  onToggleBulk,
+}: {
+  item: ListItem;
+  expanded: ReadonlySet<string>;
+  onToggleField: (key: string) => void;
+  onToggleBulk: (key: string) => void;
+}) {
+  if (item.type === 'header') return <BatchHeader batch={item.batch} isFirst={item.isFirst} />;
+  if (item.type === 'bulk') return <BulkMigrationRow entry={item.entry} open={item.open} onToggle={onToggleBulk} />;
+  return (
+    <ChangeRow
+      change={item.change}
+      showKind={item.showKind}
+      rowPrefix={`${item.batchCheckedAt}:${item.change.id}`}
+      expanded={expanded}
+      onToggleField={onToggleField}
+    />
+  );
+}
+
 function VirtualChangelogList({
   items,
   expanded,
   onToggleField,
   onToggleBulk,
 }: {
-  items: VirtualItem[];
+  items: ListItem[];
   expanded: ReadonlySet<string>;
   onToggleField: (key: string) => void;
   onToggleBulk: (key: string) => void;
@@ -587,7 +586,7 @@ function VirtualChangelogList({
 
   // Lazily construct the item ResizeObserver so initially mounted ref callbacks observe immediately (never 0/N).
   const getObserver = useCallback(() => {
-    if (observerRef.current || typeof ResizeObserver === 'undefined') return observerRef.current;
+    if (observerRef.current) return observerRef.current;
     const observer = new ResizeObserver((entries) => {
       const container = containerRef.current;
       if (container && Math.abs(container.clientWidth - measuredWidthRef.current) > 1) return;
@@ -596,7 +595,7 @@ function VirtualChangelogList({
       for (const entry of entries) {
         const meta = nodeMetaRef.current.get(entry.target);
         if (!meta) continue;
-        const height = Math.round(entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height);
+        const height = Math.round(entry.borderBoxSize[0]!.blockSize);
         if (height <= 0) continue;
         const previous = heightsRef.current.get(meta.key) ?? currentItems[meta.index]?.estimatedHeight ?? height;
         if (Math.abs(previous - height) > 1) {
@@ -622,13 +621,9 @@ function VirtualChangelogList({
 
   const updateWindow = useCallback(() => {
     const container = containerRef.current;
+    if (!container) return;
     const count = itemsRef.current.length;
-    if (!container || count === 0) {
-      setRange((prev) => (prev.start === 0 && prev.end === 0 ? prev : { start: 0, end: 0 }));
-      return;
-    }
-    const listTop = container.getBoundingClientRect().top + window.scrollY;
-    const relTop = window.scrollY - listTop;
+    const relTop = -container.getBoundingClientRect().top;
     const viewStart = Math.max(0, relTop - OVERSCAN_PX);
     const viewEnd = Math.max(0, relTop + window.innerHeight + OVERSCAN_PX);
     const currentOffsets = offsetsRef.current;
@@ -643,7 +638,7 @@ function VirtualChangelogList({
   // The visible row stays anchored using the anchor recorded at the last scroll, before the width changed.
   useEffect(() => {
     const container = containerRef.current;
-    if (!container || typeof ResizeObserver === 'undefined') return;
+    if (!container) return;
     measuredWidthRef.current = container.clientWidth;
     const widthObserver = new ResizeObserver(() => {
       const nextWidth = container.clientWidth;
@@ -677,8 +672,7 @@ function VirtualChangelogList({
       if (container) {
         // A resize can emit scroll before ResizeObserver. Keep the pre-resize anchor until remeasurement.
         if (Math.abs(container.clientWidth - measuredWidthRef.current) > 1) return;
-        const listTop = container.getBoundingClientRect().top + window.scrollY;
-        const relTop = window.scrollY - listTop;
+        const relTop = -container.getBoundingClientRect().top;
         const { start, end } = rangeRef.current;
         const currentOffsets = offsetsRef.current;
         const winTop = currentOffsets[start] ?? 0;
@@ -718,9 +712,9 @@ function VirtualChangelogList({
       if (!node) return;
       const observer = getObserver();
       nodeMetaRef.current.set(node, { key, index });
-      observer?.observe(node);
+      observer.observe(node);
       return () => {
-        observer?.unobserve(node);
+        observer.unobserve(node);
       };
     },
     [getObserver],
@@ -851,23 +845,12 @@ function VirtualChangelogList({
             attach={attachItemRef}
             floatingShift={floatingShift}
           >
-            {item.type === 'header' ? (
-              <BatchHeader batch={item.batch} isFirst={item.isFirst} />
-            ) : item.type === 'bulk' ? (
-              <BulkMigrationRow entry={item.entry} open={item.open} onToggle={onToggleBulk} />
-            ) : item.type === 'change' ? (
-              <ChangeRow
-                change={item.change}
-                showKind={item.showKind}
-                rowPrefix={`${item.batchCheckedAt}:${item.change.id}`}
-                expanded={expanded}
-                onToggleField={onToggleField}
-              />
-            ) : (
-              <p className="cl-source-note">
-                Source snapshot {item.fetchedShort}
-              </p>
-            )}
+            <ChangelogItem
+              item={item}
+              expanded={expanded}
+              onToggleField={onToggleField}
+              onToggleBulk={onToggleBulk}
+            />
           </ItemWrapper>
         );
       })}
@@ -901,27 +884,31 @@ const ItemWrapper = memo(function ItemWrapper({
   );
 });
 
+/** Copy of an open-row set with `key` added or removed. */
+function toggled(keys: ReadonlySet<string>, key: string) {
+  const next = new Set(keys);
+  if (!next.delete(key)) next.add(key);
+  return next;
+}
+
 export function Changelog({ history = bundledHistory }: { history?: SummaryChangeHistory }) {
   // Added stays default so first paint needs zero archive fetch and highlights new models immediately.
   const [filter, setFilter] = useState<Filter>('added');
   const [includeTiming, setIncludeTiming] = useState(false);
   const [query, setQuery] = useState('');
-  const [archive, setArchive] = useState<ChangelogArchive | null>(() => (history.archiveSplit ? loadedArchive : null));
+  const [archive, setArchive] = useState(loadedArchive);
   const [archiveError, setArchiveError] = useState(false);
   const [retryToken, setRetryToken] = useState(0);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
   const [openBulks, setOpenBulks] = useState<ReadonlySet<string>>(() => new Set());
   const searchInputRef = useRef<HTMLInputElement>(null);
-  const hydrated = useHydrated();
   usePage('Atlas · Changelog');
 
-  const needsArchive = Boolean(history.archiveSplit && (filter === 'all' || filter === 'updated'));
+  const needsArchive = filter === 'all' || filter === 'updated';
 
   useEffect(() => {
-    if (!history.archiveSplit || archive) return;
-    if (filter !== 'all' && filter !== 'updated') return;
+    if (archive || !needsArchive) return;
     let active = true;
-    setArchiveError(false);
     void loadChangelogArchive().then(
       (data) => {
         if (active) setArchive(data);
@@ -930,15 +917,17 @@ export function Changelog({ history = bundledHistory }: { history?: SummaryChang
         if (active) setArchiveError(true);
       },
     );
-    return () => { active = false; };
-  }, [history.archiveSplit, archive, filter, retryToken]);
+    // Leaving the filter or retrying clears a previous failure.
+    return () => {
+      active = false;
+      setArchiveError(false);
+    };
+  }, [archive, needsArchive, filter, retryToken]);
 
   // '/' shortcut focuses search, matching Atlas Benchmarks.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return;
-      const target = event.target;
-      if (target instanceof HTMLElement && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
+      if (!isSearchShortcut(event)) return;
       event.preventDefault();
       searchInputRef.current?.focus();
     };
@@ -952,20 +941,15 @@ export function Changelog({ history = bundledHistory }: { history?: SummaryChang
   const batchMeta = useMemo(
     () =>
       history.updates.map((batch) => {
-        const checkedLong = formatUtcDateTime(batch.checkedAt);
-        const fetchedLong = formatUtcDateTime(batch.fetchedAt);
         const checkedShort = formatUtcDateTime(batch.checkedAt, 'short');
         const [day, timePart] = checkedShort.split(', ') as [string, string];
         return {
           batch,
-          counts: batch.counts ?? countChanges(batch.changes),
+          counts: batch.counts,
           // The current year is left out of headings.
           datePart: day.replace(` ${currentYear}`, ''),
           timePart,
           checkedShort,
-          checkedLong,
-          fetchedShort: formatUtcDateTime(batch.fetchedAt, 'short'),
-          showSource: fetchedLong !== checkedLong,
         };
       }),
     [history, currentYear],
@@ -997,29 +981,13 @@ export function Changelog({ history = bundledHistory }: { history?: SummaryChang
   const updates = useMemo(() => {
     const result: PreparedBatch[] = [];
     for (const meta of batchMeta) {
-      const { batch, counts } = meta;
-      const wantAdded = filter === 'all' || filter === 'added';
-      const wantRemoved = filter === 'all' || filter === 'removed';
-      const wantUpdated = filter === 'all' || filter === 'updated';
-
-      const raw: ModelChange[] = [];
-      if (wantAdded || wantRemoved) {
-        for (const change of batch.changes) {
-          if ((wantAdded && change.kind === 'added') || (wantRemoved && change.kind === 'removed')) {
-            raw.push(change);
-          }
-        }
-      }
-      if (wantUpdated) {
-        const sourceUpdated = history.archiveSplit
-          ? (archive?.[batch.checkedAt] ?? [])
-          : batch.changes.filter((change) => change.kind === 'updated');
-        for (const change of sourceUpdated) {
-          const filteredFields = change.fields.filter(
-            (f) => !isEpsilonChange(f.before, f.after) && (includeTiming || !isTimingField(f.field)),
-          );
-          if (filteredFields.length === 0 && change.fields.length > 0) continue;
-          if (!includeTiming && change.fields.length === 0) continue;
+      const { batch, counts, ...labels } = meta;
+      // Bundled batches hold only added and removed rows; updated rows come from the archive.
+      const raw = batch.changes.filter((change) => filter === 'all' || filter === change.kind);
+      if (needsArchive) {
+        for (const change of archive?.[batch.checkedAt] ?? []) {
+          const filteredFields = change.fields.filter((f) => includeTiming || !isTimingField(f.field));
+          if (filteredFields.length === 0) continue;
           raw.push(filteredFields.length === change.fields.length ? change : { ...change, fields: filteredFields });
         }
       }
@@ -1038,43 +1006,28 @@ export function Changelog({ history = bundledHistory }: { history?: SummaryChang
 
       const { added, removed, updated } = countChanges(matched);
       const hiddenTiming =
-        wantUpdated && !includeTiming && !normalizedQuery
+        needsArchive && !includeTiming && !normalizedQuery
           ? Math.max(0, counts.updated - counts.nonTiming)
           : 0;
 
       result.push({
         checkedAt: batch.checkedAt,
-        fetchedAt: batch.fetchedAt,
-        datePart: meta.datePart,
-        timePart: meta.timePart,
-        checkedShort: meta.checkedShort,
-        checkedLong: meta.checkedLong,
-        fetchedShort: meta.fetchedShort,
-        showSource: meta.showSource,
+        ...labels,
         summaryParts: { added, removed, updated, hiddenTiming },
         entries,
       });
     }
     return result;
-  }, [batchMeta, archive, filter, history.archiveSplit, includeTiming, normalizedQuery]);
-
-  const visibleEntryCount = useMemo(
-    () => updates.reduce((sum, b) => sum + b.entries.length, 0),
-    [updates],
-  );
+  }, [batchMeta, archive, filter, needsArchive, includeTiming, normalizedQuery]);
 
   const changeCount = normalizedQuery
     ? updates.reduce((n, { summaryParts: counts }) => n + counts.added + counts.removed + counts.updated, 0)
     : totals[filter];
 
-  // Window only the large archive filters; Added and Removed always mount whole for native Ctrl+F.
-  const isArchiveFilter = filter === 'all' || filter === 'updated';
-  const virtualize = hydrated && isArchiveFilter && visibleEntryCount > VIRTUALIZE_THRESHOLD;
   const showKind = filter === 'all';
 
-  const items = useMemo<VirtualItem[]>(() => {
-    if (!virtualize) return [];
-    const flat: VirtualItem[] = [];
+  const items = useMemo(() => {
+    const flat: ListItem[] = [];
     for (let i = 0; i < updates.length; i++) {
       const batch = updates[i]!;
       flat.push({
@@ -1117,44 +1070,19 @@ export function Changelog({ history = bundledHistory }: { history?: SummaryChang
           });
         }
       }
-      if (batch.showSource) {
-        flat.push({
-          type: 'source',
-          key: `s:${filter}:${batch.checkedAt}`,
-          fetchedAt: batch.fetchedAt,
-          fetchedShort: batch.fetchedShort,
-          estimatedHeight: 26,
-        });
-      }
     }
     return flat;
-  }, [virtualize, updates, filter, includeTiming, showKind, openBulks]);
+  }, [updates, filter, includeTiming, showKind, openBulks]);
 
-  const toggleField = useCallback((key: string) => {
-    setExpanded((current) => {
-      const next = new Set(current);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
-  }, []);
+  // Window only the large archive filters; Added and Removed always mount whole for native Ctrl+F.
+  const virtualize = needsArchive && items.length > VIRTUALIZE_THRESHOLD;
 
-  const toggleBulk = useCallback((key: string) => {
-    setOpenBulks((current) => {
-      const next = new Set(current);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
-  }, []);
-
-  const preloadArchive = useCallback(() => {
-    if (history.archiveSplit && !loadedArchive) void loadChangelogArchive().catch(() => {});
-  }, [history.archiveSplit]);
+  const toggleField = useCallback((key: string) => setExpanded((keys) => toggled(keys, key)), []);
+  const toggleBulk = useCallback((key: string) => setOpenBulks((keys) => toggled(keys, key)), []);
 
   const latest = batchMeta[0];
   const loadingArchive = needsArchive && !archive && !archiveError;
-  const showTimingToggle = (filter === 'all' || filter === 'updated') && totals.timingHidden > 0;
+  const showTimingToggle = needsArchive && totals.timingHidden > 0;
 
   return (
     <div className="min-h-dvh select-text">
@@ -1268,10 +1196,7 @@ export function Changelog({ history = bundledHistory }: { history?: SummaryChang
             <button
               type="button"
               className="rounded-md border border-line-2 px-3 py-1.5 text-[13px] font-[550] text-fg hover:border-accent hover:text-accent"
-              onClick={() => {
-                setArchiveError(false);
-                setRetryToken((token) => token + 1);
-              }}
+              onClick={() => setRetryToken((token) => token + 1)}
             >
               Retry
             </button>
@@ -1320,44 +1245,14 @@ export function Changelog({ history = bundledHistory }: { history?: SummaryChang
             onToggleBulk={toggleBulk}
           />
         ) : (
-          updates.map((batch, batchIndex) => (
-            <section key={batch.checkedAt} aria-label={`Changes checked ${batch.checkedLong}`}>
-              <BatchHeader batch={batch} isFirst={batchIndex === 0} />
-              {batch.entries.map((entry) => {
-                if (entry.type === 'bulk') {
-                  const isBulkOpen = openBulks.has(entry.key);
-                  return (
-                    <div key={entry.key}>
-                      <BulkMigrationRow entry={entry} open={isBulkOpen} onToggle={toggleBulk} />
-                      {isBulkOpen &&
-                        entry.changes.map((change) => (
-                          <ChangeRow
-                            key={change.id}
-                            change={change}
-                            showKind={showKind}
-                            rowPrefix={`${batch.checkedAt}:${change.id}`}
-                            expanded={expanded}
-                            onToggleField={toggleField}
-                          />
-                        ))}
-                    </div>
-                  );
-                }
-                return (
-                  <ChangeRow
-                    key={entry.key}
-                    change={entry.change}
-                    showKind={showKind}
-                    rowPrefix={`${batch.checkedAt}:${entry.change.id}`}
-                    expanded={expanded}
-                    onToggleField={toggleField}
-                  />
-                );
-              })}
-              {batch.showSource && (
-                <p className="cl-source-note">Source snapshot {batch.fetchedShort}</p>
-              )}
-            </section>
+          items.map((item) => (
+            <ChangelogItem
+              key={item.key}
+              item={item}
+              expanded={expanded}
+              onToggleField={toggleField}
+              onToggleBulk={toggleBulk}
+            />
           ))
         )}
       </main>

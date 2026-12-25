@@ -1,7 +1,7 @@
 import snapshot from 'virtual:subscriptions';
 import type { Model } from './schema';
 import type { SubscriptionModel, SubscriptionPlan, SubscriptionSnapshot } from './subscription-schema';
-import { registerSubscriptions } from '../pricing-store';
+import { pricingStore } from '../pricing-store';
 
 export const subscriptionSource = snapshot;
 export type PricingSettings = {
@@ -36,27 +36,9 @@ export function blendedApiPrice(model: Extract<SubscriptionModel, { mix: unknown
     + model.mix.cacheWrite * model.apiPrices.cacheWrite + model.mix.output * model.apiPrices.output;
 }
 
-/** Normalize observed bonus tokens to the same source period as the base allowance. */
-export function allowanceResetBoost(baseTokens: number, periodDays: number, observedBonusTokens: number) {
-  return 1 + (observedBonusTokens * periodDays / 30) / baseTokens;
-}
-
-const defaultResetBoostCache = new Map<string, number>();
-
 /** Source-linked bonus events only. Banked/targeted resets never earn a discount. */
-export function resetBoost(provider: string, periodDays: number, source: SubscriptionSnapshot = snapshot) {
-  const useCache = source === snapshot;
-  const cacheKey = useCache ? `${provider}:${periodDays}` : '';
-  if (useCache) {
-    const cached = defaultResetBoostCache.get(cacheKey);
-    if (cached !== undefined) return cached;
-  }
-  const tracker = source.resets.find((reset) => reset.provider === provider);
-  if (!tracker) {
-    if (useCache) defaultResetBoostCache.set(cacheKey, 1);
-    return 1;
-  }
-  const end = Date.parse(source.sourceGeneratedAt);
+export function resetBoost(tracker: SubscriptionSnapshot['resets'][number], generatedAt: string) {
+  const end = Date.parse(generatedAt);
   const start = end - 30 * 864e5;
   const events = tracker.events.filter((event) => event.kind !== 'banked')
     .toSorted((a, b) => Date.parse(a.at) - Date.parse(b.at));
@@ -72,29 +54,29 @@ export function resetBoost(provider: string, periodDays: number, source: Subscri
     // The new full week displaces the unspent remainder of the previous weekly cycle.
     weeks += (elapsedDays % 7) / 7;
   }
-  // Unit base allowance, with one weekly pool per seven days of the source period.
-  const boost = allowanceResetBoost(1, periodDays, weeks * 7 / periodDays);
-  if (useCache) defaultResetBoostCache.set(cacheKey, boost);
-  return boost;
+  // Bonus weeks per 30 days, relative to a base allowance of one weekly pool per seven days.
+  return 1 + weeks * 7 / 30;
 }
+
+const resetBoosts = new Map(snapshot.resets.map((tracker) =>
+  [tracker.provider, resetBoost(tracker, snapshot.sourceGeneratedAt)]));
 
 /** Resolve only the main Intelligence Index task costs, preserving every measured API value. */
 export function subscriptionRows(rows: Model[], settings: PricingSettings): Model[] {
   if (settings.pricingMode === 'api') return rows;
   return rows.map((model) => {
+    const fallback = (reason: string): Model => ({ ...model, taskPricing: { basis: 'api-fallback', reason } });
     const data = byFamily.get(model.family);
-    const planId = settings.subscriptionPlans[data?.provider ?? ''] ?? data?.defaultPlan;
-    const plan = data?.plans.find((plan) => plan.id === planId);
+    if (!data) return fallback('No subscription estimate for this model.');
+    const planId = settings.subscriptionPlans[data.provider] ?? data.defaultPlan;
+    const plan = data.plans.find((plan) => plan.id === planId);
+    if (!plan) return fallback('Selected plan has no estimate for this model.');
     // Benchmark refreshes also change scores and unrelated models. Validate rates per model.
-    const reason = !data ? 'No subscription estimate for this model.'
-      : !plan ? 'Selected plan has no estimate for this model.'
-      : model.inputPrice !== data.apiPrices.input || model.outputPrice !== data.apiPrices.output
-        ? 'API prices changed since the subscription capture.' : null;
-    if (reason || !data || !plan)
-      return { ...model, taskPricing: { basis: 'api-fallback', reason: reason ?? 'No comparable plan data.' } };
+    if (model.inputPrice !== data.apiPrices.input || model.outputPrice !== data.apiPrices.output)
+      return fallback('API prices changed since the subscription capture.');
     const apiPrice = 'mix' in data ? blendedApiPrice(data) : 1;
-    if (apiPrice <= 0) return { ...model, taskPricing: { basis: 'api-fallback', reason: 'No comparable API token price.' } };
-    const boost = settings.countResets ? resetBoost(data.provider, plan.periodDays) : 1;
+    if (apiPrice <= 0) return fallback('No comparable API token price.');
+    const boost = settings.countResets ? resetBoosts.get(data.provider) ?? 1 : 1;
     const ratio = ('apiRatio' in plan ? plan.apiRatio : plan.usdPerMtok / apiPrice) / boost;
     return { ...model, cost: model.cost === null ? null : model.cost * ratio, taskPricing: {
       basis: 'subscription', apiCost: model.cost, plan: plan.id, feeUsd: plan.feeUsd,
@@ -102,12 +84,6 @@ export function subscriptionRows(rows: Model[], settings: PricingSettings): Mode
       sameAs: data.sameAs, reading: 'reading' in plan ? plan.reading : undefined,
     } };
   });
-}
-
-/** Apply subscription estimates only to the two cost views. */
-export function usesSubscriptionPricing(viewId: string, settings: PricingSettings) {
-  return settings.pricingMode === 'subscription'
-    && (viewId === 'cost-intelligence' || viewId === 'cost-task');
 }
 
 export function pricingDisclosure(rows: Model[], countResets: boolean) {
@@ -122,7 +98,7 @@ export function pricingDisclosure(rows: Model[], countResets: boolean) {
   ];
 }
 
-registerSubscriptions({
+pricingStore.register({
   capturedAt: snapshot.capturedAt,
   readSubscriptionPlans,
   subscriptionRows,

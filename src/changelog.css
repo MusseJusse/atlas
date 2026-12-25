@@ -5,7 +5,7 @@
 
 /* Changelog sheet: matches Efficiency & Compare card framing and centered proportion. */
 .changelog-workspace {
-  box-shadow: 0 1px 3px #101c3510, 0 0 0 1px var(--line);
+  box-shadow: var(--shadow-card);
 }
 
 /* Toolbar: segmented filter on the left, model search on the right. */
@@ -29,7 +29,7 @@
   background: var(--thumb); color: var(--fg); font-weight: 600; box-shadow: var(--shadow-raised);
 }
 .cl-segment-count {
-  font-size: 11.5px; font-weight: 500; color: var(--fg-3); font-variant-numeric: tabular-nums;
+  font-size: 11.5px; font-weight: 500; color: var(--fg-3);
 }
 .cl-segment[aria-pressed='true'] .cl-segment-count { color: var(--fg-2); }
 
@@ -90,7 +90,7 @@
   padding: 2px 4px 2px 0; border-radius: 6px; font-size: 12.5px; color: var(--fg-2);
 }
 .cl-switch-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.cl-switch-count { font-size: 11.5px; color: var(--fg-3); font-variant-numeric: tabular-nums; }
+.cl-switch-count { font-size: 11.5px; color: var(--fg-3); }
 
 /* Batch headers: bold date + quiet UTC time + color-coded summary counts. */
 .cl-batch-hd {
@@ -158,7 +158,7 @@
 .cl-field-open .cl-field-chev { transform: rotate(180deg); color: var(--fg-2); }
 
 .cl-field-vals {
-  padding: 6px 10px 6px 0; text-align: right; font-variant-numeric: tabular-nums;
+  padding: 6px 10px 6px 0; text-align: right;
   vertical-align: baseline; white-space: nowrap;
 }
 .cl-field-vals-wrap { white-space: normal; overflow-wrap: anywhere; }
@@ -175,7 +175,7 @@
 
 .cl-field-delta {
   width: 78px; padding: 6px 6px 6px 4px; text-align: right;
-  font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap;
+  font-size: 12px; font-weight: 600; white-space: nowrap;
   vertical-align: baseline;
 }
 .cl-table:not(:has(.cl-field-delta:not(:empty))) .cl-field-delta { width: 0; padding: 0; }
@@ -198,9 +198,6 @@
   display: inline-flex; align-items: center; gap: 5px; flex: none;
   font-size: 12px; font-weight: 500; color: var(--accent); white-space: nowrap;
 }
-
-/* Batch source snapshot footnote. */
-.cl-source-note { margin: 8px 0 0; font-size: 11.5px; color: var(--fg-3); }
 
 @media (hover: hover) {
   .cl-segment:not([aria-pressed='true']):hover { color: var(--fg); }
@@ -233,23 +230,22 @@
     padding: 7px 6px;
   }
   .cl-field-label { grid-column: 1 / -1; grid-row: 1; width: auto; padding: 0; font-size: 12px; }
-  .cl-field-delta { grid-column: 2; grid-row: 2; align-self: baseline; width: auto; padding: 0; font-size: 12px; }
+  .cl-field-delta { grid-column: 2; grid-row: 2; align-self: baseline; width: auto; padding: 0; }
   .cl-field-delta:empty { display: none; }
   .cl-field-vals:has(+ .cl-field-delta:empty) { grid-column: 1 / -1; }
   .cl-field-vals {
-    grid-column: 1; grid-row: 2; align-self: baseline; padding: 0; text-align: left; font-size: 12.5px;
+    grid-column: 1; grid-row: 2; align-self: baseline; padding: 0; text-align: left;
     white-space: normal; overflow-wrap: anywhere;
   }
 }
 
 @media (width <= 440px) {
-  .cl-segment { padding: 0 6px; font-size: 12.5px; min-height: 36px; }
+  .cl-segment { padding: 0 6px; font-size: 12.5px; }
   .cl-segment-count { display: none; }
 }
 
 @media (width <= 900px) {
   .changelog-workspace :where(button, a, input, select, [tabindex]) {
-    scroll-margin-top: calc(var(--header-height) + 8px);
     scroll-margin-bottom: 8px;
   }
 }

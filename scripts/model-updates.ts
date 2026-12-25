@@ -9,10 +9,6 @@ import {
   type FieldChange,
 } from '../src/data/schema.ts';
 
-// Keep the importer API available to the refresh and sync commands.
-export { changeBatchSchema, modelSchema, snapshotSchema, historySchema } from '../src/data/schema.ts';
-export type { BenchmarkSnapshot } from '../src/data/schema.ts';
-
 const text = z.string().min(1);
 const measurement = z.number().nonnegative().nullable();
 
@@ -21,9 +17,6 @@ const maxSourceBytes = 20_000_000;
 const manifestSchema = z.object({
   path: z.string().regex(/^\/data\/[a-f0-9]+\.txt$/),
   key: z.string().regex(/^[a-f0-9]{64}$/),
-});
-const catalogueSchema = z.object({
-  models: z.array(z.object({ slug: text })).nonempty(),
 });
 const aaModelSchema = z.object({
   slug: text,
@@ -57,7 +50,6 @@ export function extractModelManifest(html: string) {
     if (chunk.success) chunks.push(chunk.data[1]);
   }
   const manifests: z.infer<typeof manifestSchema>[] = [];
-  const catalogues: z.infer<typeof catalogueSchema>[] = [];
   const providerSources: { manifest: z.infer<typeof manifestSchema>; initialSlugs: string[] }[] = [];
   function visit(value: unknown) {
     if (Array.isArray(value)) {
@@ -65,18 +57,16 @@ export function extractModelManifest(html: string) {
     } else if (value && typeof value === 'object') {
       if ('initialModels' in value && 'manifest' in value)
         manifests.push(manifestSchema.parse(value.manifest));
-      // The current provider wrapper owns the endpoint manifest and contains the model chart.
+      // The provider wrapper owns the endpoint manifest and contains the model chart.
       if ('manifest' in value && 'children' in value && Array.isArray(value.children)) {
         const child = z.tuple([z.literal('$'), z.string(), z.null(), z.object({
-          initialModels: catalogueSchema.shape.models,
+          initialModels: z.array(z.object({ slug: text })).nonempty(),
         })]).safeParse(value.children);
         if (child.success) providerSources.push({
           manifest: manifestSchema.parse(value.manifest),
           initialSlugs: child.data[3].initialModels.map((model) => model.slug),
         });
       }
-      if ('modelsAndReleases' in value)
-        catalogues.push(catalogueSchema.parse(value.modelsAndReleases));
       for (const item of Object.values(value)) visit(item);
     }
   }
@@ -92,11 +82,9 @@ export function extractModelManifest(html: string) {
     }
     visit(value);
   }
-  const legacyCatalogue = catalogues.length === 1 && providerSources.length === 0;
-  const providerCatalogue = catalogues.length === 0 && providerSources.length === 1;
-  if (manifests.length !== 1 || !(legacyCatalogue || providerCatalogue))
-    throw new Error('Expected one Artificial Analysis model manifest and catalogue.');
-  return { manifest: manifests[0]!, catalogue: catalogues[0], providerSource: providerSources[0] };
+  if (manifests.length !== 1 || providerSources.length !== 1)
+    throw new Error('Expected one Artificial Analysis model manifest and provider listing.');
+  return { manifest: manifests[0]!, providerSource: providerSources[0]! };
 }
 
 async function fetchBytes(url: string, fetcher: typeof fetch) {
@@ -124,28 +112,20 @@ function decodePayload(payload: Buffer, manifest: z.infer<typeof manifestSchema>
  */
 export async function fetchSnapshot(fetcher: typeof fetch = fetch): Promise<BenchmarkSnapshot> {
   const html = (await fetchBytes(upstreamUrl, fetcher)).toString('utf8');
-  const { manifest, catalogue, providerSource } = extractModelManifest(html);
+  const { manifest, providerSource } = extractModelManifest(html);
   const [payload, providerPayload] = await Promise.all([
     fetchBytes(new URL(manifest.path, upstreamUrl).href, fetcher),
-    providerSource
-      ? fetchBytes(new URL(providerSource.manifest.path, upstreamUrl).href, fetcher)
-      : Promise.resolve(null),
+    fetchBytes(new URL(providerSource.manifest.path, upstreamUrl).href, fetcher),
   ]);
   const { models } = z
     .object({ models: z.array(aaModelSchema).nonempty() })
     .parse(decodePayload(payload, manifest));
-  const expected = catalogue?.models.map((model) => model.slug).sort();
-  const actual = models.map((model) => model.slug).sort();
-  if (expected && JSON.stringify(expected) !== JSON.stringify(actual))
-    throw new Error('Artificial Analysis payload does not match the full model catalogue.');
-  if (providerSource && providerPayload) {
-    const providers = z.array(z.object({ modelSlug: text })).nonempty()
-      .parse(decodePayload(providerPayload, providerSource.manifest));
-    const slugs = new Set(actual);
-    // Provider rows cover a subset of models. This checks coverage, not catalogue equality.
-    if ([...providerSource.initialSlugs, ...providers.map((row) => row.modelSlug)].some((slug) => !slugs.has(slug)))
-      throw new Error('Artificial Analysis payload is missing models from the page or provider listing.');
-  }
+  const providers = z.array(z.object({ modelSlug: text })).nonempty()
+    .parse(decodePayload(providerPayload, providerSource.manifest));
+  const slugs = new Set(models.map((model) => model.slug));
+  // Provider rows cover a subset of models. This checks coverage, not catalogue equality.
+  if ([...providerSource.initialSlugs, ...providers.map((row) => row.modelSlug)].some((slug) => !slugs.has(slug)))
+    throw new Error('Artificial Analysis payload is missing models from the page or provider listing.');
   const snapshot = snapshotSchema.parse({
     fetchedAt: new Date().toISOString(),
     source: upstreamUrl,

@@ -1,13 +1,13 @@
-import { useId, useMemo } from 'preact/hooks';
+import { useId } from 'preact/hooks';
 import { memo } from '../preact-lite';
 import { taskCostLabel } from '../pricing-store';
 import { SvgLogo } from '../Logo';
-import { modelColor, modelColorPair, shortName } from '../model-presentation';
-import { formatTick, formatModelValue } from '../formatModel';
+import { modelColor, modelColorPair } from '../model-presentation';
+import { formatTick, formatModelValue, shortName } from '../formatModel';
 import { metrics, type Metric } from '../chart-definitions';
 import type { Settings } from '../state';
 import { pinHandlers, type Interactions } from './interactions';
-import { apiSuffixWidth, barGeometry, captionLines, diagonalCaption, fitDiagonalCaption, type BarGeometry } from './bar-geometry';
+import { apiSuffixWidth, captionLines, diagonalCaption, fitDiagonalCaption, type BarGeometry } from './bar-geometry';
 import type { MeasuredRow } from './scatter-geometry';
 import type { Model } from '../data/schema';
 
@@ -94,18 +94,14 @@ const BarGroup = memo(function BarGroup({
   onTogglePin: (model: MeasuredRow) => void;
 }) {
   const model = group.rows[0]!;
-  const nameLines = useMemo(() => (diagonal ? null : captionLines(shortName(model), group.groupWidth - 6)), [diagonal, model, group.groupWidth]);
+  const nameLines = diagonal ? null : captionLines(shortName(model), group.groupWidth - 6);
   const columnTop = y(Math.max(0, group.maximum));
   const columnBottom = y(Math.min(0, group.minimum));
   // Preserve the proportions of the original 4px corners on a 38px-wide bar.
   const columnRadius = (group.barWidth * 4) / 38;
-  const combinedDividers = useMemo(
-    () =>
-      combined
-        ? [...new Set(group.rows.map((row) => row.value))].filter((value) => y(value) > columnTop && y(value) < columnBottom)
-        : null,
-    [combined, group.rows, y, columnTop, columnBottom],
-  );
+  const combinedDividers = combined
+    ? [...new Set(group.rows.map((row) => row.value))].filter((value) => y(value) > columnTop && y(value) < columnBottom)
+    : null;
 
   // A combined segment under 1px, such as a measured zero, paints last so the next segment can't cover it.
   const sliver = ({ row, baseline }: typeof group.bars[number]) => Math.abs(y(baseline) - y(row.value)) < 1;
@@ -115,8 +111,6 @@ const BarGroup = memo(function BarGroup({
     <g
       data-bar-family={model.family}
       data-bar-active={isActiveFamily ? 'true' : undefined}
-      // Keyboard focus stays fully visible even while another model is pinned.
-      className="[&:has(:focus-visible)]:opacity-100"
       pointerEvents="none"
     >
       {combined && (
@@ -155,8 +149,8 @@ const BarGroup = memo(function BarGroup({
             opacity={activeRowId !== null && activeRowId !== row.id ? 0.65 : 1}
             role="button"
             tabindex={0}
-            className="cursor-pointer focus-visible:opacity-100 focus-visible:[&>rect[data-focus-target]]:stroke-accent focus-visible:[&>rect[data-focus-target]]:stroke-[3] mobile:focus-visible:[outline:none]"
-            aria-label={`${visibleLabel}${row.name}, ${row.effortLabel} reasoning, ${metric === 'cost' ? taskCostLabel(row) : metrics[metric].label} ${metric === 'time' && row.timeEstimate ? 'estimated ' : ''}${formatModelValue(row, metric)}`}
+            className="cursor-pointer focus-visible:opacity-100 focus-visible:[&>rect[data-bar-segment]]:stroke-accent focus-visible:[&>rect[data-bar-segment]]:stroke-[3]"
+            aria-label={`${visibleLabel}${row.name}, ${row.effortLabel} reasoning, ${metric === 'cost' ? taskCostLabel(row) : metrics[metric].label} ${formatModelValue(row, metric)}`}
             aria-pressed={pinnedRowId === row.id}
             onMouseEnter={() => onHover(row)}
             onMouseLeave={() => onHover(null)}
@@ -170,7 +164,6 @@ const BarGroup = memo(function BarGroup({
               <rect x={barX} y={barY <= baseY ? baseY - 24 : baseY} width={group.barWidth} height={24} fill="transparent" pointerEvents="all" />
             )}
             <rect
-              data-focus-target
               data-bar-segment
               pointerEvents="visiblePainted"
               x={barX}
@@ -195,7 +188,6 @@ const BarGroup = memo(function BarGroup({
                 fill={barLabelColor(row, segmentOpacity)}
                 fontSize={12}
                 fontWeight={500}
-                pointerEvents="none"
               >
                 {effortLabel}
               </text>
@@ -284,29 +276,19 @@ const BarGroup = memo(function BarGroup({
 });
 
 export const Bars = memo(function Bars({
-  rows,
   metric,
   settings,
-  width,
-  height,
   interactions,
-  geometry: providedGeometry,
+  geometry,
 }: {
-  rows: MeasuredRow[];
   metric: Metric;
   settings: Settings;
-  width: number;
-  height: number;
   interactions: Interactions;
-  geometry?: BarGeometry;
+  geometry: BarGeometry;
 }) {
   const clipId = useId();
   const combined = settings.grouped && settings.combined;
-  const fallbackGeometry = useMemo(
-    () => (providedGeometry ? null : barGeometry(rows, metric, width, height, settings.grouped, settings.descending ?? false, settings.combined)),
-    [providedGeometry, rows, metric, width, height, settings.grouped, settings.descending, settings.combined],
-  );
-  const { left, right, bottom, y, ticks, positioned, diagonal, diagonalMax } = providedGeometry ?? fallbackGeometry!;
+  const { left, right, bottom, y, ticks, positioned, diagonal, diagonalMax } = geometry;
   const { activeModel, pinned, hover, togglePin } = interactions;
   const activeFamily = activeModel?.family ?? interactions.highlighted;
   const activeValue = activeModel?.[metric];

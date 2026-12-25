@@ -1,5 +1,5 @@
 import { getFamilyIds } from './catalog-store';
-import { defaultSelected } from './model-presentation';
+import { defaultSelected } from './default-selected';
 import { metrics, views, type Metric, type ViewId } from './chart-definitions';
 import { readSubscriptionPlansFromStore, type PricingSettings } from './pricing-store';
 import { effortGroup, efforts } from './data/efforts';
@@ -83,7 +83,7 @@ export function writeSettings(settings: Settings, view: ViewId) {
   if (!sameIds(settings.excluded, defaults.excluded))
     params.set('excluded', settings.excluded.join(','));
   if (settings.pricingMode === 'subscription') params.set('pricing', 'subscription');
-  for (const [provider, plan] of Object.entries(readSubscriptionPlansFromStore(Object.entries(settings.subscriptionPlans).map(([provider, plan]) => `${provider}:${plan}`))).sort(([a], [b]) => a.localeCompare(b)))
+  for (const [provider, plan] of Object.entries(settings.subscriptionPlans).sort(([a], [b]) => a.localeCompare(b)))
     params.append('plan', `${provider}:${plan}`);
   if (settings.countResets) params.set('resets', 'true');
   if (settings.frontier) params.set('frontier', 'true');

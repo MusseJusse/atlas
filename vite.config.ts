@@ -5,7 +5,6 @@ import { benchmarkData } from './scripts/benchmark-data.ts';
 import { firstPaint, jsx } from './scripts/first-paint.ts';
 
 export default defineConfig(async ({ isPreview }) => ({
-  // `react` and `react-dom` are npm aliases of @preact/compat, so the React source runs on Preact.
   // Skip HMR, Tailwind, and prerender plugins during Vitest and `vite preview`, which do not use them.
   plugins: isPreview
     ? []
@@ -18,10 +17,11 @@ export default defineConfig(async ({ isPreview }) => ({
     rolldownOptions: {
       output: {
         codeSplitting: {
+          // Each group also takes everything its files import, so list only the modules that nothing else in it imports.
           groups: [
             {
               name: 'core',
-              test: /(?:rolldown\/runtime|node_modules\/preact|src\/(?:SiteHeader|Brand|Icons|formatModel|formatDate|segments|useHydrated|usePage|preact-lite|default-selected|routes)\.[tj]sx?$)/,
+              test: /src\/(?:SiteHeader|formatModel|formatDate|useHydrated|usePage|preact-lite|lazy)\.[tj]sx?$/,
             },
             {
               name: 'controls',
@@ -29,11 +29,11 @@ export default defineConfig(async ({ isPreview }) => ({
             },
             {
               name: 'benchmarks',
-              test: /(?:virtual:benchmarks-core|src\/(?:Benchmarks|Charts|catalog-store|state|scales|chart-definitions|charts\/(?:Scatter|scatter-geometry|lazy-views))\.[tj]sx?$)/,
+              test: /src\/Benchmarks\.tsx$/,
             },
             {
               name: 'card',
-              test: /src\/charts\/(?:ConfigurationDetails|card-placement|PricingDetails)\.[tj]sx?$/,
+              test: /src\/charts\/(?:ConfigurationDetails|card-placement)\.[tj]sx?$/,
             },
           ],
         },
@@ -56,7 +56,6 @@ export default defineConfig(async ({ isPreview }) => ({
             'src/Charts.test.tsx',
             'src/Efficiency.test.tsx',
             'src/comparison.test.ts',
-            'src/data/speed-endpoints.test.ts',
           ],
         },
       },
@@ -70,7 +69,6 @@ export default defineConfig(async ({ isPreview }) => ({
             'src/Charts.test.tsx',
             'src/Efficiency.test.tsx',
             'src/comparison.test.ts',
-            'src/data/speed-endpoints.test.ts',
           ],
         },
       },

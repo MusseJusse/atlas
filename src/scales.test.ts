@@ -6,7 +6,7 @@ import { models } from './models';
 test('numeric scales preserve D3 coordinates and ticks across the benchmark domains', () => {
   const domains: [number, number][] = [
     [1, 1], [0.9, 1.1], [0.001, 1000000],
-    ...(['cost', 'tokens', 'tokensTotal', 'costTotal', 'speed', 'time'] as const).map((metric): [number, number] => {
+    ...(['cost', 'tokens', 'tokensTotal', 'time'] as const).map((metric): [number, number] => {
       const values = models.flatMap((model) => model[metric] !== null && model[metric]! > 0 ? [model[metric]!] : []);
       return [Math.min(...values) * 0.7, Math.max(...values) * 1.08];
     }),
@@ -35,6 +35,8 @@ test('numeric scales preserve D3 coordinates and ticks across the benchmark doma
 });
 
 test('signed chart scales include zero and keep negative scores within desktop and mobile bounds', () => {
+  // An all-zero plot spans up from the baseline instead of centring its bars.
+  expect(barDomain([0])).toEqual([0, 1]);
   for (const values of [[-88.6, 0, 46.4], [-21.9, -5.5], [0], [], [0, 52.4]]) {
     for (const padding of [0, 0.15]) {
       const domain = barDomain(values, padding);

@@ -2,12 +2,11 @@ import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 import type { ReactNode, RefObject } from 'react';
 import { PricingControls } from './PricingControls';
 import { Selection } from './Selection';
-import { segment, segments } from './segments';
 import type { Settings } from './state';
 import './charts/chart-extras.css';
 
 // The desktop menu and the phone sheet share these, and phones get larger rows.
-export const menuItem = 'inline-flex min-h-10 w-full items-center gap-2.5 rounded-md px-2 text-[13px] text-fg hover:bg-hover phone:min-h-11 phone:text-[15px]';
+const menuItem = 'inline-flex min-h-10 w-full items-center gap-2.5 rounded-md px-2 text-[13px] text-fg hover:bg-hover phone:min-h-11 phone:text-[15px]';
 const menuLabel = 'px-2 pb-1 text-[13px] font-[600] text-fg phone:text-[15px]';
 
 export type ChartOptionsProps = {
@@ -22,7 +21,7 @@ export type ChartOptionsProps = {
 };
 
 /** The chart settings list, shared by the desktop menu and the phone sheet. */
-export function ChartOptionsItems({ settings, update, descending, pricing, scatter, ranking, children }: ChartOptionsProps & {
+function ChartOptionsItems({ settings, update, descending, pricing, scatter, ranking, children }: ChartOptionsProps & {
   /** Extra scatter options, listed above Model table. */
   children?: ReactNode;
 }) {
@@ -63,12 +62,12 @@ export function ChartOptionsItems({ settings, update, descending, pricing, scatt
             <Selection checked={settings.combined} />
             Combine reasoning bars
           </button>}
-          <div className={`${segments} mx-2 mt-2 mb-1 w-[calc(100%-16px)]`} role="group" aria-label={ranking ? 'Ranking order' : 'Bar order'}>
+          <div className="seg-track mx-2 mt-2 mb-1 w-[calc(100%-16px)]" role="group" aria-label={ranking ? 'Ranking order' : 'Bar order'}>
             {/* Re-selecting the current order must not pin it, or lower-is-better charts lose their default. */}
-            <button className={segment} aria-pressed={descending} onClick={() => { if (!descending) update({ descending: true }); }}>
+            <button className="seg-btn" aria-pressed={descending} onClick={() => { if (!descending) update({ descending: true }); }}>
               Highest first
             </button>
-            <button className={segment} aria-pressed={!descending} onClick={() => { if (descending) update({ descending: false }); }}>
+            <button className="seg-btn" aria-pressed={!descending} onClick={() => { if (descending) update({ descending: false }); }}>
               Lowest first
             </button>
           </div>
@@ -99,24 +98,8 @@ export function ChartOptionsPanel({
       element.style.setProperty('--chart-menu-height', `${Math.max(0, next === 'below' ? below : above)}px`);
     };
     fitMenu();
-    const outside = (event: PointerEvent) => {
-      if (event.target instanceof Node && !element.contains(event.target)) element.open = false;
-    };
-    let raf = 0;
-    const onResize = () => {
-      if (raf) return;
-      raf = requestAnimationFrame(() => {
-        raf = 0;
-        fitMenu();
-      });
-    };
-    document.addEventListener('pointerdown', outside);
-    window.addEventListener('resize', onResize, { passive: true });
-    return () => {
-      document.removeEventListener('pointerdown', outside);
-      window.removeEventListener('resize', onResize);
-      if (raf) cancelAnimationFrame(raf);
-    };
+    window.addEventListener('resize', fitMenu);
+    return () => window.removeEventListener('resize', fitMenu);
   }, [menuRef]);
   return (
     <div

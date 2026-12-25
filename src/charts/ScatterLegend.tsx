@@ -46,7 +46,7 @@ export function ScatterLegend({
             <span>Model</span><span>Score</span><span>{metrics[metric].label.replace(' per task', '/task')}</span>
           </div>
           {geometry.labels.map((row) => {
-            const name = row.codingAgent?.configuration ?? shortName(row);
+            const name = shortName(row);
             const value = formatModelValue(row, metric);
             const score = row.score.toFixed(2);
             const fallback = metric === 'cost' && row.taskPricing?.basis === 'api-fallback';

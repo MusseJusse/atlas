@@ -311,19 +311,19 @@ test('saved dark views and back/forward restore chart and filter state', async (
   const vertical = (label: string) => page.locator(`summary[aria-label="Vertical axis: ${label}"]`);
   await expect(vertical('Intelligence index')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Switch to light mode' })).toBeVisible();
-  await expect(page.locator('#model-filters')).toContainText('1 selected');
+  await expect(page.locator('.models-btn-n')).toHaveText('1');
   await expect(page.locator('#intelligence svg[role=group]')).toBeVisible();
   await page.evaluate(() => {
     history.pushState(null, '', '?selected=&chart=cost-task');
     window.dispatchEvent(new PopStateEvent('popstate'));
   });
-  await expect(page.locator('#model-filters')).toContainText('0 selected');
+  await expect(page.locator('.models-btn-n')).toHaveText('0');
   await expect(vertical('Cost per task')).toBeVisible();
   await page.goBack();
-  await expect(page.locator('#model-filters')).toContainText('1 selected');
+  await expect(page.locator('.models-btn-n')).toHaveText('1');
   await expect(vertical('Intelligence index')).toBeVisible();
   await page.goForward();
-  await expect(page.locator('#model-filters')).toContainText('0 selected');
+  await expect(page.locator('.models-btn-n')).toHaveText('0');
   await expect(vertical('Cost per task')).toBeVisible();
 });
 

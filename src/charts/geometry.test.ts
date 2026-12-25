@@ -1,23 +1,18 @@
 import { expect, it } from 'vitest';
 import { models, type Model } from '../models';
-import { speedEndpoints } from '../data/speed-endpoints';
 import { barDomain, linearScale, logScale } from '../scales';
 import { scatterDomain } from '../scatter-data';
-import { barGeometry, combinedBarWidth, measureRows, separateBarWidth, measureScatterRows, rangeGeometry, scatterGeometry, valueLabelWidth } from './geometry';
+import { barGeometry, combinedBarWidth, separateBarWidth, valueLabelWidth } from './bar-geometry';
+import { measureRows, measureScatterRows, scatterGeometry } from './scatter-geometry';
 
 const base: Model = { ...models[0]!, name: 'Model' };
 function model(id: string, family: string, cost: number | null, intelligence = 40): Model {
   return { ...base, id, family, cost, intelligence };
 }
-it('prepares only measured rows, preserving zero, signed scores and estimate provenance', () => {
-  const estimate = {
-    ...speedEndpoints[0]!, time: 39.2,
-    timeEstimate: { baselineModelId: 'gpt-6-1-sol-high', baselineTokens: 13200, baselineFetchedAt: '2026-12-18T00:00:00Z' },
-  };
+it('prepares only measured rows, preserving zero and signed scores', () => {
   const signed = { ...base, intelligence: -88.6 };
   expect(measureRows([model('null', 'a', null), model('free', 'a', 0)], 'cost').map((row) => row.value)).toEqual([0]);
   expect(measureRows([signed], 'intelligence')[0]?.value).toBe(-88.6);
-  expect(measureRows([estimate], 'time')[0]?.timeEstimate).toBe(estimate.timeEstimate);
 });
 
 it.each([false, true])('keeps scatter coordinates, frontier and family paths on their existing scales, linear=%s', (linear) => {
@@ -87,26 +82,14 @@ it('keeps negative bars below zero, reserves label space and avoids overlapping 
   }
   expect(rows).toEqual(original);
 });
-it('preserves phone minimum ordering versus desktop maximum ordering and explicit descending', () => {
+it('orders desktop groups by their maximum and ungrouped bars by value', () => {
   const rows = measureRows([
     model('a-low', 'a', 1), model('a-high', 'a', 100),
     model('b-low', 'b', 2), model('b-high', 'b', 3),
   ], 'cost');
-  expect(rangeGeometry(rows, 'cost', false).groups.map((group) => group.id)).toEqual(['a', 'b']);
   expect(barGeometry(rows, 'cost', 960, 640, true, false).positioned.map((group) => group.id)).toEqual(['b', 'a']);
-  expect(rangeGeometry(rows, 'cost', true).groups.map((group) => group.id)).toEqual(['a', 'b']);
   const ungrouped = barGeometry(rows, 'cost', 960, 640, false, false);
   expect(ungrouped.positioned.map((group) => group.id)).toEqual(['a-low', 'b-low', 'b-high', 'a-high']);
-});
-it('places signed phone ranges within bounds and keeps a zero reference', () => {
-  const rows = measureRows([-88.6, 0, 46.4].map((intelligence, i) => ({ ...base, id: `${i}`, intelligence })), 'intelligence');
-  const geometry = rangeGeometry(rows, 'intelligence', true);
-  expect(geometry.position(0)).toBeGreaterThan(0);
-  expect(geometry.position(0)).toBeLessThan(100);
-  for (const row of rows) {
-    expect(geometry.position(row.value)).toBeGreaterThanOrEqual(0);
-    expect(geometry.position(row.value)).toBeLessThanOrEqual(100);
-  }
 });
 
 it('combines endpoints rather than summing and preserves signed, tied and non-monotonic configurations', () => {

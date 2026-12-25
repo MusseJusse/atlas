@@ -2,40 +2,30 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import './preact-lite';
 import { Search, Settings2 } from './Icons';
 import {
-  getPricingVersion,
-  loadSubscriptions,
   pricingDisclosureFromStore,
-  subscribePricing,
+  pricingStore,
   subscriptionRowsFromStore,
-  usesSubscriptionPricing,
 } from './pricing-store';
 import { Chart } from './Charts';
 import { visibleChartRows } from './chart-rows';
 import type { PickerOpen } from './Sidebar';
 import type { ChartOptionsProps } from './ChartSettingsMenu';
 import { Selection } from './Selection';
-import { ChoiceMenu, type ChoiceOption } from './ChoiceMenu';
+import { ChoiceMenu, useDetailsMenu, type ChoiceOption } from './ChoiceMenu';
 import { useMediaQuery } from './useMediaQuery';
 import {
+  catalogStore,
   fetchedAt,
-  getCatalogVersion,
   paretoFrontier,
-  subscribeCatalog,
   visibleModelsFromStore,
 } from './catalog-store';
-import { metrics, resolveView, scoreLabels, viewDescriptions, views, type ViewId } from './chart-definitions';
+import { metrics, resolveView, viewDescriptions, views, type ViewId } from './chart-definitions';
 import { chartDescending, readSettings, readView, writeSettings, type Settings } from './state';
 import { formatUtcDate } from './formatDate';
 import { SiteHeader } from './SiteHeader';
-import { usePage } from './usePage';
-import { segment, segments } from './segments';
-import {
-  getLoadedChartSettings,
-  getLoadedSidebar,
-  loadChartSettings,
-  loadSidebar,
-  preloadBenchmarkSearch,
-} from './routes';
+import { isSearchShortcut, usePage } from './usePage';
+import { useLateStore, useLazyModule } from './lazy';
+import { chartSettingsModule, preloadBenchmarkSearch, sidebarModule } from './routes';
 
 const scatterViews = views.filter((view) => view.mode === 'scatter');
 const barViews = views.filter((view) => view.mode === 'bars');
@@ -51,9 +41,9 @@ export function Benchmarks() {
   const [settings, setSettings] = useState(() => readSettings(search));
   const [active, setActive] = useState(() => readView(search));
   const [pickerOpen, setPickerOpen] = useState<PickerOpen>(false);
-  const [sidebarMod, setSidebarMod] = useState(getLoadedSidebar);
-  const [catalogVersion, setCatalogVersion] = useState(getCatalogVersion);
-  const [pricingVersion, setPricingVersion] = useState(getPricingVersion);
+  const [sidebarMod, warmSidebar] = useLazyModule(sidebarModule, pickerOpen);
+  const catalog = useLateStore(catalogStore);
+  const subscriptions = useLateStore(pricingStore);
   const keyboardProxy = useRef<HTMLInputElement>(null);
   const [highlighted, setHighlighted] = useState<string | null>(null);
   const phone = useMediaQuery('(max-width: 600px)');
@@ -62,32 +52,19 @@ export function Benchmarks() {
     [],
   );
 
-  useEffect(() => subscribeCatalog(() => setCatalogVersion(getCatalogVersion())), []);
-  useEffect(() => subscribePricing(() => setPricingVersion(getPricingVersion())), []);
-
-  useEffect(() => {
-    if (pickerOpen === false || sidebarMod) return;
-    let activeLoad = true;
-    void loadSidebar().then((mod) => { if (activeLoad) setSidebarMod(mod); });
-    return () => { activeLoad = false; };
-  }, [pickerOpen, sidebarMod]);
-
   useEffect(() => {
     if (settings.pricingMode !== 'subscription') return;
-    void loadSubscriptions();
+    void import('./data/subscriptions');
   }, [settings.pricingMode]);
 
   // Open the model picker with `/` even before the lazy Sidebar chunk has loaded.
-  useEffect(() => {
+  // A layout effect, so a `/` pressed right after Escape still opens it.
+  useLayoutEffect(() => {
     if (pickerOpen !== false && sidebarMod) return;
     function keyboard(event: KeyboardEvent) {
-      const typing =
-        event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement
-        || event.target instanceof HTMLSelectElement || (event.target instanceof HTMLElement && event.target.isContentEditable);
-      const otherDialog = document.querySelector('dialog[open]') !== null;
-      if (event.key === '/' && !typing && !otherDialog && !event.metaKey && !event.ctrlKey && !event.altKey) {
+      if (isSearchShortcut(event)) {
         event.preventDefault();
-        void loadSidebar().then(setSidebarMod);
+        warmSidebar?.();
         setPickerOpen('search');
       }
       if (event.key === 'Escape' && pickerOpen !== false) {
@@ -99,16 +76,18 @@ export function Benchmarks() {
   }, [pickerOpen, sidebarMod]);
 
   const view = views.find((view) => view.id === active) ?? views[0]!;
-  const { scatter, linear, score } = resolveView(view, settings);
-  const subscription = usesSubscriptionPricing(view.id, settings);
+  const { scatter, linear } = resolveView(view, settings);
+  // Subscription estimates apply only to the cost views.
+  const pricing = view.metric === 'cost';
+  const subscription = pricing && settings.pricingMode === 'subscription';
 
   const rows = useMemo(
-    () => visibleModelsFromStore(settings.selected, []),
-    [settings.selected, catalogVersion],
+    () => visibleModelsFromStore(settings.selected),
+    [settings.selected, catalog],
   );
   const pricedRows = useMemo(
     () => subscriptionRowsFromStore(rows, settings),
-    [rows, settings.pricingMode, settings.subscriptionPlans, settings.countResets, pricingVersion],
+    [rows, settings.pricingMode, settings.subscriptionPlans, settings.countResets, subscriptions],
   );
   const chartRows = useMemo(
     () => visibleChartRows(subscription ? pricedRows : rows, view, settings),
@@ -121,19 +100,18 @@ export function Benchmarks() {
   );
   const pricingContext = useMemo(
     () => (subscription ? pricingDisclosureFromStore(plotted, settings.countResets) : undefined),
-    [subscription, plotted, settings.countResets, pricingVersion],
+    [subscription, plotted, settings.countResets, subscriptions],
   );
   // Families the model picker emphasizes. Null when the chart draws no frontier.
   const frontier = useMemo(
     () =>
       scatter && settings.frontier
-        ? new Set(paretoFrontier(plotted, view.metric, (model) => model[score]).map((model) => model.family))
+        ? new Set(paretoFrontier(plotted, view.metric).map((model) => model.family))
         : null,
-    [scatter, settings.frontier, plotted, view.metric, score],
+    [scatter, settings.frontier, plotted, view.metric],
   );
 
   const descending = chartDescending(view.metric, phone, settings.descending);
-  const pricing = view.id === 'cost-intelligence' || view.id === 'cost-task';
   const setLinear = (next: boolean) =>
     update({ linear: next ? [...new Set([...settings.linear, view.id])] : settings.linear.filter((id) => id !== view.id) });
   // A linear scale would plot these, so say why they're missing.
@@ -142,17 +120,13 @@ export function Benchmarks() {
       && visibleChartRows(pricedRows, view, { ...settings, linear: [view.id] }).some((row) => row.cost === 0),
     [subscription, scatter, linear, pricedRows, view, settings],
   );
-  const hasFallback = useMemo(
-    () => !(scatter && settings.frontier) && chartRows.some((row) => row.cost !== null && row.taskPricing?.basis === 'api-fallback'),
-    [scatter, settings.frontier, chartRows],
-  );
+  const hasFallback = plotted.some((row) => row.taskPricing?.basis === 'api-fallback');
 
   // A layout effect, so the URL is saved with the view. Any later and a quick Back or Forward gets overwritten.
   useLayoutEffect(() => {
     const nextUrl = writeSettings(settings, active);
-    const currentUrl = location.search ? `?${location.search.slice(1)}` : '/';
-    if (nextUrl !== currentUrl) history.replaceState(null, '', nextUrl);
-  }, [settings, active, pricingVersion]);
+    if (nextUrl !== (location.search || '/')) history.replaceState(null, '', nextUrl);
+  }, [settings, active]);
   useLayoutEffect(() => {
     let navigation = 0;
     const pop = () => {
@@ -174,7 +148,6 @@ export function Benchmarks() {
     return () => window.removeEventListener('popstate', pop);
   }, []);
 
-  const warmSidebar = !sidebarMod ? () => void loadSidebar().then(setSidebarMod).catch(() => {}) : undefined;
   const SidebarComponent = sidebarMod?.Sidebar;
 
   return (
@@ -193,11 +166,7 @@ export function Benchmarks() {
           onHighlight={setHighlighted}
         />
       ) : (
-        <aside id="model-filters" className="hidden" aria-label="Model filters" role="dialog" aria-modal>
-          <h2>
-            Models <span>{settings.selected.length} selected</span>
-          </h2>
-        </aside>
+        <aside id="model-filters" hidden />
       )}
       <main id="benchmark-workspace" tabIndex={-1} className="ws-main">
         <h1 className="sr-only">Model benchmarks</h1>
@@ -207,11 +176,10 @@ export function Benchmarks() {
             <div className="tb-axes">
               <ChoiceMenu
                 name="Vertical axis"
-                label={scatter ? scoreLabels[score] : metrics[view.metric].label}
+                label={metrics[scatter ? 'intelligence' : view.metric].label}
                 options={verticalOptions}
                 current={scatter ? 'intelligence' : view.id}
                 choose={(id) => { if (!(scatter && id === 'intelligence')) setActive(id); }}
-                side="below"
                 align="start"
               />
               {scatter && <span className="axis-vs" aria-hidden="true">vs</span>}
@@ -221,7 +189,6 @@ export function Benchmarks() {
                 options={horizontalOptions}
                 current={scatter ? view.id : 'models'}
                 choose={(id) => { if (id !== 'models') setActive(id); else if (scatter) setActive('intelligence'); }}
-                side="below"
                 align="end"
               >
                 {scatter ? <span className="choice-lbl">{metrics[view.metric].label}</span> : undefined}
@@ -293,7 +260,7 @@ export function Benchmarks() {
             settings={settings}
             highlighted={highlighted}
           />
-          {!scatter && (
+          {view.mode === 'bars' && (
             <p className="chart-desc">
               {viewDescriptions[view.id]}
               {!subscription && view.metric === 'cost' && ' Costs use API prices.'}
@@ -319,39 +286,13 @@ export function Benchmarks() {
   );
 }
 
-function useChartSettingsMod(enabled: boolean) {
-  const [mod, setMod] = useState(getLoadedChartSettings);
-  useEffect(() => {
-    if (!enabled || mod) return;
-    let active = true;
-    void loadChartSettings().then((loaded) => { if (active) setMod(loaded); });
-    return () => { active = false; };
-  }, [enabled, mod]);
-  const warm = !mod ? () => void loadChartSettings().then(setMod).catch(() => {}) : undefined;
-  return [mod, warm] as const;
-}
-
 /** The chart settings menu above 600px. Phones use ChartSettingsSheet. */
 function ChartOptions(props: Omit<ChartOptionsProps, 'ranking'>) {
-  const menu = useRef<HTMLDetailsElement>(null);
-  const [open, setOpen] = useState(false);
-  const [settingsMod, warm] = useChartSettingsMod(open);
+  const { menu, open, details } = useDetailsMenu();
+  const [settingsMod, warm] = useLazyModule(chartSettingsModule, open);
   const Panel = settingsMod?.ChartOptionsPanel;
   return (
-    <details ref={menu} className="gear-wrap" onToggle={(event) => {
-      setOpen(event.currentTarget.open);
-    }} onClickCapture={(event) => {
-      if (!menu.current?.open && event.target instanceof Element && event.target.closest('summary')) warm?.();
-    }} onBlur={(event) => {
-      const next = event.relatedTarget;
-      if (menu.current?.open && next instanceof Node && !menu.current.contains(next)) menu.current.open = false;
-    }} onKeyDown={(event) => {
-      if (event.key === 'Escape' && menu.current?.open) {
-        menu.current.open = false;
-        menu.current.querySelector('summary')?.focus();
-        event.stopPropagation();
-      }
-    }}>
+    <details {...details} className="gear-wrap">
       <summary
         className="gear-btn"
         aria-label="Chart settings"
@@ -386,9 +327,9 @@ function FrontierToggle({ settings, update, wide = false }: {
 
 function ScaleToggle({ label, linear, setLinear }: { label: string; linear: boolean; setLinear: (linear: boolean) => void }) {
   return (
-    <div className={segments} role="group" aria-label={`${label} axis scale`}>
-      <button className={`${segment} seg-scale`} aria-pressed={linear} onClick={() => setLinear(true)}>Linear</button>
-      <button className={`${segment} seg-scale`} aria-pressed={!linear} onClick={() => setLinear(false)}>Log</button>
+    <div className="seg-track" role="group" aria-label={`${label} axis scale`}>
+      <button className="seg-btn seg-scale" aria-pressed={linear} onClick={() => setLinear(true)}>Linear</button>
+      <button className="seg-btn seg-scale" aria-pressed={!linear} onClick={() => setLinear(false)}>Log</button>
     </div>
   );
 }
@@ -412,7 +353,7 @@ function ChartSettingsSheet({
 }) {
   const button = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
-  const [settingsMod, warm] = useChartSettingsMod(open);
+  const [settingsMod, warm] = useLazyModule(chartSettingsModule, open);
   const Dialog = settingsMod?.ChartSettingsDialog;
   return (
     <>

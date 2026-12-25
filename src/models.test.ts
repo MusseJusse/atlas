@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { barGroups, efforts, families, fetchedAt, models, paretoFrontier, views, visibleModels, type Model } from './models';
-import { defaultSelected } from './model-presentation';
+import { barGroups, efforts, fetchedAt, models, paretoFrontier, views, visibleModels, type Model } from './models';
+import { defaultSelected } from './default-selected';
 import { format, formatModelValue, formatTick } from './formatModel';
 import snapshot from './data/benchmarks.json';
 import { filterReasoning } from './data/efforts';
 import { modelFields } from './data/schema';
 import { chartDescending, readSettings, writeSettings } from './state';
-import { speedEndpoints } from './data/speed-endpoints';
 
 const fixture = (id: string, cost: number | null, intelligence: number | null): Model => ({
   ...models[0]!,
@@ -28,7 +27,6 @@ it('keeps number precision when reusing formatters across chart metrics', () => 
   expect(format(2, 'cost')).toBe('$2.00');
   expect(format(2, 'cost', true)).toBe('$2');
   expect(format(0.000357, 'cost')).toBe('$0.00036');
-  expect(format(1234.5, 'costTotal')).toBe('$1,235');
   expect(format(52.35, 'intelligence')).toBe('52.4');
   expect(format(52.35, 'tokens', true)).toBe('52');
   expect(format(null, 'cost')).toBe('Not measured');
@@ -71,7 +69,7 @@ describe('benchmark comparisons', () => {
     expect(rows.length).toBeGreaterThan(0);
     expect(rows.some((row) => row.effort === 'high' || row.effort === 'none')).toBe(false);
     expect(rows.some((row) => row.effort === 'max')).toBe(true);
-    expect(rows.filter((row) => !row.speedSource).every((row) => defaultSelected.includes(row.family))).toBe(true);
+    expect(rows.every((row) => defaultSelected.includes(row.family))).toBe(true);
   });
   it('keeps max visible only when it is the sole reasoning tier, and files Persistent under Max', () => {
     const row = (family: string, effort: string) => ({ family, effort });
@@ -106,36 +104,6 @@ describe('benchmark comparisons', () => {
     ];
     expect(paretoFrontier(rows, 'speed').map((row) => row.id)).toEqual(['fast-tie', 'smart']);
   });
-  it('keeps the endpoint separate from standard models and unmeasured charts', () => {
-    const [endpoint] = speedEndpoints;
-    const rows = visibleModels([endpoint.parentFamily], ['none', 'max']);
-    expect(rows).toContainEqual(endpoint);
-    const standardRows = rows.filter((row) => row.family === endpoint.parentFamily);
-    expect(standardRows.length).toBeGreaterThan(0);
-    expect(standardRows.every((row) => row.effort !== 'max')).toBe(true);
-    const groups = barGroups(rows, 'speed', true, true);
-    expect(groups[0]?.id).toBe(endpoint.family);
-    expect(groups[0]?.rows).toEqual([endpoint]);
-    for (const view of views.filter((view) => view.metric !== 'time')) {
-      expect(barGroups([endpoint], view.metric, true, true)).toEqual([]);
-    }
-    expect(paretoFrontier([endpoint], 'speed')).toEqual([]);
-  });
-  it('uses one Sol picker entry to enable and disable both standard and Ultrafast bars', () => {
-    const [endpoint] = speedEndpoints;
-    expect(families.filter(({ family }) => family === endpoint.parentFamily)).toHaveLength(1);
-    expect(families.some(({ family }) => family === endpoint.family)).toBe(false);
-    const enabledSelection = [...defaultSelected, endpoint.parentFamily];
-    const disabled = enabledSelection.filter((family) => family !== endpoint.parentFamily);
-    const url = writeSettings({ ...readSettings(''), selected: disabled }, 'time-task');
-    expect(visibleModels(readSettings(url).selected, []).some(
-      (row) => row.family === endpoint.parentFamily || row.family === endpoint.family,
-    )).toBe(false);
-    const enabled = visibleModels(enabledSelection, ['none', 'max']);
-    expect(enabled.some((row) => row.family === endpoint.parentFamily)).toBe(true);
-    expect(enabled).toContainEqual(endpoint);
-    expect(barGroups(enabled, 'speed', true, false).at(-1)?.id).toBe(endpoint.family);
-  });
 });
 
 it('rounds before choosing a compact unit', () => {
@@ -144,7 +112,7 @@ it('rounds before choosing a compact unit', () => {
 });
 
 describe('chart ordering', () => {
-  it.each(['cost', 'costTotal', 'tokens', 'tokensTotal', 'time'] as const)(
+  it.each(['cost', 'tokens', 'tokensTotal', 'time'] as const)(
     'sorts overlapping mobile %s ranges by their lowest measured value',
     (metric) => {
       const rows = [
@@ -168,7 +136,6 @@ describe('chart ordering', () => {
 
   it.each([
     ['cost', ['low', 'high']],
-    ['costTotal', ['low', 'high']],
     ['tokens', ['low', 'high']],
     ['tokensTotal', ['low', 'high']],
     ['time', ['low', 'high']],

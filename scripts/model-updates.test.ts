@@ -1,12 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import original from '../src/data/benchmarks.json';
-import {
-  compareSnapshots,
-  extractModelManifest,
-  fetchSnapshot,
-  snapshotSchema,
-  type BenchmarkSnapshot,
-} from './model-updates';
+import { snapshotSchema, type BenchmarkSnapshot } from '../src/data/schema';
+import { compareSnapshots, extractModelManifest, fetchSnapshot } from './model-updates';
 import { aaModels, manifest, sourceFixture, sourceResponse } from './fixtures/aa-source';
 
 const checkedAt = '2026-10-18T02:23:00.000Z';
@@ -144,14 +139,6 @@ describe('direct Artificial Analysis import', () => {
     });
   });
 
-  it('drops retired fields from old captures', () => {
-    const old = fixture();
-    const models = snapshotSchema.parse({
-      ...old, models: old.models.map((model) => ({ ...model, omniscience: -5.3, terminalBench40: 0.5 })),
-    }).models;
-    expect(models).toEqual(old.models);
-  });
-
   it('reads split Flight records and ignores unrelated scripts without executing code', () => {
     const { html } = sourceResponse(aaModels);
     expect(extractModelManifest(`<script>throw new Error('must not run')</script>${html}`).manifest)
@@ -162,14 +149,18 @@ describe('direct Artificial Analysis import', () => {
       .toThrow();
   });
 
-  it('rejects HTTP errors, truncated payloads, incomplete catalogues, and invalid measurements', async () => {
+  it('rejects HTTP errors, truncated or empty payloads, and invalid measurements', async () => {
     await expect(fetchSnapshot(vi.fn<typeof fetch>().mockResolvedValue(new Response('', { status: 503 }))))
       .rejects.toThrow('503');
-    for (const rows of [aaModels.slice(0, 1), [{ ...aaModels[0], price1mInputTokens: -1 }], []]) {
-      const { html, payload } = sourceResponse(rows);
+    for (const [rows, message] of [
+      [[{ ...aaModels[0], price1mInputTokens: -1 }], 'price1mInputTokens'],
+      [[], 'too_small'],
+    ] as const) {
+      const { html, payload, providerPayload } = sourceResponse(rows);
       const fetcher = vi.fn<typeof fetch>()
-        .mockResolvedValueOnce(new Response(html)).mockResolvedValueOnce(new Response(payload));
-      await expect(fetchSnapshot(fetcher)).rejects.toThrow();
+        .mockResolvedValueOnce(new Response(html)).mockResolvedValueOnce(new Response(payload))
+        .mockResolvedValueOnce(new Response(providerPayload));
+      await expect(fetchSnapshot(fetcher)).rejects.toThrow(message);
     }
     const { html, payload } = sourceResponse(aaModels);
     const fetcher = vi.fn<typeof fetch>()
@@ -182,21 +173,20 @@ describe('direct Artificial Analysis import', () => {
 });
 
 
-it('validates the current provider wrapper and refuses a model payload missing listed configurations', async () => {
-  const rows = aaModels.map(({ intelligenceIndexEvaluations, terminalBench40, frontierCode20, ...model }) => model);
-  const current = sourceResponse(rows, rows.map((model) => model.slug), true);
+it('validates the provider wrapper and refuses a model payload missing listed configurations', async () => {
+  const current = sourceResponse(aaModels, aaModels.map((model) => model.slug));
   const fetcher = vi.fn<typeof fetch>()
     .mockResolvedValueOnce(new Response(current.html))
     .mockResolvedValueOnce(new Response(current.payload))
     .mockResolvedValueOnce(new Response(current.providerPayload));
-  expect((await fetchSnapshot(fetcher)).models).toHaveLength(rows.length);
-  const incomplete = sourceResponse(rows.slice(0, 1), rows.map((model) => model.slug), true);
+  expect((await fetchSnapshot(fetcher)).models).toHaveLength(aaModels.length);
+  const incomplete = sourceResponse(aaModels.slice(0, 1), aaModels.map((model) => model.slug));
   await expect(fetchSnapshot(vi.fn<typeof fetch>()
     .mockResolvedValueOnce(new Response(incomplete.html))
     .mockResolvedValueOnce(new Response(incomplete.payload))
     .mockResolvedValueOnce(new Response(incomplete.providerPayload))))
     .rejects.toThrow('missing models from the page or provider listing');
-  const unknownProvider = sourceResponse(rows, ['unknown-provider-model'], true);
+  const unknownProvider = sourceResponse(aaModels, ['unknown-provider-model']);
   await expect(fetchSnapshot(vi.fn<typeof fetch>()
     .mockResolvedValueOnce(new Response(current.html))
     .mockResolvedValueOnce(new Response(current.payload))

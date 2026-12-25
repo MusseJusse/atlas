@@ -11,14 +11,9 @@
   --color-line-2: var(--line-2);
   --color-surface: var(--surface);
   --color-accent: var(--accent);
-  --color-surface-2: var(--surface-2);
   --color-track: var(--track);
   --color-thumb: var(--thumb);
   --color-control-border: var(--control-border);
-  --color-positive: var(--positive);
-  --color-positive-soft: var(--positive-soft);
-  --color-negative: var(--negative);
-  --color-negative-soft: var(--negative-soft);
   --font-sans: var(--ui-font);
 }
 
@@ -39,12 +34,7 @@
 }
 
 /* Workspace breakpoints, including short desktop windows. */
-@custom-variant wide (@media (width >= 1600px));
 @custom-variant short (@media (width > 900px) and (height <= 740px));
 @custom-variant compact (@media (width <= 1150px));
 @custom-variant mobile (@media (width <= 900px));
 @custom-variant phone (@media (width <= 600px));
-/* Declared after phone so its overrides win on the narrowest phones. */
-@custom-variant narrow (@media (width < 360px));
-/* Phone scatter plots are the viewport less 32px, so this matches the 480px plot width that swaps labels for a legend. */
-@custom-variant plot-mobile (@media (width < 512px));

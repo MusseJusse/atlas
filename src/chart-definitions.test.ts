@@ -5,7 +5,7 @@ import { readSettings, readView, writeSettings } from './state';
 it.each(views)('preserves the $id URL and chart mode', (view) => {
   const url = writeSettings(readSettings(''), view.id);
   expect(readView(url)).toBe(view.id);
-  expect(resolveView(view, readSettings(url))).toEqual({ scatter: view.mode === 'scatter', linear: false, score: 'intelligence' });
+  expect(resolveView(view, readSettings(url))).toEqual({ scatter: view.mode === 'scatter', linear: false });
 });
 
 it('resolves the scale by view even when a scatter and a bar chart share a metric', () => {

@@ -5,18 +5,17 @@ import { ChevronDown } from '../Icons';
 import './chart-extras.css';
 import { Logo } from '../Logo';
 import { barGroups } from './bar-groups';
-import { modelColor, shortName } from '../model-presentation';
-import { format, formatTick, formatModelValue } from '../formatModel';
+import { modelColor } from '../model-presentation';
+import { format, formatTick, formatModelValue, shortName } from '../formatModel';
 import { metrics, type Metric } from '../chart-definitions';
-import { barDomain, linearScale, logScale } from '../scales';
+import { barDomain, durationTicks, linearScale } from '../scales';
 import { ConfigurationDetails } from './ConfigurationDetails';
-import { spacedAxisTicks, type MeasuredRow } from './geometry';
-import { overlappingConfigurations, durationTicks } from './ranking-geometry';
+import { spacedAxisTicks, type MeasuredRow } from './scatter-geometry';
+import { overlappingConfigurations } from './ranking-geometry';
 import type { Interactions } from './interactions';
 
 type PreparedRankingGroup = {
   id: string;
-  family: string;
   minimum: number;
   maximum: number;
   rows: MeasuredRow[];
@@ -32,12 +31,10 @@ const RankingRow = memo(function RankingRow({
   metric,
   grouped,
   descending,
-  logarithmic,
   ticks,
   position,
   open,
   highlighted,
-  pinnedId,
   selectedModel,
   rootRef,
   onToggleExpand,
@@ -49,12 +46,10 @@ const RankingRow = memo(function RankingRow({
   metric: Metric;
   grouped: boolean;
   descending: boolean;
-  logarithmic: boolean;
   ticks: number[];
   position: (value: number) => number;
   open: boolean;
   highlighted: boolean;
-  pinnedId: string | null;
   selectedModel: MeasuredRow | null;
   rootRef: RefObject<HTMLDivElement | null>;
   onToggleExpand: (groupId: string, button: HTMLButtonElement) => void;
@@ -62,20 +57,19 @@ const RankingRow = memo(function RankingRow({
   onTogglePin: (model: MeasuredRow) => void;
 }) {
   const { best, configurations, overlapCount, orderedDots } = group;
-  const zero = logarithmic ? 0 : position(0);
+  const zero = position(0);
   const endpoint = position(best.value);
 
   return (
     <div className="ranking-model" style={{ '--model-color': modelColor(best) } as CSSProperties}>
       <button
         className="ranking-row ranking-grid"
-        aria-label={`${best.name}, rank ${index + 1}, ${metrics[metric].label}. ${descending ? 'Highest' : 'Lowest'} ${metric === 'time' && best.timeEstimate ? 'estimated ' : ''}${formatModelValue(best, metric)}. ${group.rows.length} ${group.rows.length === 1 ? 'configuration' : 'configurations'}, range ${format(group.minimum, metric)} to ${format(group.maximum, metric)}. ${overlapCount > 1 ? `${overlapCount} configurations overlap visually. ` : ''}${open ? 'Hide' : 'Show'} configurations.`}
+        aria-label={`${best.name}, rank ${index + 1}, ${metrics[metric].label}. ${descending ? 'Highest' : 'Lowest'} ${formatModelValue(best, metric)}. ${group.rows.length} ${group.rows.length === 1 ? 'configuration' : 'configurations'}, range ${format(group.minimum, metric)} to ${format(group.maximum, metric)}. ${overlapCount > 1 ? `${overlapCount} configurations overlap visually. ` : ''}${open ? 'Hide' : 'Show'} configurations.`}
         data-highlighted={highlighted || undefined}
         onPointerEnter={(event) => { if (event.pointerType !== 'touch') onHighlight(best.family); }}
         onPointerLeave={(event) => { if (event.pointerType !== 'touch') onHighlight(null); }}
         onFocus={() => onHighlight(best.family)}
         onBlur={() => onHighlight(null)}
-        data-best-value={best.value}
         aria-expanded={open}
         aria-controls={`ranking-${metric}-${group.id}`}
         onClick={(event) => onToggleExpand(group.id, event.currentTarget)}
@@ -85,9 +79,7 @@ const RankingRow = memo(function RankingRow({
           <Logo model={best} size={19} />
           <span>
             {shortName(best)}
-            {metric === 'time' && best.timeEstimate ? (
-              <small>Estimated time</small>
-            ) : grouped ? (
+            {grouped ? (
               <small>{group.rows.length} {group.rows.length === 1 ? 'configuration' : 'configurations'}</small>
             ) : (
               <small>{lineStart(best.effortLabel)}</small>
@@ -106,7 +98,7 @@ const RankingRow = memo(function RankingRow({
             <b>{formatModelValue(best, metric)}</b>
             {overlapCount > 1 && <small title="Show configurations to compare exact values.">{overlapCount} levels overlap</small>}
           </span>
-          <ChevronDown data-expand-indicator size={14} aria-hidden="true" style={{ transform: open ? 'rotate(180deg)' : undefined }} />
+          <ChevronDown size={14} aria-hidden="true" style={{ transform: open ? 'rotate(180deg)' : undefined }} />
         </span>
       </button>
       {open && (
@@ -115,9 +107,9 @@ const RankingRow = memo(function RankingRow({
             {configurations.map((row) => (
               <button
                 key={row.id}
-                aria-pressed={pinnedId === row.id}
+                aria-pressed={selectedModel?.id === row.id}
                 onClick={(event) => {
-                  const pinning = pinnedId !== row.id;
+                  const pinning = selectedModel?.id !== row.id;
                   // Keyboard activation has no pointer detail; its focus moves into the inspector, and closing returns it here.
                   const keyboard = event.detail === 0;
                   onTogglePin(row);
@@ -128,7 +120,7 @@ const RankingRow = memo(function RankingRow({
                   });
                 }}
               >
-                <span>{row.codingAgent?.configuration ?? lineStart(row.effortLabel)}</span>
+                <span>{lineStart(row.effortLabel)}</span>
                 <b>{formatModelValue(row, metric)}</b>
               </button>
             ))}
@@ -153,8 +145,8 @@ const RankingRow = memo(function RankingRow({
 });
 
 /** One shared scale, one row per model, and every measured reasoning configuration. */
-export const Ranking = memo(function Ranking({ rows, metric, grouped, descending, interactions, logarithmic }: {
-  rows: MeasuredRow[]; metric: Metric; grouped: boolean; descending: boolean; interactions: Interactions; logarithmic: boolean;
+export const Ranking = memo(function Ranking({ rows, metric, grouped, descending, interactions }: {
+  rows: MeasuredRow[]; metric: Metric; grouped: boolean; descending: boolean; interactions: Interactions;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -181,31 +173,19 @@ export const Ranking = memo(function Ranking({ rows, metric, grouped, descending
   const { groups, position, ticks } = useMemo(() => {
     const rawGroups = barGroups(rows, metric, grouped, descending, descending ? 'maximum' : 'minimum');
     const values = rows.map((row) => row.value);
-    const domain = logarithmic ? [Math.min(...values) / 1.3, Math.max(...values) * 1.1] as const : barDomain(values, 0.05);
-    const scale = logarithmic ? logScale(domain, [0, 100]) : linearScale(domain, [0, 100], { nice: true });
-    const candidates = metric === 'time' ? durationTicks(domain[1]) : logarithmic
-      ? scale.ticks(4).filter((value) => Math.abs(Math.log10(value) - Math.round(Math.log10(value))) < 0.001)
-      : scale.ticks(4);
-    const ticks = spacedAxisTicks(candidates.length > 1 ? candidates : scale.ticks(4), (value) => scale(value) * plotWidth / 100, metric).map((tick) => tick.value);
+    const domain = barDomain(values, 0.05);
+    const scale = linearScale(domain, [0, 100], { nice: true });
+    const candidates = metric === 'time' ? durationTicks(domain[1]) : scale.ticks(4);
+    const ticks = spacedAxisTicks(candidates.length > 1 ? candidates : scale.ticks(4), (value) => scale(value) * plotWidth / 100, metric);
     const groups: PreparedRankingGroup[] = rawGroups.map((group) => {
       const configurations = group.rows.toSorted((a, b) => (a.value - b.value) * (descending ? -1 : 1));
       const best = configurations[0]!;
       const overlapCount = overlappingConfigurations(group.rows.map((row) => ({ id: row.id, x: scale(row.value) * plotWidth / 100 })));
       const orderedDots = [...group.rows.filter((row) => row.id !== best.id), best];
-      return {
-        id: group.id,
-        family: best.family,
-        minimum: group.minimum,
-        maximum: group.maximum,
-        rows: group.rows,
-        configurations,
-        best,
-        overlapCount,
-        orderedDots,
-      };
+      return { ...group, configurations, best, overlapCount, orderedDots };
     });
     return { groups, position: scale, ticks };
-  }, [rows, metric, grouped, descending, logarithmic, plotWidth]);
+  }, [rows, metric, grouped, descending, plotWidth]);
 
   const handleToggleExpand = useCallback((groupId: string, button: HTMLButtonElement) => {
     setExpanded((current) => {
@@ -226,14 +206,11 @@ export const Ranking = memo(function Ranking({ rows, metric, grouped, descending
         <span><svg aria-hidden="true" width="32" height="16" viewBox="0 0 32 16"><path d="M5 8h22" stroke="currentColor" strokeWidth="2" /><circle cx="5" cy="8" r="3" fill="var(--panel)" stroke="currentColor" strokeWidth="2" /><circle cx="27" cy="8" r="3" fill="var(--panel)" stroke="currentColor" strokeWidth="2" /></svg>Reasoning range</span>
       </div>
       <div className="ranking-axis ranking-grid" aria-hidden="true">
-        <span>Model</span>
         <span className="ranking-ticks">{ticks.map((tick) => <span key={tick} style={{ left: `${position(tick)}%` }}>{formatTick(tick, metric)}</span>)}</span>
-        <span className="text-right">{descending ? 'Highest' : 'Lowest'}</span>
       </div>
       <div className="ranking-rows">
         {groups.map((group, index) => {
           const isOpen = expanded === group.id;
-          const pinnedInGroup = isOpen && pinnedId && group.rows.some((row) => row.id === pinnedId) ? interactions.activeModel as MeasuredRow | null : null;
           return (
             <RankingRow
               key={group.id}
@@ -242,13 +219,11 @@ export const Ranking = memo(function Ranking({ rows, metric, grouped, descending
               metric={metric}
               grouped={grouped}
               descending={descending}
-              logarithmic={logarithmic}
               ticks={ticks}
               position={position}
               open={isOpen}
-              highlighted={interactions.highlighted === group.family}
-              pinnedId={isOpen ? pinnedId : null}
-              selectedModel={pinnedInGroup}
+              highlighted={interactions.highlighted === group.best.family}
+              selectedModel={(isOpen && group.rows.find((row) => row.id === pinnedId)) || null}
               rootRef={root}
               onToggleExpand={handleToggleExpand}
               onHighlight={interactions.highlight}

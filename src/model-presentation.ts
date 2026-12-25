@@ -1,8 +1,6 @@
 import type { Model } from './data/schema.ts';
 import { defaultSelected } from './default-selected.ts';
 
-export { defaultSelected };
-
 export const frontierFamilies = defaultSelected;
 export const notableFamilies = [
   'grok-4-7',
@@ -49,16 +47,13 @@ export function modelColor(model: Model) {
   const [light, dark] = modelColorPair(model);
   return `light-dark(${light}, ${dark})`;
 }
-export { shortName } from './formatModel.ts';
 
 const compactToken = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, '');
 
 /** Match a model's name or lab, with or without spaces and punctuation, for the model picker and Compare. */
 export function matchesSearch(model: Model, query: string) {
-  const trimmed = query.trim().toLowerCase();
-  if (!trimmed) return true;
-  const haystack = `${model.name} ${model.labName}`;
-  if (haystack.toLowerCase().includes(trimmed)) return true;
-  const compactQuery = compactToken(trimmed);
-  return compactQuery.length > 0 && compactToken(haystack).includes(compactQuery);
+  if (!query.trim()) return true;
+  const compactQuery = compactToken(query);
+  // A query without any a-z or 0-9 compacts to nothing, which would match every model.
+  return compactQuery !== '' && compactToken(`${model.name} ${model.labName}`).includes(compactQuery);
 }

@@ -35,16 +35,16 @@ export function SiteHeader({
               href={section.href}
               className="nav-link"
               aria-current={section.id === current ? 'page' : undefined}
-              onPointerEnter={section.id !== current ? () => preloadSection(section.href) : undefined}
-              onFocus={section.id !== current ? () => preloadSection(section.href) : undefined}
-              onTouchStart={section.id !== current ? () => preloadSection(section.href) : undefined}
+              onPointerEnter={() => preloadSection(section.href)}
+              onFocus={() => preloadSection(section.href)}
+              onTouchStart={() => preloadSection(section.href)}
             >
               {section.label}
             </a>
           ),
         )}
       </nav>
-      <ThemeToggle className="theme-btn" showTitle />
+      <ThemeToggle />
     </header>
   );
 }

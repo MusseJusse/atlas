@@ -5,28 +5,25 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 4387 --strictPort",
-    "build": "node --experimental-strip-types scripts/verify.ts --build",
+    "build": "node scripts/verify.ts --build",
     "preview": "vite preview --host 127.0.0.1 --port 4387 --strictPort",
     "test": "vitest run",
     "check": "tsc -b",
-    "verify": "node --experimental-strip-types scripts/verify.ts",
-    "verify:all": "node --experimental-strip-types scripts/verify.ts --browser",
-    "data:refresh": "node --experimental-strip-types scripts/refresh-benchmarks.ts",
+    "verify": "node scripts/verify.ts",
+    "verify:all": "node scripts/verify.ts --browser",
+    "data:refresh": "node scripts/refresh-benchmarks.ts",
     "data:check": "pnpm data:refresh --check",
-    "data:sync": "node --experimental-strip-types scripts/sync-data.ts",
+    "data:sync": "node scripts/sync-data.ts",
     "local:start": "zsh scripts/local-service.sh start",
     "local:stop": "zsh scripts/local-service.sh stop",
     "local:status": "zsh scripts/local-service.sh status",
-    "data:recover": "node --experimental-strip-types scripts/recover-benchmarks.ts",
-    "test:browser": "node --experimental-strip-types scripts/playwright-runner.ts",
-    "inspect": "node --experimental-strip-types scripts/inspect-ui.ts",
-    "browser:stop": "node --experimental-strip-types scripts/browser-server.ts stop"
+    "test:browser": "node scripts/playwright-runner.ts",
+    "inspect": "node scripts/inspect-ui.ts",
+    "browser:stop": "node scripts/browser-server.ts stop"
   },
   "packageManager": "pnpm@12.4.1",
   "dependencies": {
-    "preact": "^11.2.0",
-    "react": "npm:@preact/compat@^18.3.2",
-    "react-dom": "npm:@preact/compat@^18.3.2"
+    "preact": "^11.2.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.64.1",
@@ -35,7 +32,6 @@
     "@types/d3-scale": "^4.0.9",
     "@types/node": "^26.6.5",
     "@types/react": "^19.3.0",
-    "@types/react-dom": "^19.3.0",
     "d3-scale": "^4.0.2",
     "preact-render-to-string": "^6.8.3",
     "tailwindcss": "^4.3.3",
