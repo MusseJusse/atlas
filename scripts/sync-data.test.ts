@@ -93,7 +93,7 @@ async function fixture() {
     if (args[1] === 'list') {
       if (request)
         request.headRefOid = await git('--git-dir', remote, 'rev-parse', `refs/heads/${request.headRefName}`);
-      return JSON.stringify(request ? [request] : []);
+      return JSON.stringify(request ? [{ ...request, isCrossRepository: false }] : []);
     }
     if (args[1] === 'create') {
       const branch = args[args.indexOf('--head') + 1]!;
@@ -221,6 +221,15 @@ it.concurrent('does not push or open a PR if validation fails, and cleans up its
   );
   expect(test.calls.some(([command, args]) => command === 'gh' && args[1] === 'create')).toBe(false);
   await test.expectCallerUntouched();
+});
+
+it.concurrent('ignores a fork PR that uses a sync branch name', async () => {
+  const test = await fixture();
+  test.next[0]!.release.name = 'First update';
+  const fork = { url: 'https://github.com/example/benchmarks/pull/2', headRefName: 'data/model-sync-deadbeef', headRefOid: 'a'.repeat(40), isCrossRepository: true };
+  const run: CommandRunner = (command, args, cwd, inherit) =>
+    command === 'gh' && args[1] === 'list' ? JSON.stringify([fork]) : test.run(command, args, cwd, inherit);
+  expect(await syncData({ ...test, run })).toBe(test.url);
 });
 
 it.concurrent('refuses to overwrite a sync branch if another push arrives during validation', async () => {

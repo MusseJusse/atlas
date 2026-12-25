@@ -19,6 +19,7 @@ const pullRequestsSchema = z.array(
     url: z.url(),
     headRefName: z.string(),
     headRefOid: z.string().regex(/^[a-f0-9]{40}$/),
+    isCrossRepository: z.boolean(),
   }),
 );
 
@@ -124,13 +125,14 @@ export async function syncData({
               '--limit',
               '100',
               '--json',
-              'url,headRefName,headRefOid',
+              'url,headRefName,headRefOid,isCrossRepository',
             ],
             root,
           ),
         ),
       )
-      .filter((pr) => syncBranch.test(pr.headRefName));
+      // Anyone can open a fork PR with a matching branch name.
+      .filter((pr) => !pr.isCrossRepository && syncBranch.test(pr.headRefName));
     if (requests.length > 1)
       throw new Error('Multiple data sync PRs are open. Close the extras before syncing.');
     const existing = requests[0];
