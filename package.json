@@ -16,7 +16,7 @@
     "local:stop": "zsh scripts/local-service.sh stop",
     "local:status": "zsh scripts/local-service.sh status",
     "data:recover": "node --experimental-strip-types scripts/recover-benchmarks.ts",
-    "test:browser": "playwright test",
+    "test:browser": "node --experimental-strip-types scripts/playwright-runner.ts",
     "inspect": "node --experimental-strip-types scripts/inspect-ui.ts",
     "browser:stop": "node --experimental-strip-types scripts/browser-server.ts stop"
   },
