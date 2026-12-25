@@ -8,6 +8,7 @@ let benchmarksComponent: ComponentType | null = null;
 let changelogComponent: ComponentType | null = null;
 let efficiencyComponent: ComponentType | null = null;
 let compareComponent: ComponentType | null = null;
+let openModelsComponent: ComponentType | null = null;
 let sidebarModule: typeof import('./Sidebar') | null = null;
 let chartSettingsModule: typeof import('./ChartSettingsMenu') | null = null;
 
@@ -15,6 +16,7 @@ let benchmarksPromise: Promise<{ Benchmarks: ComponentType }> | null = null;
 let changelogPromise: Promise<{ Changelog: ComponentType }> | null = null;
 let efficiencyPromise: Promise<{ Efficiency: ComponentType }> | null = null;
 let comparePromise: Promise<{ Compare: ComponentType }> | null = null;
+let openModelsPromise: Promise<{ OpenModels: ComponentType }> | null = null;
 let sidebarPromise: Promise<typeof import('./Sidebar')> | null = null;
 let chartSettingsPromise: Promise<typeof import('./ChartSettingsMenu')> | null = null;
 
@@ -82,6 +84,22 @@ export const loadCompare = () => {
   return comparePromise;
 };
 
+export const loadOpenModels = () => {
+  if (!openModelsPromise) {
+    openModelsPromise = import('./OpenModels').then(
+      (mod) => {
+        openModelsComponent = mod.OpenModels;
+        return mod;
+      },
+      (error) => {
+        openModelsPromise = null;
+        throw error;
+      },
+    );
+  }
+  return openModelsPromise;
+};
+
 export const loadSidebar = () => {
   if (sidebarModule) return Promise.resolve(sidebarModule);
   if (!sidebarPromise) {
@@ -128,6 +146,7 @@ export function getLoadedPage(page: string | null): ComponentType | null {
   if (page === 'changelog') return changelogComponent;
   if (page === 'efficiency') return efficiencyComponent;
   if (page === 'compare') return compareComponent;
+  if (page === 'open-models') return openModelsComponent;
   return benchmarksComponent;
 }
 
@@ -156,6 +175,7 @@ export function preloadPage(page: string | null, search = ''): Promise<unknown> 
   if (page === 'changelog') return changelogComponent ? null : loadChangelog();
   if (page === 'efficiency') return efficiencyComponent ? null : loadEfficiency();
   if (page === 'compare') return compareComponent ? null : loadCompare();
+  if (page === 'open-models') return openModelsComponent ? null : loadOpenModels();
   const tasks: Promise<unknown>[] = [];
   if (!benchmarksComponent) tasks.push(loadBenchmarks());
   const searchPreload = preloadBenchmarkSearch(search);
@@ -168,4 +188,5 @@ export function preloadSection(href: string) {
   else if (href === '?page=changelog') void loadChangelog().catch(() => {});
   else if (href === '?page=efficiency') void loadEfficiency().catch(() => {});
   else if (href === '?page=compare') void loadCompare().catch(() => {});
+  else if (href === '?page=open-models') void loadOpenModels().catch(() => {});
 }

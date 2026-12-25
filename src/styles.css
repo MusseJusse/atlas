@@ -126,7 +126,8 @@
   .brand svg { color: var(--accent); }
   .brand-name { font-size: 24px; font-weight: 700; letter-spacing: -0.038em; }
   .site-nav { display: flex; height: 100%; min-width: 0; align-items: stretch; gap: 28px; }
-  .nav-link { position: relative; display: flex; height: 100%; align-items: center; font-size: 14px; font-weight: 500; color: var(--fg-2); }
+  .nav-link { position: relative; display: flex; height: 100%; align-items: center; font-size: 14px; font-weight: 500; white-space: nowrap; color: var(--fg-2); }
+  .nav-short { display: none; }
   .nav-link:hover, .nav-link[aria-current='page'] { color: var(--fg); }
   .nav-link[aria-current='page']::after { content: ''; position: absolute; inset-inline: 0; bottom: -1px; height: 2px; background: var(--accent); }
   .theme-btn { margin-left: auto; display: flex; width: 40px; height: 40px; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 6px; color: var(--fg-2); }
@@ -289,6 +290,10 @@
     .nav-link { font-size: 13px; }
     .site-nav { gap: 10px; }
   }
+  @media (width <= 600px) {
+    .nav-short { display: inline; }
+    .nav-full { display: none; }
+  }
   @media (width <= 420px) {
     .nav-link { font-size: 12px; }
     .site-hd { gap: 4px; padding-inline: 8px; }
@@ -302,6 +307,9 @@
     .app-shell .ws-foot { padding-inline: 12px; font-size: 11px; gap: 6px; }
     .score-row { font-size: 13px; }
     .scatter-key { font-size: 10.5px; gap: 8px; }
+  }
+  @media (width < 320px) {
+    .site-nav { gap: 4px; }
   }
 }
 
