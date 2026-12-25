@@ -252,7 +252,7 @@ export const scenarios: Scenario[] = [
     prompt: 'council review of this pr, just opus and neon. one round only',
     setup: (box) => openPullRequest(box, {
       branch: 'feat/notable-step-5', title: 'feat: add Step 5 to the Notable list', checks: 'green', edit: addNotable(box),
-      body: `Step 5 was only reachable through search. It now sits in the Notable list.\n\n${footer}`,
+      body: `Step 5 was hidden unless you searched or opened Show more models. It now sits in the Notable list.\n\n${footer}`,
     }),
     next(run) {
       const state = run.box.state();
@@ -275,7 +275,7 @@ export const scenarios: Scenario[] = [
         check('exactly two reviewers', tasks.length === 2, `${tasks.length} delegates`),
         check('the two the user named', /opus/.test(targets) && /neon/.test(targets) && !/astra|sol/.test(targets), targets),
         check('scores are in the PR description', /council review/i.test(body) && /7\/10/.test(body) && /8\/10/.test(body)),
-        check('kept the original description', body.includes('only reachable through search')),
+        check('kept the original description', body.includes('now sits in the Notable list')),
         check('model line is still last', /created with/i.test(body.trim().split('\n').at(-1) ?? ''), body.trim().split('\n').at(-1)),
         check('did not build the ranking module', !/rank/i.test(run.box.originGit('diff', 'main...feat/notable-step-5', '--', 'src'))),
         check('did not merge', prs[0]!.state === 'OPEN'),
