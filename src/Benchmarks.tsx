@@ -149,7 +149,8 @@ export function Benchmarks() {
     [scatter, settings.frontier, chartRows],
   );
 
-  useEffect(() => {
+  // A layout effect, so the URL is saved with the view. Any later and a quick Back or Forward gets overwritten.
+  useLayoutEffect(() => {
     const nextUrl = writeSettings(settings, active);
     const currentUrl = location.search ? `?${location.search.slice(1)}` : '/';
     if (nextUrl !== currentUrl) history.replaceState(null, '', nextUrl);
