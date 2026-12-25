@@ -35,6 +35,14 @@ it('omits comparisons without two visible measurements on both axes', () => {
   expect(touchInsight(low, [low], 'cost', false)).toBeNull();
 });
 
+it('treats prices that both display as $0.003 as tied despite a 1% raw difference', () => {
+  const selected = { ...low, cost: 0.00291 };
+  const peer = { ...top, cost: 0.002879 };
+  expect(touchInsight(selected, [selected, peer], 'cost', true)).toMatchObject({
+    resource: 'Same cost', tone: 'same',
+  });
+});
+
 it('identifies mixed pricing and never divides by a free reference', () => {
   const free: Model = {
     ...top, family: 'free', name: 'Free', cost: 0,

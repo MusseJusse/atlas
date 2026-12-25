@@ -1,6 +1,6 @@
 import type { Model } from '../data/schema';
 import { format, metrics, shortName, type Metric } from '../formatModel';
-import { isPrimaryPeer, scoreComparison, scoreGapMagnitude, scoresTied, SCORE_TIE_EPS } from './insight-peer';
+import { isPrimaryPeer, resourcesTied, scoreComparison, scoreGapMagnitude, scoresTied, SCORE_TIE_EPS } from './insight-peer';
 
 export type InsightOptions = {
   metric: Metric;
@@ -76,7 +76,7 @@ function resourceDelta(
   const higherIsBetter = metrics[metric].higherIsBetter;
   const noun = metric === 'cost' ? costNoun(subject, subscription) : '';
 
-  if (Math.abs(subjectVal - peerVal) <= 1e-9 || format(subjectVal, metric) === format(peerVal, metric)) {
+  if (resourcesTied(subjectVal, peerVal, metric)) {
     const samePhrase =
       metric === 'cost' ? `at the same ${noun}`
       : metric === 'time' ? 'in the same time'
@@ -353,7 +353,7 @@ function singleMetricInsight(
   const isTied = (a: number, b: number) =>
     metric === 'intelligence'
       ? scoresTied(a, b)
-      : Math.abs(a - b) <= 1e-9 || format(a, metric) === format(b, metric);
+      : resourcesTied(a, b, metric);
 
   const leaders = sorted.filter((row) => isTied(row[metric]!, bestVal));
   const isLeader = isTied(value, bestVal);

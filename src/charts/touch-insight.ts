@@ -1,6 +1,6 @@
 import type { Model } from '../data/schema';
 import { format, metrics, shortName, type Metric } from '../formatModel';
-import { isPrimaryPeer, scoreComparison, scoreGapMagnitude, scoresTied } from './insight-peer';
+import { isPrimaryPeer, resourcesTied, scoreComparison, scoreGapMagnitude, scoresTied } from './insight-peer';
 import { shortEffortLabel } from './touch-scrub';
 
 export function priceBasis(model: Model) {
@@ -26,8 +26,9 @@ export function touchInsight(model: Model, rows: readonly Model[], metric: Metri
   const reference = peer[metric]!;
   const unit = metric === 'tokensTotal' ? 'tokens' : metric;
   const percent = reference === 0 ? null : Math.round(Math.abs(value - reference) / reference * 100);
-  const same = value === reference || percent === 0;
-  const resource = same ? `${value === reference ? '0' : '≈0'}% ${unit}`
+  const tied = resourcesTied(value, reference, metric);
+  const resource = tied ? `Same ${unit}`
+    : percent === 0 ? `≈0% ${unit}`
     : percent === null ? `vs ${format(0, metric)}`
     : percent === 100 && value > 0 && value < reference ? `>99% less ${unit}`
     : `${value < reference ? '−' : '+'}${percent}% ${unit}`;
@@ -36,6 +37,6 @@ export function touchInsight(model: Model, rows: readonly Model[], metric: Metri
     peerBasis: mixed ? priceBasis(peer) : undefined,
     score: `${points} pts`,
     resource,
-    tone: same ? 'same' : (value > reference) === metrics[metric].higherIsBetter ? 'better' : 'worse',
+    tone: tied || percent === 0 ? 'same' : (value > reference) === metrics[metric].higherIsBetter ? 'better' : 'worse',
   };
 }

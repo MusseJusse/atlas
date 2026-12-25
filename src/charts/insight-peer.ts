@@ -1,11 +1,16 @@
 import type { Model } from '../data/schema';
-import { metrics, type Metric } from '../formatModel';
+import { format, metrics, type Metric } from '../formatModel';
 
 /** Matches the two-decimal Intelligence score shown in ConfigurationDetails and ScatterLegend. */
 export const SCORE_TIE_EPS = 0.005;
 
 export function scoresTied(a: number, b: number) {
   return Math.abs(a - b) < SCORE_TIE_EPS;
+}
+
+/** Don't report a difference that disappears at the displayed precision. */
+export function resourcesTied(a: number, b: number, metric: Metric) {
+  return Math.abs(a - b) <= 1e-9 || format(a, metric) === format(b, metric);
 }
 
 export function scoreGapMagnitude(a: number, b: number) {
