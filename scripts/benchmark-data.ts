@@ -99,11 +99,17 @@ export default {
 };`;
 }
 
+/** Shorten archived numbers, keeping what the changelog prints: cents for total costs, significant digits for the rest. */
 function roundArchivePair(
+  field: string,
   before: string | number | boolean | null,
   after: string | number | boolean | null,
 ): [string | number | boolean | null, string | number | boolean | null] {
   if (typeof before !== 'number' && typeof after !== 'number') return [before, after];
+  if (field === 'costTotal' || field === 'codingCostTotal') {
+    const cents = (v: typeof before) => (typeof v === 'number' ? Number(v.toFixed(2)) : v);
+    if (cents(before) !== cents(after)) return [cents(before), cents(after)];
+  }
   const r = (v: string | number | boolean | null, p: number) =>
     typeof v === 'number' && !Number.isInteger(v) ? Number(v.toPrecision(p)) : v;
   for (let p = 5; p <= 8; p++) {
@@ -160,7 +166,7 @@ function encodeUpdatedArchive(history: ChangeHistory) {
       fCount.push(change.fields.length);
       for (const field of change.fields) {
         fCol.push(intern(field.field));
-        const [rb, ra] = roundArchivePair(field.before, field.after);
+        const [rb, ra] = roundArchivePair(field.field, field.before, field.after);
         bCol.push(encodeValue(rb));
         aCol.push(encodeValue(ra));
       }
