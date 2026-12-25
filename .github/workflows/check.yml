@@ -20,30 +20,19 @@ jobs:
           node-version: '24'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Build, typecheck, and install Chromium
-        # Run typecheck and Vite build alongside the Chromium download without saturating the runner.
-        run: |
-          set +e
-          pnpm check > /tmp/check.log 2>&1 & check=$!
-          pnpm exec playwright install --only-shell chromium > /tmp/browser.log 2>&1 & browser=$!
-          pnpm exec vite build; build_status=$?
-          wait $check; check_status=$?
-          wait $browser; browser_status=$?
-          echo "::group::Typecheck"; cat /tmp/check.log; echo "::endgroup::"
-          echo "::group::Playwright install"; cat /tmp/browser.log; echo "::endgroup::"
-          if [ $build_status -ne 0 ] || [ $check_status -ne 0 ] || [ $browser_status -ne 0 ]; then
-            echo "Failed: build=$build_status check=$check_status browser=$browser_status"
-            exit 1
-          fi
-      - name: Unit and browser tests
-        # Playwright uses 2 workers on 4-vCPU runners; cap Vitest at 2 so both run together cleanly.
+      - name: Build, typecheck, unit tests, and Chromium install
+        # Cap Vitest at 2 workers so typecheck, build, and Chromium unpack do not thrash 4-vCPU runners.
         run: |
           set +e
           pnpm test --maxWorkers=2 > /tmp/unit.log 2>&1 & unit=$!
-          pnpm test:browser; e2e_status=$?
+          pnpm exec playwright install --only-shell chromium > /tmp/browser.log 2>&1 & browser=$!
+          pnpm build; build_status=$?
           wait $unit; unit_status=$?
+          wait $browser; browser_status=$?
           echo "::group::Unit tests"; cat /tmp/unit.log; echo "::endgroup::"
-          if [ $unit_status -ne 0 ] || [ $e2e_status -ne 0 ]; then
-            echo "Failed: unit=$unit_status browser=$e2e_status"
+          echo "::group::Playwright install"; cat /tmp/browser.log; echo "::endgroup::"
+          if [ $build_status -ne 0 ] || [ $unit_status -ne 0 ] || [ $browser_status -ne 0 ]; then
+            echo "Failed: build=$build_status unit=$unit_status browser=$browser_status"
             exit 1
           fi
+      - run: pnpm test:browser
