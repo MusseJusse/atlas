@@ -107,6 +107,10 @@ const BarGroup = memo(function BarGroup({
     [combined, group.rows, y, columnTop, columnBottom],
   );
 
+  // A combined segment under 1px, such as a measured zero, paints last so the next segment can't cover it.
+  const sliver = ({ row, baseline }: typeof group.bars[number]) => Math.abs(y(baseline) - y(row.value)) < 1;
+  const bars = combined ? [...group.bars.filter((bar) => !sliver(bar)), ...group.bars.filter(sliver)] : group.bars;
+
   return (
     <g
       data-bar-family={model.family}
@@ -128,7 +132,7 @@ const BarGroup = memo(function BarGroup({
           </clipPath>
         </defs>
       )}
-      {group.bars.map(({ row, x: barX, baseline, labelX, labelY, text }) => {
+      {bars.map(({ row, x: barX, baseline, labelX, labelY, text }) => {
         const barY = y(row.value);
         const baseY = y(baseline);
         const segmentHeight = Math.abs(baseY - barY);
@@ -170,7 +174,8 @@ const BarGroup = memo(function BarGroup({
               data-bar-segment
               pointerEvents="visiblePainted"
               x={barX}
-              y={Math.min(barY, baseY)}
+              // The column clips anything below its base, so a sliver there moves up to stay inside.
+              y={combined ? Math.min(barY, baseY, Math.max(columnTop, columnBottom - 1)) : Math.min(barY, baseY)}
               width={group.barWidth}
               height={Math.max(1, segmentHeight)}
               rx={combined ? 0 : 4}
