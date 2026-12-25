@@ -146,7 +146,7 @@ export const Chart = memo(function Chart({
   const clearSelection = useCallback(() => {
     // Keep keyboard users in the chart when removing the inspector's focused control:
     // the pinned plot point, or the pressed configuration in a phone ranking.
-    const origin = pinOrigin.current?.isConnected ? pinOrigin.current : null;
+    const origin = resolvedPinnedRef.current && pinOrigin.current?.isConnected ? pinOrigin.current : null;
     pinOrigin.current = null;
     const trigger = origin ?? container.current?.querySelector<HTMLElement | SVGGElement>('g[aria-pressed="true"], .ranking-configurations button[aria-pressed="true"]');
     trigger?.focus({ preventScroll: true });
