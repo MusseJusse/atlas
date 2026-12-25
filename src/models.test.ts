@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { barGroups, efforts, families, fetchedAt, models, paretoFrontier, views, visibleModels, type Model } from './models';
 import { defaultSelected } from './model-presentation';
-import { format, formatModelValue } from './formatModel';
+import { format, formatModelValue, formatTick } from './formatModel';
 import snapshot from './data/benchmarks.json';
 import { filterReasoning } from './data/efforts';
 import { modelFields } from './data/schema';
@@ -31,6 +31,11 @@ it('keeps number precision when reusing formatters across chart metrics', () => 
   expect(format(52.35, 'intelligence')).toBe('52.4');
   expect(format(52.35, 'tokens', true)).toBe('52');
   expect(format(null, 'cost')).toBe('Not measured');
+});
+
+it('prints every axis tick exactly, so half steps keep their own label', () => {
+  expect([1000, 1500, 2000, 275_500].map((tick) => formatTick(tick, 'tokens'))).toEqual(['1k', '1.5k', '2k', '275.5k']);
+  expect([0, 0.002, 0.0025, 0.1 + 0.2].map((tick) => formatTick(tick, 'cost'))).toEqual(['$0', '$0.002', '$0.0025', '$0.3']);
 });
 
 describe('benchmark comparisons', () => {

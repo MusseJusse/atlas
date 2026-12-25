@@ -6,7 +6,7 @@ import './chart-extras.css';
 import { Logo } from '../Logo';
 import { barGroups } from './bar-groups';
 import { modelColor, shortName } from '../model-presentation';
-import { format, formatModelValue } from '../formatModel';
+import { format, formatTick, formatModelValue } from '../formatModel';
 import { metrics, type Metric } from '../chart-definitions';
 import { barDomain, linearScale, logScale } from '../scales';
 import { ConfigurationDetails } from './ConfigurationDetails';
@@ -227,7 +227,7 @@ export const Ranking = memo(function Ranking({ rows, metric, grouped, descending
       </div>
       <div className="ranking-axis ranking-grid" aria-hidden="true">
         <span>Model</span>
-        <span className="ranking-ticks">{ticks.map((tick) => <span key={tick} style={{ left: `${position(tick)}%` }}>{format(tick, metric, true)}</span>)}</span>
+        <span className="ranking-ticks">{ticks.map((tick) => <span key={tick} style={{ left: `${position(tick)}%` }}>{formatTick(tick, metric)}</span>)}</span>
         <span className="text-right">{descending ? 'Highest' : 'Lowest'}</span>
       </div>
       <div className="ranking-rows">
