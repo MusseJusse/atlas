@@ -1072,6 +1072,7 @@ test('top navigation shows Atlas identity, clearer primary hierarchy, comfortabl
     ]) {
       await page.setViewportSize(size);
       await page.goto('/');
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
       await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
 
       const header = await page.evaluate(() => {
@@ -1122,6 +1123,16 @@ test('top navigation shows Atlas identity, clearer primary hierarchy, comfortabl
       expect(header.themeWidth).toBeGreaterThanOrEqual(40);
     }
   }
+
+  // Active Changelog at 360px (heavier active weight) still fits on one line with zero overflow.
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto('/?page=changelog');
+  await expect(page.getByRole('heading', { name: 'Model changes', exact: true })).toBeVisible();
+  expect(await page.evaluate(() => {
+    const hd = document.querySelector<HTMLElement>('.site-hd')!;
+    const wrapped = [...document.querySelectorAll<HTMLElement>('.nav-link')].some((el) => el.getClientRects().length > 1);
+    return !wrapped && hd.scrollWidth <= hd.clientWidth && document.documentElement.scrollWidth <= window.innerWidth;
+  })).toBe(true);
 });
 
 test('local preferences persist across reloads and navigation while shared URLs override and stale state degrades gracefully', async ({ page }) => {

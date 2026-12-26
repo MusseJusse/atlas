@@ -5,7 +5,7 @@ import { defaultSelected } from './default-selected';
 export const PREFERENCES_STORAGE_KEY = 'atlas-preferences';
 
 const PREFERENCES_VERSION = 1;
-const defaultExcluded = ['none', 'max'] as const;
+export const defaultExcluded = ['none', 'max'] as const;
 const validViewIds = new Set<string>(views.map((view) => view.id));
 const validEfforts = new Set<string>(efforts);
 
@@ -165,7 +165,7 @@ export function saveBenchmarkPreferences(
     const normalized = patch.excluded
       ? [...new Set(patch.excluded.map(effortGroup))].filter((id) => validEfforts.has(id))
       : [];
-    if (sameIds(normalized, defaultExcluded)) delete next.excluded;
+    if (normalized.length === validEfforts.size || sameIds(normalized, defaultExcluded)) delete next.excluded;
     else next.excluded = normalized;
   }
 

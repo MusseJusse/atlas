@@ -3,7 +3,7 @@ import { defaultSelected } from './default-selected';
 import { metrics, views, type Metric, type ViewId } from './chart-definitions';
 export { defaultView, readView } from './view-preference';
 import { readSubscriptionPlansFromStore, type PricingSettings } from './pricing-store';
-import { hasBenchmarkQueryParams, type SavedPreferences } from './preferences';
+import { defaultExcluded, hasBenchmarkQueryParams, type SavedPreferences } from './preferences';
 import { effortGroup, efforts } from './data/efforts';
 
 export type Settings = PricingSettings & {
@@ -18,7 +18,7 @@ export type Settings = PricingSettings & {
 };
 export const defaults: Settings = {
   selected: defaultSelected,
-  excluded: ['none', 'max'],
+  excluded: [...defaultExcluded],
   frontier: false,
   pricingMode: 'api',
   subscriptionPlans: {},

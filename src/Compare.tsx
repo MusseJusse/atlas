@@ -331,22 +331,38 @@ function EffortChart({ pair, metric, choose }: ChartProps) {
 
 export function Compare() {
   usePage('Atlas · Compare models');
-  const initialSavedPair = useRef(Boolean(!hasCompareQueryParams(location.search) && readSavedPreferences().compare));
-  const [pair, setPair] = useState(() => readPair(location.search, readSavedPreferences().compare));
+  const shouldSyncUrl = useRef(false);
+  const [pair, setPair] = useState(() => {
+    const saved = hasCompareQueryParams(location.search) ? undefined : readSavedPreferences().compare;
+    const resolved = readPair(location.search, saved);
+    if (saved) {
+      const defaults = readPair('?page=compare');
+      shouldSyncUrl.current = resolved[0].id !== defaults[0].id || resolved[1].id !== defaults[1].id;
+    }
+    return resolved;
+  });
   const [open, setOpen] = useState<ComparisonMetric | null>(null);
   const [left, right] = pair;
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
-    if (params.has('left') || params.has('right') || initialSavedPair.current) {
-      initialSavedPair.current = false;
+    if (params.has('left') || params.has('right') || shouldSyncUrl.current) {
+      shouldSyncUrl.current = false;
       const normalized = writePairUrl(location.href, pair);
       if (normalized.href !== location.href) history.replaceState(null, '', normalized);
     }
   }, [pair]);
 
   useEffect(() => {
-    const restore = () => setPair(readPair(location.search, readSavedPreferences().compare));
+    const restore = () => {
+      const saved = hasCompareQueryParams(location.search) ? undefined : readSavedPreferences().compare;
+      const resolved = readPair(location.search, saved);
+      if (saved) {
+        const defaults = readPair('?page=compare');
+        shouldSyncUrl.current = resolved[0].id !== defaults[0].id || resolved[1].id !== defaults[1].id;
+      }
+      setPair(resolved);
+    };
     window.addEventListener('popstate', restore);
     return () => window.removeEventListener('popstate', restore);
   }, []);

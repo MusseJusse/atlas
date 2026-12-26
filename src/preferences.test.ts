@@ -73,10 +73,12 @@ describe('preferences storage', () => {
     expect(readSavedPreferences(storage)).toEqual({});
   });
 
-  it('does not persist an empty model selection so returning visits degrade cleanly to defaults', () => {
+  it('does not persist an empty model selection or all-excluded reasoning filters so returning visits degrade cleanly to defaults', () => {
     const storage = memoryStorage();
-    saveBenchmarkPreferences({ selected: ['gpt-6-3-astra'] }, storage);
+    saveBenchmarkPreferences({ selected: ['gpt-6-3-astra'], excluded: ['low'] }, storage);
     saveBenchmarkPreferences({ selected: [] }, storage);
+    expect(readSavedPreferences(storage)).toEqual({ excluded: ['low'] });
+    saveBenchmarkPreferences({ excluded: ['none', 'low', 'medium', 'high', 'xhigh', 'max'] }, storage);
     expect(readSavedPreferences(storage)).toEqual({});
   });
 
