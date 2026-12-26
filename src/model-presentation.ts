@@ -12,6 +12,7 @@ export const notableFamilies = [
   'inkling-2-mini',
   'amazon-ergo',
   'muse-glimmer-1-5',
+  'ling-3-3-flash',
 ];
 // Each lab's ramp gives its flagship the most contrast: darkest in light mode, lightest in dark mode.
 // The OpenAI graphite stops short of white in dark mode so it doesn't outweigh other labs.
