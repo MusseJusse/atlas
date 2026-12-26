@@ -15,6 +15,27 @@ export function isActiveEndpoint({ activeModel, highlighted }: Interactions, row
   return activeModel ? activeModel.id === row.id : highlighted === row.family;
 }
 
+/** Hover and keyboard focus highlight a score row only while nothing is pinned, so toggling a row off clears immediately. */
+export function scoreRowHighlight(
+  family: string,
+  { pinned, highlight }: Pick<Interactions, 'pinned' | 'highlight'>,
+) {
+  return {
+    onPointerEnter(event: { pointerType: string }) {
+      if (event.pointerType === 'mouse' && !pinned) highlight(family);
+    },
+    onPointerLeave() {
+      highlight(null);
+    },
+    onFocus(event: { currentTarget: { matches(selector: string): boolean } }) {
+      if (!pinned && event.currentTarget.matches(':focus-visible')) highlight(family);
+    },
+    onBlur() {
+      highlight(null);
+    },
+  };
+}
+
 /** SVG buttons share mouse and keyboard activation. */
 export function pinHandlers<Row>(
   model: Row,

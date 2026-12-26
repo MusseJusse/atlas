@@ -795,6 +795,10 @@ test('phone scatter supports touch scrubbing, vertical scroll, overlap cycling, 
 
   const effortButtons = details.locator('.touch-effort-btn');
   expect(await effortButtons.count()).toBeGreaterThan(2);
+  const effortHeights = await effortButtons.evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect().height));
+  for (const height of effortHeights) {
+    expect(height).toBeGreaterThanOrEqual(44);
+  }
   const pressedBefore = await details.locator('.touch-effort-btn[aria-pressed="true"]').innerText();
   const nextBtn = details.locator('.touch-effort-btn[aria-pressed="false"]').last();
   const nextLabel = await nextBtn.innerText();
@@ -852,6 +856,28 @@ test('phone scatter supports touch scrubbing, vertical scroll, overlap cycling, 
 
   const clusterBtn = details.locator('.touch-cluster-btn');
   await expect(clusterBtn).toBeVisible();
+  const dockTargets = await details.evaluate((el) => {
+    const boxes = (selector: string) =>
+      [...el.querySelectorAll(selector)].map((node) => {
+        const r = node.getBoundingClientRect();
+        return { width: r.width, height: r.height, top: r.top, bottom: r.bottom };
+      });
+    return {
+      icons: boxes('.touch-dock-icon-btn'),
+      efforts: boxes('.touch-effort-btn'),
+      cluster: boxes('.touch-cluster-btn'),
+    };
+  });
+  expect(dockTargets.icons).toHaveLength(2);
+  expect(dockTargets.cluster).toHaveLength(1);
+  for (const box of [...dockTargets.icons, ...dockTargets.cluster]) {
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+  }
+  const topBtnBottom = Math.max(...dockTargets.icons.map((b) => b.bottom));
+  const bottomBtnTop = Math.min(...[...dockTargets.efforts, ...dockTargets.cluster].map((b) => b.top));
+  expect(topBtnBottom).toBeLessThanOrEqual(bottomBtnTop + 0.5);
+
   const firstModelName = await details.locator('.touch-dock-model strong').innerText();
   await clusterBtn.click();
   const secondModelName = await details.locator('.touch-dock-model strong').innerText();
@@ -1037,6 +1063,9 @@ test('selecting a model in Benchmarks shows a deterministic insight across mobil
     await expect(details.locator('.touch-dock-peer')).toContainText(/^vs /);
     await expect(details.locator('.touch-dock-delta').first()).toContainText(/pts$/);
     await expect(details.locator('.touch-dock-delta').last()).toContainText(/cost|Same cost|vs \$0/);
+    const scoreDeltaBox = (await details.locator('.touch-dock-delta').first().boundingBox())!;
+    const resourceDeltaBox = (await details.locator('.touch-dock-delta').last().boundingBox())!;
+    expect(resourceDeltaBox.x - (scoreDeltaBox.x + scoreDeltaBox.width)).toBeGreaterThanOrEqual(8);
     await details.getByRole('button', { name: 'Configuration details' }).click();
     const sheet = page.getByRole('dialog', { name: 'Configuration details' });
     const insight = sheet.locator('[data-insight]');
@@ -1212,4 +1241,131 @@ test('local preferences persist across reloads and navigation while shared URLs 
   await expect(page.locator('#compare')).toBeVisible();
   await expect(page.getByRole('button', { name: /^Left model/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /^Right model/ })).toBeVisible();
+});
+
+test('deselecting a scatter table row clears chart dimming and restores frontier labels while preserving keyboard navigation', async ({ page, browser }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto('/');
+  const svg = page.locator('#cost-intelligence svg[role=group]');
+  await expect(svg).toBeVisible();
+  const labels = svg.locator('[data-label-point]');
+  const dimmed = svg.locator('.scatter-dimmed');
+  const details = page.getByRole('complementary', { name: 'Selected configuration' });
+  const rows = page.locator('#cost-intelligence .score-row');
+  const firstRow = rows.first();
+  const secondRow = rows.nth(1);
+  const firstFamily = (await firstRow.getAttribute('data-label-family'))!;
+  const secondFamily = (await secondRow.getAttribute('data-label-family'))!;
+
+  await expect(labels).toHaveCount(3);
+  await expect(dimmed).toHaveCount(0);
+
+  // Clicking a mobile table row twice (including a row lower in the table that triggers scrollIntoView)
+  // selects then immediately un-dims and restores frontier labels without needing a tap elsewhere.
+  const targetRow = rows.nth(3);
+  await targetRow.click();
+  await expect(details).toBeVisible();
+  await expect(targetRow).toHaveAttribute('aria-pressed', 'true');
+  await expect(dimmed).toHaveCount(1);
+  await expect(labels).toHaveCount(0);
+
+  await targetRow.click();
+  await expect(details).toHaveCount(0);
+  await expect(targetRow).toHaveAttribute('aria-pressed', 'false');
+  await expect(targetRow).toHaveAttribute('data-active', 'false');
+  await expect(targetRow).toHaveAttribute('data-endpoint', 'false');
+  await expect(dimmed).toHaveCount(0);
+  await expect(labels).toHaveCount(3);
+
+  // Move pointer clear of the table before testing pure keyboard navigation.
+  await page.mouse.move(0, 0);
+
+  // Keyboard Tab highlights each row, Enter toggles selection off without leaving the plot dimmed, and Tab keeps working.
+  await firstRow.focus();
+  await page.keyboard.press('Tab');
+  await expect(secondRow).toBeFocused();
+  await expect(svg.locator(`[data-series-family="${secondFamily}"]`)).toHaveAttribute('data-series-active', 'true');
+  await expect(dimmed).toHaveCount(1);
+  await expect(labels).toHaveCount(0);
+
+  await page.keyboard.press('Shift+Tab');
+  await expect(firstRow).toBeFocused();
+  await expect(svg.locator(`[data-series-family="${firstFamily}"]`)).toHaveAttribute('data-series-active', 'true');
+
+  await page.keyboard.press('Enter');
+  await expect(details).toBeVisible();
+  await expect(details).toBeFocused();
+
+  await page.keyboard.press('Escape');
+  await expect(details).toHaveCount(0);
+  await expect(firstRow).toBeFocused();
+  await expect(dimmed).toHaveCount(0);
+  await expect(labels).toHaveCount(3);
+
+  // Tabbing after Escape still highlights the newly focused row.
+  await page.keyboard.press('Tab');
+  await expect(secondRow).toBeFocused();
+  await expect(svg.locator(`[data-series-family="${secondFamily}"]`)).toHaveAttribute('data-series-active', 'true');
+  await expect(dimmed).toHaveCount(1);
+
+  // Pressing Enter on a pinned row while focused on it unpins and immediately restores idle state.
+  await page.keyboard.press('Enter');
+  await expect(details).toBeVisible();
+  await expect(details).toBeFocused();
+  await secondRow.focus();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Shift+Tab');
+  await expect(secondRow).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(details).toHaveCount(0);
+  await expect(secondRow).toBeFocused();
+  await expect(secondRow).toHaveAttribute('aria-pressed', 'false');
+  await expect(dimmed).toHaveCount(0);
+  await expect(labels).toHaveCount(3);
+
+  // Touch tap twice on a real touch context also leaves the chart un-dimmed with frontier labels restored.
+  const touchContext = await browser.newContext({ viewport: { width: 360, height: 800 }, hasTouch: true, isMobile: true });
+  const touchErrors: string[] = [];
+  try {
+    const touchPage = await touchContext.newPage();
+    touchPage.on('pageerror', (error) => touchErrors.push(error.message));
+    touchPage.on('console', (message) => {
+      if (message.type() === 'error') touchErrors.push(message.text());
+    });
+    await touchPage.route('**/_vercel/**', (route) => route.fulfill({ status: 204, body: '' }));
+    await touchPage.route('**/vitals.vercel-insights.com/**', (route) => route.fulfill({ status: 204, body: '' }));
+    await touchPage.goto(page.url());
+    const touchSvg = touchPage.locator('#cost-intelligence svg[role=group]');
+    await expect(touchSvg).toBeVisible();
+    const touchRow = touchPage.locator('#cost-intelligence .score-row').nth(3);
+    const touchDetails = touchPage.getByRole('complementary', { name: 'Selected configuration' });
+    await touchRow.tap();
+    await expect(touchDetails).toBeVisible();
+    await expect(touchSvg.locator('[data-label-point]')).toHaveCount(0);
+    await touchRow.tap();
+    await expect(touchDetails).toHaveCount(0);
+    await expect(touchRow).toHaveAttribute('aria-pressed', 'false');
+    await expect(touchRow).toHaveAttribute('data-active', 'false');
+    await expect(touchRow).toHaveAttribute('data-endpoint', 'false');
+    await expect(touchSvg.locator('.scatter-dimmed')).toHaveCount(0);
+    await expect(touchSvg.locator('[data-label-point]')).toHaveCount(3);
+    expect(touchErrors).toEqual([]);
+  } finally {
+    await touchContext.close();
+  }
+
+  // Desktop hover -> pin -> move away & back -> click to unpin clears highlight immediately and keeps later hovers working.
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await expect(svg).toBeVisible();
+  await firstRow.hover();
+  await expect(svg.locator(`[data-series-family="${firstFamily}"]`)).toHaveAttribute('data-series-active', 'true');
+  await firstRow.click();
+  await expect(details).toBeVisible();
+  await page.mouse.move(10, 10);
+  await firstRow.hover();
+  await firstRow.click();
+  await expect(details).toHaveCount(0);
+  await expect(dimmed).toHaveCount(0);
+  await secondRow.hover();
+  await expect(svg.locator(`[data-series-family="${secondFamily}"]`)).toHaveAttribute('data-series-active', 'true');
 });

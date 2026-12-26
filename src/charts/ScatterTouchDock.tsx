@@ -12,7 +12,7 @@ import { priceBasis, touchInsight } from './touch-insight';
 import { shortEffortLabel, stepEffort, type ScatterPoint } from './touch-scrub';
 
 const InfoIcon = () => (
-  <Icon size={15} strokeWidth={1.9} aria-hidden="true">
+  <Icon size={16} strokeWidth={1.9} aria-hidden="true">
     <circle cx="12" cy="12" r="9.5" />
     <path d="M12 16v-4.5M12 8h.01" />
   </Icon>
@@ -252,7 +252,7 @@ export function ScatterTouchDock({
                   aria-label="Clear selected configuration"
                   onClick={onClose}
                 >
-                  <X size={15} aria-hidden="true" />
+                  <X size={16} aria-hidden="true" />
                 </button>
               </div>
             )}
@@ -283,7 +283,7 @@ export function ScatterTouchDock({
                         if (row.id !== activeModel.id) onSelectEffort(row, true);
                       }}
                     >
-                      {shortEffortLabel(row.effort, row.effortLabel)}
+                      <span className="touch-effort-pill">{shortEffortLabel(row.effort, row.effortLabel)}</span>
                     </button>
                   );
                 })}
@@ -302,8 +302,10 @@ export function ScatterTouchDock({
                 aria-label={`Next overlapping model (${clusterIndex + 1} of ${overlapCluster.length})`}
                 onClick={onCycleCluster}
               >
-                <span>{clusterIndex + 1}/{overlapCluster.length}</span>
-                <CycleIcon />
+                <span className="touch-cluster-pill">
+                  <span>{clusterIndex + 1}/{overlapCluster.length}</span>
+                  <CycleIcon />
+                </span>
               </button>
             )}
           </div>
