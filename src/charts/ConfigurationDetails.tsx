@@ -2,11 +2,13 @@ import { useMemo } from 'preact/hooks';
 import { PricingDetails } from './PricingDetails';
 import { modelInsight } from './model-insight';
 import { taskCostLabel } from '../pricing-store';
+import { Icon } from '../Icons';
 import { X } from '../IconsExtra';
 import { Logo } from '../Logo';
 import type { Model } from '../models';
 import { modelColor } from '../model-presentation';
 import { format, formatModelValue, metrics, shortName, type Metric } from '../formatModel';
+import { compareHref, preloadSection } from '../routes';
 
 /** The same compact selection overlay on desktop and mobile. */
 export function ConfigurationDetails({
@@ -85,17 +87,36 @@ export function ConfigurationDetails({
         </div>
       )}
       <PricingDetails model={model} pinned={pinned} />
-      <a
-        className="inline-block py-1 text-[12px] text-fg-2 underline underline-offset-4 hover:text-accent"
-        href={`https://artificialanalysis.ai/models/${model.family}`}
-        target="_blank"
-        rel="noreferrer"
-        aria-label={`View ${model.name} on Artificial Analysis`}
-        // A hover or focus preview vanishes when its point blurs, so its links join the tab order only once pinned.
-        tabIndex={pinned ? undefined : -1}
-      >
-        Artificial Analysis
-      </a>
+      <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        {(() => {
+          const href = compareHref(model);
+          return href ? (
+            <a
+              className="inline-flex min-h-8 items-center gap-1 py-1 text-[12px] font-[550] text-accent underline underline-offset-4 hover:text-fg mobile:min-h-10"
+              href={href}
+              aria-label={`Compare ${model.name}`}
+              tabIndex={pinned ? undefined : -1}
+              onPointerEnter={() => preloadSection(href)}
+              onFocus={() => preloadSection(href)}
+              onTouchStart={() => preloadSection(href)}
+            >
+              Compare
+              <Icon size={12} strokeWidth={2.2} aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></Icon>
+            </a>
+          ) : null;
+        })()}
+        <a
+          className="inline-flex min-h-8 items-center py-1 text-[12px] text-fg-2 underline underline-offset-4 hover:text-accent mobile:min-h-10"
+          href={`https://artificialanalysis.ai/models/${model.family}`}
+          target="_blank"
+          rel="noreferrer"
+          aria-label={`View ${model.name} on Artificial Analysis`}
+          // A hover or focus preview vanishes when its point blurs, so its links join the tab order only once pinned.
+          tabIndex={pinned ? undefined : -1}
+        >
+          Artificial Analysis
+        </a>
+      </div>
     </div>
   );
 }

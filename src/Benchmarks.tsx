@@ -165,6 +165,8 @@ export function Benchmarks() {
           open={pickerOpen}
           setOpen={setPickerOpen}
           frontier={frontier}
+          metric={view.metric}
+          subscription={subscription}
           onHighlight={setHighlighted}
         />
       ) : (

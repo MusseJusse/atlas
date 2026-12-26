@@ -1060,3 +1060,98 @@ test('selecting a model in Benchmarks shows a deterministic insight across mobil
   expect((await rankingInsight.textContent())?.trim().length).toBeGreaterThan(10);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+test('model picker shows inline metric previews, quick Selected/provider filters, and crisp provider marks across viewports', async ({ page }) => {
+  for (const size of [{ width: 360, height: 800 }, { width: 375, height: 667 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(size);
+    await page.goto('/');
+    await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
+    await page.getByRole('button', { name: /^Search models/ }).click();
+    const picker = page.getByRole('dialog', { name: 'Model filters' });
+    await expect(picker).toBeVisible();
+
+    // Curated rows include tabular score and cost previews.
+    const firstPreview = picker.locator('[data-section="Frontier"] [data-picker-preview]').first();
+    await expect(firstPreview).toBeVisible();
+    await expect(firstPreview).toContainText(/\d+\.\d/);
+    await expect(firstPreview).toContainText(/\$/);
+
+    // Search shows DeepSeek V4.1 Flash 1214 first with inline metrics and a valid logo image.
+    const search = picker.getByRole('searchbox', { name: 'Search models' });
+    await search.fill('deepseek');
+    const firstResult = picker.locator('[data-section="Results"] > button[aria-pressed]').first();
+    await expect(firstResult).toContainText('DeepSeek V4.1 Flash 1214');
+    await expect(firstResult.locator('[data-picker-preview]')).toContainText(/\d+\.\d/);
+    await expect(firstResult.locator('[data-picker-preview]')).toContainText(/\$/);
+    const logoOk = await firstResult.locator('img').evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0 && Number(getComputedStyle(img).opacity) >= 0.7);
+    expect(logoOk).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+    // Clear search and verify Selected + provider quick filters compose cleanly.
+    await picker.getByRole('button', { name: 'Clear search' }).click();
+    const filters = picker.getByRole('group', { name: 'Quick filters' });
+    const selectedToggle = filters.getByRole('button', { name: /^Selected/ });
+    await selectedToggle.click();
+    await expect(selectedToggle).toHaveAttribute('aria-pressed', 'true');
+    await expect(picker.locator('[data-section="Selected"] > button[aria-pressed="true"]')).toHaveCount(defaultSelected.length);
+
+    const anthropicToggle = filters.getByRole('button', { name: 'Anthropic', exact: true });
+    await anthropicToggle.click();
+    await expect(anthropicToggle).toHaveAttribute('aria-pressed', 'true');
+    const selectedAnthropic = picker.locator('[data-section="Selected · Anthropic"] > button[aria-pressed="true"]');
+    expect(await selectedAnthropic.count()).toBeGreaterThan(0);
+    await selectedToggle.click();
+    const allAnthropic = picker.locator('[data-section="Anthropic"] > button[aria-pressed]');
+    expect(await allAnthropic.count()).toBeGreaterThan(await selectedAnthropic.count());
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+    await picker.getByRole('button', { name: 'Done', exact: true }).click();
+  }
+
+  // Switching to Time per task updates picker previews to compact durations on desktop as well.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/?chart=time-intelligence');
+  await expect(page.locator('#time-intelligence svg[role=group]')).toBeVisible();
+  await page.keyboard.press('/');
+  const picker = page.getByRole('dialog', { name: 'Model filters' });
+  await expect(picker.locator('[data-section="Frontier"] [data-picker-preview]').first()).toContainText(/\d+(?:\.\d)?[smh]/);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('selected models in Benchmarks open directly in Compare from the dock, details sheet, and desktop card', async ({ page }) => {
+  // 1. Mobile dock one-tap Compare link pre-loads the pinned model and effort.
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto('/');
+  await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
+  await page.locator('[data-label-family="gemini-4-neon"]').click();
+  const dock = page.getByRole('complementary', { name: 'Selected configuration' });
+  const dockCompare = dock.getByRole('link', { name: 'Compare Gemini 4 Neon' });
+  await expect(dockCompare).toBeVisible();
+  await dockCompare.click();
+  await expect(page.locator('#compare')).toBeVisible();
+  await expect(page).toHaveURL(/page=compare&left=gemini-4-neon-/);
+  await expect(page.getByRole('button', { name: /^Left model: Gemini 4 Neon/ })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+  // 2. Mobile Configuration details sheet Compare link.
+  await page.goBack();
+  await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
+  await page.locator('[data-label-family="claude-opus-5-6"]').click();
+  await dock.getByRole('button', { name: 'Configuration details' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Configuration details' });
+  await sheet.getByRole('link', { name: 'Compare Claude Opus 5.6' }).click();
+  await expect(page.locator('#compare')).toBeVisible();
+  await expect(page).toHaveURL(/page=compare&left=claude-opus-5-6-/);
+  await expect(page.getByRole('button', { name: /^Left model: Claude Opus 5\.6/ })).toBeVisible();
+
+  // 3. Desktop card Compare link.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
+  await page.locator('[data-label-family="gpt-6-2-sol"]').click();
+  const details = page.getByRole('complementary', { name: 'Selected configuration' });
+  await details.getByRole('link', { name: 'Compare GPT-6.2 Sol' }).click();
+  await expect(page.locator('#compare')).toBeVisible();
+  await expect(page).toHaveURL(/page=compare&left=gpt-6-2-sol-/);
+  await expect(page.getByRole('button', { name: /^Left model: GPT-6\.2 Sol/ })).toBeVisible();
+});

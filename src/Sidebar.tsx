@@ -6,10 +6,23 @@ import { RotateCcw, X } from './IconsExtra';
 import { defaults, type Settings } from './state';
 import { efforts, families, type Family } from './models';
 import { modelColor } from './model-presentation';
-import { shortName } from './formatModel';
+import { metrics, shortName, type Metric } from './formatModel';
 import { Logo } from './Logo';
-import { browseFamilies, curatedSections, searchFamilies, selectedOtherFamilies } from './sidebar-catalogue';
+import {
+  browseFamilies,
+  curatedSections,
+  familyPreview,
+  labFamilies,
+  providerFilters,
+  searchFamilies,
+  selectedFamilies,
+  selectedOtherFamilies,
+  type FamilyPreview,
+} from './sidebar-catalogue';
+import { pricingStore, taskCostLabel } from './pricing-store';
+import { useLateStore } from './lazy';
 import { useMediaQuery } from './useMediaQuery';
+import { useScrollEdges } from './useScrollEdges';
 import './sidebar.css';
 
 const allFamilyIds = families.map((family) => family.family);
@@ -20,33 +33,67 @@ const INITIAL_CATALOG_LIMIT = 40;
 const CATALOG_STEP = 80;
 /** Dashed toggle that fills when pressed. Callers set the padding above 900px. */
 const chip = 'min-h-8 rounded-md border border-dashed border-line-2 text-[12px] text-fg-3 hover:bg-hover hover:text-fg aria-pressed:border-solid aria-pressed:border-transparent aria-pressed:bg-accent-soft aria-pressed:font-[550] aria-pressed:text-accent mobile:min-h-11 mobile:px-3 mobile:text-[14px]';
+/** Lightweight pill toggle for quick Selected / provider filters. */
+const filterChip = 'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border border-line bg-panel px-2.5 text-[12px] font-[500] whitespace-nowrap text-fg-2 hover:border-line-2 hover:bg-hover hover:text-fg aria-pressed:border-transparent aria-pressed:bg-accent-soft aria-pressed:font-[550] aria-pressed:text-accent mobile:h-9 mobile:px-3 mobile:text-[13px] phone:bg-surface';
+
+function previewDescription(family: Family, preview: FamilyPreview | null) {
+  const parts = [`${family.variants.length} ${family.variants.length === 1 ? 'configuration' : 'configurations'}`];
+  if (preview?.score) parts.push(`Score ${preview.score}`);
+  if (preview?.value) {
+    const label = preview.metric === 'cost' ? taskCostLabel(preview.model) : metrics[preview.metric].label;
+    parts.push(`${label} ${preview.value}`);
+  }
+  return parts.join(' · ');
+}
 
 const SidebarRow = memo(function SidebarRow({
   family,
   selected,
   dimmed,
+  preview,
   onToggle,
   onHighlight,
 }: {
   family: Family;
   selected: boolean;
   dimmed: boolean;
+  preview: FamilyPreview | null;
   onToggle: (id: string) => void;
   onHighlight: (id: string | null) => void;
 }) {
+  const details = previewDescription(family, preview);
   return (
     <button
-      className={`group flex min-h-8 short:min-h-7 w-full items-center gap-2.5 rounded-md px-1.5 text-left text-[13px] text-fg-2 [content-visibility:auto] [contain-intrinsic-size:auto_32px] hover:bg-hover hover:text-fg aria-pressed:font-[550] aria-pressed:text-fg mobile:min-h-11 mobile:text-[15px] ${dimmed ? 'opacity-50 hover:opacity-100 focus-visible:opacity-100' : ''}`}
+      className={`group flex min-h-8 short:min-h-7 w-full items-center gap-2 rounded-md px-1.5 text-left text-[13px] text-fg-2 [content-visibility:auto] [contain-intrinsic-size:auto_32px] hover:bg-hover hover:text-fg aria-pressed:font-[550] aria-pressed:text-fg mobile:min-h-11 mobile:text-[14px] phone:gap-1.5 phone:text-[13.5px] ${dimmed ? 'opacity-50 hover:opacity-100 focus-visible:opacity-100' : ''}`}
       aria-pressed={selected}
+      aria-description={details}
       onClick={() => onToggle(family.family)}
       onPointerEnter={(event) => { if (event.pointerType !== 'touch') onHighlight(family.family); }}
       onPointerLeave={(event) => { if (event.pointerType !== 'touch') onHighlight(null); }}
-      title={`${family.model.name}, ${family.variants.length} ${family.variants.length === 1 ? 'configuration' : 'configurations'}`}
+      title={`${family.model.name}, ${details}`}
     >
-      <Logo model={family.model} size={13} />
-      <span className="flex-1 overflow-hidden text-ellipsis whitespace-nowrap">
+      <Logo model={family.model} size={15} />
+      <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap">
         {shortName(family.model)}
       </span>
+      {preview && (
+        <span
+          aria-hidden="true"
+          data-picker-preview=""
+          className="flex shrink-0 items-baseline justify-end gap-1.5 text-[11.5px] font-normal tabular-nums whitespace-nowrap mobile:text-[12px] phone:gap-1"
+        >
+          {preview.score && (
+            <span className="min-w-[2.1rem] text-right font-[550] text-fg-2 group-aria-pressed:text-fg phone:min-w-[1.95rem]">
+              {preview.score}
+            </span>
+          )}
+          {preview.value && (
+            <span className="min-w-[3rem] text-right text-fg-3 phone:min-w-[2.8rem]">
+              {preview.value}
+            </span>
+          )}
+        </span>
+      )}
       {/* A filled model-colour check makes selection readable without relying on weight alone. */}
       <span
         aria-hidden="true"
@@ -65,6 +112,8 @@ export const Sidebar = memo(function Sidebar({
   open,
   setOpen,
   frontier,
+  metric = 'cost',
+  subscription = false,
   onHighlight,
 }: {
   settings: Settings;
@@ -72,16 +121,22 @@ export const Sidebar = memo(function Sidebar({
   open: PickerOpen;
   setOpen: (open: PickerOpen) => void;
   frontier: Set<string> | null;
+  metric?: Metric;
+  subscription?: boolean;
   onHighlight: (id: string | null) => void;
 }) {
   const [search, setSearch] = useState('');
+  const [selectedOnly, setSelectedOnly] = useState(false);
+  const [selectedLab, setSelectedLab] = useState<string | null>(null);
   const [browse, setBrowse] = useState(false);
   const [showOpen, setShowOpen] = useState(false);
   const [showOlder, setShowOlder] = useState(false);
   const [catalogLimit, setCatalogLimit] = useState(INITIAL_CATALOG_LIMIT);
-  // Models turned off this visit. Other keeps listing them, so focus stays on the row and the change can be undone.
+  // Models turned off this visit. Other and Selected keep listing them, so focus stays on the row and the change can be undone.
   const [turnedOff, setTurnedOff] = useState<string[]>([]);
+  const subscriptions = useLateStore(pricingStore);
   const phone = useMediaQuery('(max-width: 600px)');
+  const [filterEdges, updateFilterEdges, filterRailRef] = useScrollEdges();
   const input = useRef<HTMLInputElement>(null);
   const catalog = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLElement>(null);
@@ -145,8 +200,10 @@ export const Sidebar = memo(function Sidebar({
       viewport?.removeEventListener('resize', fitKeyboard);
       viewport?.removeEventListener('scroll', fitKeyboard);
       for (const root of roots) root.style.overflow = '';
-      // Each visit starts fresh, so a finished search never hides the presets next time.
+      // Each visit starts fresh, so a finished search or filter never hides the presets next time.
       setSearch('');
+      setSelectedOnly(false);
+      setSelectedLab(null);
       setTurnedOff([]);
       onHighlight(null);
       // Chart points and bars are SVG, so restore focus to those too. A point whose model was just removed,
@@ -193,10 +250,26 @@ export const Sidebar = memo(function Sidebar({
 
   const query = search.trim().toLowerCase();
   const searching = phone && query !== '';
+  const filtered = Boolean(query || selectedOnly || selectedLab);
   const sections = useMemo(() => {
     if (!open) return [];
-    if (query) {
-      return [{ name: 'Results', items: searchFamilies(query) }];
+    if (filtered) {
+      let items = query
+        ? searchFamilies(query)
+        : selectedLab
+          ? labFamilies(selectedLab)
+          : selectedFamilies(listedOthers);
+      if (query && selectedLab) items = items.filter((family) => family.model.lab === selectedLab);
+      if (selectedOnly) items = items.filter((family) => listedOthers.has(family.family));
+      const labLabel = selectedLab ? providerFilters.find((item) => item.lab === selectedLab)?.labName ?? selectedLab : null;
+      const name = query
+        ? 'Results'
+        : selectedOnly && labLabel
+          ? `Selected · ${labLabel}`
+          : selectedOnly
+            ? 'Selected'
+            : labLabel!;
+      return [{ name, items }];
     }
     const selectedOthers = selectedOtherFamilies(listedOthers);
     return [
@@ -212,19 +285,43 @@ export const Sidebar = memo(function Sidebar({
           ]
         : []),
     ];
-  }, [open, query, listedOthers, browse, showOpen, showOlder]);
+  }, [open, filtered, query, selectedOnly, selectedLab, listedOthers, browse, showOpen, showOlder]);
 
-  // Curated sections are always shorter than the limit, so only Other and Results load in steps.
+  const previews = useMemo(() => {
+    if (!open) return new Map<string, FamilyPreview | null>();
+    const map = new Map<string, FamilyPreview | null>();
+    for (const section of sections) {
+      for (const family of section.items.slice(0, catalogLimit)) {
+        if (!map.has(family.family)) {
+          map.set(family.family, familyPreview(family, metric, settings, subscription));
+        }
+      }
+    }
+    return map;
+  }, [
+    open,
+    sections,
+    catalogLimit,
+    metric,
+    subscription,
+    settings.excluded,
+    settings.pricingMode,
+    settings.subscriptionPlans,
+    settings.countResets,
+    subscriptions,
+  ]);
+
+  // Curated sections are always shorter than the limit, so only Other, provider, and Results lists load in steps.
   const hasMoreRows = sections.some((section) => section.items.length > catalogLimit);
 
   useEffect(() => {
     setCatalogLimit(INITIAL_CATALOG_LIMIT);
-  }, [open, query, browse, showOpen, showOlder]);
+  }, [open, query, selectedOnly, selectedLab, browse, showOpen, showOlder]);
   // New results and each visit start at the top. Phones scroll the whole sheet, desktop scrolls the list.
   useLayoutEffect(() => {
     panel.current?.scrollTo(0, 0);
     catalog.current?.scrollTo(0, 0);
-  }, [opened, query]);
+  }, [opened, query, selectedOnly, selectedLab]);
 
   useEffect(() => {
     if (!open || !hasMoreRows) return;
@@ -254,6 +351,15 @@ export const Sidebar = memo(function Sidebar({
     { label: 'Clear', selected: [], pressed: settings.selected.length === 0 },
   ];
 
+  const filterMask =
+    filterEdges.start && filterEdges.end
+      ? 'linear-gradient(to right, transparent, #000 18px, #000 calc(100% - 18px), transparent)'
+      : filterEdges.end
+        ? 'linear-gradient(to right, #000 calc(100% - 18px), transparent)'
+        : filterEdges.start
+          ? 'linear-gradient(to right, transparent, #000 18px)'
+          : undefined;
+
   return (
     <>
       {/* The chart stays visible beside the desktop drawer. This transparent layer takes the click that closes the
@@ -263,14 +369,14 @@ export const Sidebar = memo(function Sidebar({
         id="model-filters"
         // A drawer over the chart on desktop, so selection changes show as you make them. Phones get a full-screen sheet,
         // which fades in rather than slides, so its search field is on screen when it takes focus and the keyboard rises.
-        className={`fixed inset-y-0 right-0 z-30 h-dvh w-[340px] flex-col gap-4 short:gap-3 overflow-hidden bg-bg pr-[var(--drawer-pr)] pl-5 pb-4 [--drawer-pr:max(20px,env(safe-area-inset-right))] shadow-[var(--shadow-pop)] [scrollbar-width:thin] [scrollbar-color:var(--line-2)_var(--bg)] [&>:not(.model-catalog)]:shrink-0 phone:left-0 phone:h-auto phone:w-auto phone:overflow-auto phone:bg-panel phone:overscroll-contain phone:pl-4 phone:shadow-none phone:[--drawer-pr:16px] phone:pb-[calc(24px+var(--keyboard,0px)+env(safe-area-inset-bottom))] phone:motion-safe:animate-[fade-in_160ms_ease-out] ${open ? 'flex' : 'hidden'}`}
+        className={`fixed inset-y-0 right-0 z-30 h-dvh w-[368px] flex-col gap-3.5 short:gap-3 overflow-hidden bg-bg pr-[var(--drawer-pr)] pl-5 pb-4 [--drawer-pr:max(20px,env(safe-area-inset-right))] shadow-[var(--shadow-pop)] [scrollbar-width:thin] [scrollbar-color:var(--line-2)_var(--bg)] [&>:not(.model-catalog)]:shrink-0 phone:left-0 phone:h-auto phone:w-auto phone:overflow-auto phone:bg-panel phone:overscroll-contain phone:pl-4 phone:shadow-none phone:[--drawer-pr:16px] phone:pb-[calc(24px+var(--keyboard,0px)+env(safe-area-inset-bottom))] phone:motion-safe:animate-[fade-in_160ms_ease-out] ${open ? 'flex' : 'hidden'}`}
         ref={panel}
         aria-label="Model filters"
         role="dialog"
         aria-modal
       >
-        {/* The title row and search stay pinned while the list scrolls under them. */}
-        <div className="sticky top-0 z-[1] -mr-[var(--drawer-pr)] -ml-5 flex flex-col gap-4 bg-bg pr-[var(--drawer-pr)] pl-5 short:gap-3 phone:-ml-4 phone:gap-3 phone:bg-panel phone:pl-4 phone:pb-1">
+        {/* The title row, search, and quick filters stay pinned while the list scrolls under them. */}
+        <div className="sticky top-0 z-[1] -mr-[var(--drawer-pr)] -ml-5 flex flex-col gap-3 bg-bg pr-[var(--drawer-pr)] pl-5 short:gap-2.5 phone:-ml-4 phone:gap-2.5 phone:bg-panel phone:pl-4 phone:pb-1">
           <div className="-mr-[var(--drawer-pr)] -ml-5 flex h-[var(--header-height)] items-center gap-2 border-b border-line pr-[var(--drawer-pr)] pl-5 phone:-ml-4 phone:pl-4">
             <h2 className="flex-1 text-[18px] font-[650] tracking-[-0.3px] mobile:text-[18px]">
               Models{' '}
@@ -287,6 +393,9 @@ export const Sidebar = memo(function Sidebar({
                   onClick={() => {
                     update(defaults);
                     setSearch('');
+                    setSelectedOnly(false);
+                    setSelectedLab(null);
+                    setTurnedOff([]);
                   }}
                 >
                   <RotateCcw size={14} aria-hidden="true" />
@@ -301,42 +410,75 @@ export const Sidebar = memo(function Sidebar({
             )}
           </div>
           {open && (
-            // The clear button sits beside the label, not inside it, since a label may only hold its own control.
-            <div className="flex h-10 items-center rounded-lg border border-line-2 bg-panel text-fg-2 hover:border-fg-3 focus-within:border-accent focus-within:ring-1 focus-within:ring-inset focus-within:ring-accent mobile:h-11 phone:border-transparent phone:bg-surface">
-              <label className="flex h-full min-w-0 flex-1 items-center gap-2 pl-3">
-                <Search size={14} aria-hidden="true" />
-                <input
-                  className="h-full min-w-0 flex-1 appearance-none border-0 bg-transparent text-[13px] text-fg focus-visible:outline-none placeholder:text-fg-2 mobile:text-[16px] [&::-webkit-search-cancel-button]:hidden"
-                  ref={input}
-                  type="search"
-                  enterKeyHint="search"
-                  autoComplete="off"
-                  autoCorrect="off"
-                  autoCapitalize="off"
-                  spellCheck={false}
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  // On phones Enter only puts the keyboard away, since every match is already listed.
-                  onKeyDown={(event) => { if (phone && event.key === 'Enter') event.currentTarget.blur(); }}
-                  placeholder="Search models"
-                  aria-label="Search models"
-                />
-              </label>
-              {search ? (
+            <>
+              {/* The clear button sits beside the label, not inside it, since a label may only hold its own control. */}
+              <div className="flex h-10 items-center rounded-lg border border-line-2 bg-panel text-fg-2 hover:border-fg-3 focus-within:border-accent focus-within:ring-1 focus-within:ring-inset focus-within:ring-accent mobile:h-11 phone:border-transparent phone:bg-surface">
+                <label className="flex h-full min-w-0 flex-1 items-center gap-2 pl-3">
+                  <Search size={14} aria-hidden="true" />
+                  <input
+                    className="h-full min-w-0 flex-1 appearance-none border-0 bg-transparent text-[13px] text-fg focus-visible:outline-none placeholder:text-fg-2 mobile:text-[16px] [&::-webkit-search-cancel-button]:hidden"
+                    ref={input}
+                    type="search"
+                    enterKeyHint="search"
+                    autoComplete="off"
+                    autoCorrect="off"
+                    autoCapitalize="off"
+                    spellCheck={false}
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    // On phones Enter only puts the keyboard away, since every match is already listed.
+                    onKeyDown={(event) => { if (phone && event.key === 'Enter') event.currentTarget.blur(); }}
+                    placeholder="Search models"
+                    aria-label="Search models"
+                  />
+                </label>
+                {search ? (
+                  <button
+                    className="flex size-10 shrink-0 items-center justify-center rounded-md text-fg-3 hover:text-fg mobile:size-11"
+                    aria-label="Clear search"
+                    onClick={() => {
+                      setSearch('');
+                      input.current?.focus();
+                    }}
+                  >
+                    <X size={16} aria-hidden="true" />
+                  </button>
+                ) : (
+                  <kbd className="mr-3 flex size-5 items-center justify-center rounded-[4px] border border-line font-sans text-[11px] text-fg-3 mobile:hidden">/</kbd>
+                )}
+              </div>
+              <div
+                ref={filterRailRef}
+                role="group"
+                aria-label="Quick filters"
+                className="flex min-w-0 items-center gap-1.5 overflow-x-auto overscroll-x-contain py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                style={filterMask ? { maskImage: filterMask, WebkitMaskImage: filterMask } : undefined}
+                onScroll={(event) => updateFilterEdges(event.currentTarget)}
+              >
                 <button
-                  className="flex size-10 shrink-0 items-center justify-center rounded-md text-fg-3 hover:text-fg mobile:size-11"
-                  aria-label="Clear search"
+                  className={filterChip}
+                  aria-pressed={selectedOnly}
                   onClick={() => {
-                    setSearch('');
-                    input.current?.focus();
+                    setTurnedOff([]);
+                    setSelectedOnly((current) => !current);
                   }}
                 >
-                  <X size={16} aria-hidden="true" />
+                  Selected
+                  <span className="text-[11px] opacity-80 tabular-nums">{settings.selected.length}</span>
                 </button>
-              ) : (
-                <kbd className="mr-3 flex size-5 items-center justify-center rounded-[4px] border border-line font-sans text-[11px] text-fg-3 mobile:hidden">/</kbd>
-              )}
-            </div>
+                <span aria-hidden="true" className="h-4 w-px shrink-0 bg-line" />
+                {providerFilters.map(({ lab, labName }) => (
+                  <button
+                    key={lab}
+                    className={filterChip}
+                    aria-pressed={selectedLab === lab}
+                    onClick={() => setSelectedLab((current) => (current === lab ? null : lab))}
+                  >
+                    {labName}
+                  </button>
+                ))}
+              </div>
+            </>
           )}
         </div>
         {/* Defer mounting the catalog and controls until the drawer opens, avoiding hundreds of hidden DOM nodes. */}
@@ -352,7 +494,10 @@ export const Sidebar = memo(function Sidebar({
                   key={label}
                   className="seg-btn mobile:min-h-11 mobile:text-[13px]"
                   aria-pressed={pressed}
-                  onClick={() => update({ selected })}
+                  onClick={() => {
+                    setTurnedOff([]);
+                    update({ selected });
+                  }}
                 >
                   {label}
                 </button>
@@ -367,8 +512,8 @@ export const Sidebar = memo(function Sidebar({
                 if (moved && document.activeElement === input.current) input.current?.blur();
               }}>
               {sections.map((section) => (
-                <div className="mb-4 last:mb-0 mobile:scroll-mt-[calc(var(--header-height)+64px)]" key={section.name} data-section={section.name}>
-                  <div className="mb-1 flex items-baseline gap-2.5 mobile:mb-0 mobile:items-center">
+                <div className="mb-4 last:mb-0 mobile:scroll-mt-[calc(var(--header-height)+108px)]" key={section.name} data-section={section.name}>
+                  <div className="mb-1 flex items-baseline gap-2.5 px-1.5 mobile:mb-0 mobile:items-center">
                     <h3 className="flex-1 text-[13px] font-[600] mobile:text-[15px]">{section.name}</h3>
                     {section.name !== 'Frontier' && section.items.length > 0 && (
                       <button
@@ -389,6 +534,7 @@ export const Sidebar = memo(function Sidebar({
                         family={family}
                         selected={selected}
                         dimmed={frontierPick?.has(family.family) === false}
+                        preview={previews.get(family.family) ?? null}
                         onToggle={toggle}
                         onHighlight={onHighlight}
                       />
@@ -400,7 +546,25 @@ export const Sidebar = memo(function Sidebar({
                     </div>
                   )}
                   {section.items.length === 0 && (
-                    <p className="m-0 text-[12px] text-fg-2">No models match. Try another model or lab name.</p>
+                    <div className="flex flex-col items-start gap-1.5 px-1.5 py-2 text-[12px] text-fg-2">
+                      <p className="m-0">
+                        {selectedOnly && !query && !selectedLab
+                          ? 'No models are selected.'
+                          : 'No models match. Try another search or clear filters.'}
+                      </p>
+                      {filtered && (
+                        <button
+                          className="min-h-8 text-[12px] font-[550] text-accent hover:underline mobile:min-h-11 mobile:text-[13px]"
+                          onClick={() => {
+                            setSearch('');
+                            setSelectedOnly(false);
+                            setSelectedLab(null);
+                          }}
+                        >
+                          Clear filters
+                        </button>
+                      )}
+                    </div>
                   )}
                 </div>
               ))}
@@ -428,8 +592,8 @@ export const Sidebar = memo(function Sidebar({
                 ))}
               </div>
             </div>
-            {/* A search already covers every model. */}
-            {!query && <div className="flex flex-col gap-2.5 border-t border-line pt-3.5">
+            {/* A search or quick filter already covers every matching model. */}
+            {!filtered && <div className="flex flex-col gap-2.5 border-t border-line pt-3.5">
               <button
                 className="inline-flex min-h-10 items-center gap-1.5 self-start text-left text-[13px] font-[550] text-accent hover:underline mobile:min-h-11 mobile:text-[14px]"
                 aria-expanded={browse}
