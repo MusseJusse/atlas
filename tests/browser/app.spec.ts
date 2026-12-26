@@ -795,6 +795,10 @@ test('phone scatter supports touch scrubbing, vertical scroll, overlap cycling, 
 
   const effortButtons = details.locator('.touch-effort-btn');
   expect(await effortButtons.count()).toBeGreaterThan(2);
+  const effortHeights = await effortButtons.evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect().height));
+  for (const height of effortHeights) {
+    expect(height).toBeGreaterThanOrEqual(44);
+  }
   const pressedBefore = await details.locator('.touch-effort-btn[aria-pressed="true"]').innerText();
   const nextBtn = details.locator('.touch-effort-btn[aria-pressed="false"]').last();
   const nextLabel = await nextBtn.innerText();
@@ -864,11 +868,10 @@ test('phone scatter supports touch scrubbing, vertical scroll, overlap cycling, 
       cluster: boxes('.touch-cluster-btn'),
     };
   });
+  expect(dockTargets.icons).toHaveLength(2);
+  expect(dockTargets.cluster).toHaveLength(1);
   for (const box of [...dockTargets.icons, ...dockTargets.cluster]) {
     expect(box.width).toBeGreaterThanOrEqual(44);
-    expect(box.height).toBeGreaterThanOrEqual(44);
-  }
-  for (const box of dockTargets.efforts) {
     expect(box.height).toBeGreaterThanOrEqual(44);
   }
   const topBtnBottom = Math.max(...dockTargets.icons.map((b) => b.bottom));
