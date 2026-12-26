@@ -1143,14 +1143,19 @@ test('deselecting a scatter table row clears chart dimming and restores frontier
 
   // Touch tap twice on a real touch context also leaves the chart un-dimmed with frontier labels restored.
   const touchContext = await browser.newContext({ viewport: { width: 360, height: 800 }, hasTouch: true, isMobile: true });
+  const touchErrors: string[] = [];
   try {
     const touchPage = await touchContext.newPage();
+    touchPage.on('pageerror', (error) => touchErrors.push(error.message));
+    touchPage.on('console', (message) => {
+      if (message.type() === 'error') touchErrors.push(message.text());
+    });
     await touchPage.route('**/_vercel/**', (route) => route.fulfill({ status: 204, body: '' }));
     await touchPage.route('**/vitals.vercel-insights.com/**', (route) => route.fulfill({ status: 204, body: '' }));
     await touchPage.goto(page.url());
     const touchSvg = touchPage.locator('#cost-intelligence svg[role=group]');
     await expect(touchSvg).toBeVisible();
-    const touchRow = touchPage.locator('#cost-intelligence .score-row').first();
+    const touchRow = touchPage.locator('#cost-intelligence .score-row').nth(3);
     const touchDetails = touchPage.getByRole('complementary', { name: 'Selected configuration' });
     await touchRow.tap();
     await expect(touchDetails).toBeVisible();
@@ -1162,6 +1167,7 @@ test('deselecting a scatter table row clears chart dimming and restores frontier
     await expect(touchRow).toHaveAttribute('data-endpoint', 'false');
     await expect(touchSvg.locator('.scatter-dimmed')).toHaveCount(0);
     await expect(touchSvg.locator('[data-label-point]')).toHaveCount(3);
+    expect(touchErrors).toEqual([]);
   } finally {
     await touchContext.close();
   }
