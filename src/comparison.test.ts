@@ -93,3 +93,59 @@ it('supports legacy variant ids, unmeasured effort fallbacks, and single-side pa
     ['gpt-6-3-astra', 'low'],
   ]);
 });
+
+it('restores saved compare pairs, lets URL params override them, and degrades stale saved IDs gracefully', () => {
+  const saved = { left: 'kimi-k3-1-pro-max', right: 'gpt-6-luna-max' };
+
+  // Clean Compare URLs (with or without unrelated params) restore the saved pair.
+  expect(readPair('?page=compare', saved).map((m) => [m.family, m.effort])).toEqual([
+    ['kimi-k3-1-pro', 'max'],
+    ['gpt-6-luna', 'max'],
+  ]);
+  expect(readPair('?page=compare&utm_source=nav', saved).map((m) => [m.family, m.effort])).toEqual([
+    ['kimi-k3-1-pro', 'max'],
+    ['gpt-6-luna', 'max'],
+  ]);
+
+  // Same-family effort pairs restore cleanly too.
+  expect(
+    readPair('?page=compare', { left: 'gpt-6-3-astra-medium', right: 'gpt-6-3-astra-max' }).map((m) => [m.family, m.effort]),
+  ).toEqual([
+    ['gpt-6-3-astra', 'medium'],
+    ['gpt-6-3-astra', 'max'],
+  ]);
+
+  // Explicit URL query params always override saved preferences (both two-sided and single-sided).
+  expect(
+    readPair('?page=compare&left=gemini-4-neon-low&right=claude-opus-5-5-max', saved).map((m) => [m.family, m.effort]),
+  ).toEqual([
+    ['gemini-4-neon', 'low'],
+    ['claude-opus-5-5', 'max'],
+  ]);
+  expect(readPair('?page=compare&right=gpt-6-3-astra-low', saved).map((m) => [m.family, m.effort])).toEqual([
+    ['claude-fable-5-2', 'high'],
+    ['gpt-6-3-astra', 'low'],
+  ]);
+  expect(readPair('?page=compare&left=stale-url&right=stale-url', saved).map((m) => [m.family, m.effort])).toEqual([
+    ['gpt-6-3-astra', 'high'],
+    ['claude-fable-5-2', 'high'],
+  ]);
+
+  // Stale saved IDs degrade gracefully on one side, both sides, or corrupted identical variants.
+  expect(readPair('?page=compare', { left: 'retired-model-high', right: 'gpt-6-luna-max' }).map((m) => [m.family, m.effort])).toEqual([
+    ['gpt-6-3-astra', 'high'],
+    ['gpt-6-luna', 'max'],
+  ]);
+  expect(readPair('?page=compare', { left: 'retired-model-high', right: 'gpt-6-3-astra-medium' }).map((m) => [m.family, m.effort])).toEqual([
+    ['claude-fable-5-2', 'high'],
+    ['gpt-6-3-astra', 'medium'],
+  ]);
+  expect(readPair('?page=compare', { left: 'retired-a', right: 'retired-b' }).map((m) => [m.family, m.effort])).toEqual([
+    ['gpt-6-3-astra', 'high'],
+    ['claude-fable-5-2', 'high'],
+  ]);
+  expect(readPair('?page=compare', { left: 'gpt-6-3-astra-high', right: 'gpt-6-3-astra-high' }).map((m) => [m.family, m.effort])).toEqual([
+    ['gpt-6-3-astra', 'high'],
+    ['claude-fable-5-2', 'high'],
+  ]);
+});

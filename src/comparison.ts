@@ -2,12 +2,13 @@ import snapshot from 'virtual:benchmarks';
 import type { Model } from './data/schema';
 import { defaultSelected } from './default-selected';
 import { format, metrics } from './formatModel';
+import { hasCompareQueryParams, type SavedComparePair } from './preferences';
 
 export const comparisonMetrics = ['intelligence', 'cost', 'time', 'tokens'] as const;
 export type ComparisonMetric = typeof comparisonMetrics[number];
 export type Pair = readonly [Model, Model];
 
-function modelParam(model: Model) {
+export function modelParam(model: Model) {
   return `${model.family}-${model.effort}`;
 }
 
@@ -64,10 +65,12 @@ function readSide(value: string | null): Model | null {
   return null;
 }
 
-export function readPair(search: string): Pair {
+export function readPair(search: string, saved?: SavedComparePair): Pair {
   const params = new URLSearchParams(search);
-  const explicitLeft = readSide(params.get('left'));
-  const explicitRight = readSide(params.get('right'));
+  const useSaved = saved !== undefined && !hasCompareQueryParams(search);
+  const explicitLeft = readSide(useSaved ? saved.left : params.get('left'));
+  const rawRight = readSide(useSaved ? saved.right : params.get('right'));
+  const explicitRight = useSaved && explicitLeft && rawRight && rawRight.id === explicitLeft.id ? null : rawRight;
   const defaultLeft = byId.get('gpt-6-3-astra-high') ?? chooseEffort(choices[0]!, 'high');
   const defaultRight = byId.get('claude-fable-5-2-high') ?? chooseEffort(choices[1]!, 'high');
   const left = explicitLeft

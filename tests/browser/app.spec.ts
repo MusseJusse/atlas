@@ -1119,6 +1119,159 @@ test('selecting a model in Benchmarks shows a deterministic insight across mobil
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
+test('top navigation shows Atlas identity, clearer primary hierarchy, comfortable touch targets, and zero overflow across viewports', async ({ page }) => {
+  for (const theme of ['light', 'dark'] as const) {
+    await page.addInitScript((t) => localStorage.setItem('benchmark-theme', t), theme);
+    for (const size of [
+      { width: 360, height: 800 },
+      { width: 375, height: 667 },
+      { width: 390, height: 844 },
+      { width: 1440, height: 1000 },
+    ]) {
+      await page.setViewportSize(size);
+      await page.goto('/');
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
+
+      const header = await page.evaluate(() => {
+        const hd = document.querySelector<HTMLElement>('.site-hd')!;
+        const brand = document.querySelector<HTMLElement>('.brand')!;
+        const brandMark = brand.querySelector('svg')!.getBoundingClientRect();
+        const themeBtn = document.querySelector<HTMLElement>('.theme-btn')!.getBoundingClientRect();
+        const links = [...document.querySelectorAll<HTMLElement>('.nav-link')].map((el) => {
+          const rect = el.getBoundingClientRect();
+          const style = getComputedStyle(el);
+          return {
+            label: el.textContent?.trim() ?? '',
+            secondary: el.classList.contains('nav-link-secondary'),
+            width: rect.width,
+            height: rect.height,
+            lines: el.getClientRects().length,
+            fontSize: parseFloat(style.fontSize),
+            fontWeight: parseFloat(style.fontWeight),
+          };
+        });
+        return {
+          docOverflow: document.documentElement.scrollWidth > window.innerWidth,
+          headerOverflow: hd.scrollWidth > hd.clientWidth,
+          brandVisible: getComputedStyle(brand).display !== 'none' && brandMark.width >= 16,
+          themeWidth: themeBtn.width,
+          themeHeight: themeBtn.height,
+          links,
+        };
+      });
+
+      expect(header.docOverflow).toBe(false);
+      expect(header.headerOverflow).toBe(false);
+      expect(header.brandVisible).toBe(true);
+      expect(header.links.map((l) => l.label)).toEqual(['Benchmarks', 'Efficiency', 'Compare', 'Changelog']);
+
+      const primary = header.links.filter((l) => !l.secondary);
+      const changelog = header.links.find((l) => l.secondary)!;
+      expect(primary).toHaveLength(3);
+      for (const link of header.links) {
+        expect(link.lines).toBe(1);
+        expect(link.height).toBeGreaterThanOrEqual(size.width <= 600 ? 44 : 60);
+      }
+      for (const link of primary) {
+        expect(link.fontSize).toBeGreaterThan(changelog.fontSize);
+        expect(link.fontWeight).toBeGreaterThan(changelog.fontWeight);
+      }
+      expect(header.themeHeight).toBeGreaterThanOrEqual(size.width <= 600 ? 44 : 40);
+      expect(header.themeWidth).toBeGreaterThanOrEqual(40);
+    }
+  }
+
+  // Active Changelog at 360px (heavier active weight) still fits on one line with zero overflow.
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto('/?page=changelog');
+  await expect(page.getByRole('heading', { name: 'Model changes', exact: true })).toBeVisible();
+  expect(await page.evaluate(() => {
+    const hd = document.querySelector<HTMLElement>('.site-hd')!;
+    const wrapped = [...document.querySelectorAll<HTMLElement>('.nav-link')].some((el) => el.getClientRects().length > 1);
+    return !wrapped && hd.scrollWidth <= hd.clientWidth && document.documentElement.scrollWidth <= window.innerWidth;
+  })).toBe(true);
+});
+
+test('local preferences persist across reloads and navigation while shared URLs override and stale state degrades gracefully', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/');
+  await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
+
+  // 1. Customize selected models (including a non-default model), reasoning filters, and chart view.
+  await page.keyboard.press('/');
+  const picker = page.getByRole('dialog', { name: 'Model filters' });
+  await picker.getByRole('searchbox', { name: 'Search models' }).fill('gemini 4 carbon');
+  await picker.getByRole('button', { name: /Gemini 4 Carbon/ }).click();
+  await picker.getByRole('button', { name: 'Clear search' }).click();
+  await picker.getByRole('button', { name: 'max', exact: true }).click();
+  await picker.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(page.locator('.models-btn-n')).toHaveText(`${defaultSelected.length + 1}`);
+
+  await page.locator('summary[aria-label^="Horizontal axis"]').click();
+  await page.getByRole('group', { name: 'Horizontal axis' }).getByRole('button', { name: 'Tokens per task', exact: true }).click();
+  await expect(page.locator('#tokens-task svg[role=group]')).toBeVisible();
+
+  // Navigate away and back to clean `/` — saved models, reasoning filters, and chart restore.
+  await page.getByRole('link', { name: 'Efficiency', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('cheapest model');
+  await page.getByRole('link', { name: 'Benchmarks', exact: true }).click();
+  await expect(page.locator('#tokens-task svg[role=group]')).toBeVisible();
+  await expect(page.locator('.models-btn-n')).toHaveText(`${defaultSelected.length + 1}`);
+
+  // Fresh navigation to `/` also restores saved preferences.
+  await page.goto('/');
+  await expect(page.locator('#tokens-task svg[role=group]')).toBeVisible();
+  await expect(page.locator('.models-btn-n')).toHaveText(`${defaultSelected.length + 1}`);
+  await page.keyboard.press('/');
+  await expect(picker.getByRole('button', { name: 'max', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await picker.getByRole('button', { name: 'Done', exact: true }).click();
+
+  // 2. Shared URL with explicit query parameters overrides saved preferences without clobbering them.
+  await page.goto('/?selected=gpt-6-luna&chart=intelligence');
+  await expect(page.locator('#intelligence svg[role=group]')).toBeVisible();
+  await expect(page.locator('.models-btn-n')).toHaveText('1');
+
+  await page.goto('/');
+  await expect(page.locator('#tokens-task svg[role=group]')).toBeVisible();
+  await expect(page.locator('.models-btn-n')).toHaveText(`${defaultSelected.length + 1}`);
+
+  // 3. Compare persists the last chosen model pair across navigation/reload, while shared URLs override.
+  await page.getByRole('link', { name: 'Compare', exact: true }).click();
+  await page.getByRole('button', { name: /^Right model/ }).click();
+  await page.getByRole('combobox', { name: 'Search models or labs' }).fill('gemini4neon');
+  await page.keyboard.press('Enter');
+  await page.getByLabel('Left reasoning effort').selectOption({ value: 'medium' });
+  await expect(page).toHaveURL(/left=gpt-6-3-astra-medium&right=gemini-4-neon-/);
+
+  await page.goto('/?page=compare');
+  await expect(page.getByLabel('Left reasoning effort')).toHaveValue('medium');
+  await expect(page.getByRole('button', { name: /^Right model/ })).toContainText(/Gemini 4 Neon/);
+
+  await page.goto('/?page=compare&left=kimi-k3-1-pro-max&right=gpt-6-luna-max');
+  await expect(page.getByRole('button', { name: /^Left model/ })).toContainText(/Kimi K3.1 Pro/);
+  await expect(page.getByRole('button', { name: /^Right model/ })).toContainText(/Luna/);
+
+  // 4. Stale or invalid saved IDs degrade gracefully with zero errors.
+  await page.evaluate(() => {
+    localStorage.setItem('atlas-preferences', JSON.stringify({
+      version: 1,
+      selected: ['retired-model-2024', 'another-removed-model'],
+      excluded: ['obsolete-effort'],
+      chart: 'removed-chart-view',
+      compare: { left: 'retired-left-high', right: 'retired-right-high' },
+    }));
+  });
+  await page.goto('/');
+  await expect(page.locator('#cost-intelligence svg[role=group]')).toBeVisible();
+  await expect(page.locator('.models-btn-n')).toHaveText(`${defaultSelected.length}`);
+
+  await page.goto('/?page=compare');
+  await expect(page.locator('#compare')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Left model/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Right model/ })).toBeVisible();
+});
+
 test('deselecting a scatter table row clears chart dimming and restores frontier labels while preserving keyboard navigation', async ({ page, browser }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto('/');
