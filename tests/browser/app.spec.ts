@@ -639,6 +639,35 @@ test('score rows pin the same point across layouts and restore focus on close', 
 });
 
 test('phone labels follow their points in Frontier mode and clear during inspection', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  for (const route of ['/', '/?chart=time-intelligence']) {
+    await page.goto(route);
+    const svg = page.locator('.chart-svg-scatter');
+    const labels = svg.locator('[data-label-point]');
+    await expect(labels).toHaveCount(3);
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    const { svgRight, svgLeft, boxes } = await svg.evaluate((el) => {
+      const sr = el.getBoundingClientRect();
+      const rects = [...el.querySelectorAll('[data-label-point]')].map((node) => {
+        const r = node.getBoundingClientRect();
+        return { x: r.x, y: r.y, width: r.width, height: r.height };
+      });
+      return { svgLeft: sr.left, svgRight: sr.right, boxes: rects };
+    });
+    for (const [index, box] of boxes.entries()) {
+      expect(box.x).toBeGreaterThanOrEqual(svgLeft);
+      expect(svgRight - (box.x + box.width)).toBeGreaterThanOrEqual(16);
+      for (const other of boxes.slice(index + 1)) {
+        const separated =
+          box.x + box.width <= other.x ||
+          other.x + other.width <= box.x ||
+          box.y + box.height <= other.y ||
+          other.y + other.height <= box.y;
+        expect(separated).toBe(true);
+      }
+    }
+  }
+
   await page.setViewportSize({ width: 375, height: 667 });
   await page.goto('/?frontier=true');
   const labels = page.locator('.chart-svg-scatter [data-label-point]');
