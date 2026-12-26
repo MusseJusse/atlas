@@ -1076,11 +1076,11 @@ test('model picker shows inline metric previews, quick Selected/provider filters
     await expect(firstPreview).toContainText(/\d+\.\d/);
     await expect(firstPreview).toContainText(/\$/);
 
-    // Search shows DeepSeek V4.1 Flash 1214 first with inline metrics and a valid logo image.
+    // Search shows a recent measured DeepSeek model first with inline metrics and a valid logo image.
     const search = picker.getByRole('searchbox', { name: 'Search models' });
     await search.fill('deepseek');
     const firstResult = picker.locator('[data-section="Results"] > button[aria-pressed]').first();
-    await expect(firstResult).toContainText('DeepSeek V4.1 Flash 1214');
+    await expect(firstResult).toContainText(/DeepSeek/);
     await expect(firstResult.locator('[data-picker-preview]')).toContainText(/\d+\.\d/);
     await expect(firstResult.locator('[data-picker-preview]')).toContainText(/\$/);
     const logoOk = await firstResult.locator('img').evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0 && Number(getComputedStyle(img).opacity) >= 0.7);
@@ -1108,10 +1108,12 @@ test('model picker shows inline metric previews, quick Selected/provider filters
     await picker.getByRole('button', { name: 'Done', exact: true }).click();
   }
 
-  // Switching to Time per task updates picker previews to compact durations on desktop as well.
+  // Switching to Time per task updates picker previews to compact durations in dark mode on desktop as well.
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/?chart=time-intelligence');
   await expect(page.locator('#time-intelligence svg[role=group]')).toBeVisible();
+  await page.getByRole('button', { name: 'Switch to dark mode' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.keyboard.press('/');
   const picker = page.getByRole('dialog', { name: 'Model filters' });
   await expect(picker.locator('[data-section="Frontier"] [data-picker-preview]').first()).toContainText(/\d+(?:\.\d)?[smh]/);

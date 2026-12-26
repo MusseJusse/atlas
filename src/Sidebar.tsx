@@ -34,7 +34,7 @@ const CATALOG_STEP = 80;
 /** Dashed toggle that fills when pressed. Callers set the padding above 900px. */
 const chip = 'min-h-8 rounded-md border border-dashed border-line-2 text-[12px] text-fg-3 hover:bg-hover hover:text-fg aria-pressed:border-solid aria-pressed:border-transparent aria-pressed:bg-accent-soft aria-pressed:font-[550] aria-pressed:text-accent mobile:min-h-11 mobile:px-3 mobile:text-[14px]';
 /** Lightweight pill toggle for quick Selected / provider filters. */
-const filterChip = 'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border border-line bg-panel px-2.5 text-[12px] font-[500] whitespace-nowrap text-fg-2 hover:border-line-2 hover:bg-hover hover:text-fg aria-pressed:border-transparent aria-pressed:bg-accent-soft aria-pressed:font-[550] aria-pressed:text-accent mobile:h-9 mobile:px-3 mobile:text-[13px] phone:bg-surface';
+const filterChip = 'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border border-line bg-panel px-2.5 text-[12px] font-[500] whitespace-nowrap text-fg-2 hover:border-line-2 hover:bg-hover hover:text-fg focus-visible:-outline-offset-2 aria-pressed:border-transparent aria-pressed:bg-accent-soft aria-pressed:font-[550] aria-pressed:text-accent mobile:h-9 mobile:px-3 mobile:text-[13px] phone:bg-surface';
 
 function previewDescription(family: Family, preview: FamilyPreview | null) {
   const parts = [`${family.variants.length} ${family.variants.length === 1 ? 'configuration' : 'configurations'}`];
@@ -87,11 +87,9 @@ const SidebarRow = memo(function SidebarRow({
               {preview.score}
             </span>
           )}
-          {preview.value && (
-            <span className="min-w-[3rem] text-right text-fg-3 phone:min-w-[2.8rem]">
-              {preview.value}
-            </span>
-          )}
+          <span className="min-w-[3rem] text-right text-fg-3 phone:min-w-[2.8rem]">
+            {preview.value ?? ''}
+          </span>
         </span>
       )}
       {/* A filled model-colour check makes selection readable without relying on weight alone. */}
@@ -287,29 +285,24 @@ export const Sidebar = memo(function Sidebar({
     ];
   }, [open, filtered, query, selectedOnly, selectedLab, listedOthers, browse, showOpen, showOlder]);
 
-  const previews = useMemo(() => {
-    if (!open) return new Map<string, FamilyPreview | null>();
-    const map = new Map<string, FamilyPreview | null>();
-    for (const section of sections) {
-      for (const family of section.items.slice(0, catalogLimit)) {
-        if (!map.has(family.family)) {
-          map.set(family.family, familyPreview(family, metric, settings, subscription));
-        }
-      }
+  const previewCache = useMemo(
+    () => new Map<string, FamilyPreview | null>(),
+    [
+      metric,
+      subscription,
+      settings.excluded,
+      settings.pricingMode,
+      settings.subscriptionPlans,
+      settings.countResets,
+      subscriptions,
+    ],
+  );
+  const getPreview = (family: Family) => {
+    if (!previewCache.has(family.family)) {
+      previewCache.set(family.family, familyPreview(family, metric, settings, subscription));
     }
-    return map;
-  }, [
-    open,
-    sections,
-    catalogLimit,
-    metric,
-    subscription,
-    settings.excluded,
-    settings.pricingMode,
-    settings.subscriptionPlans,
-    settings.countResets,
-    subscriptions,
-  ]);
+    return previewCache.get(family.family) ?? null;
+  };
 
   // Curated sections are always shorter than the limit, so only Other, provider, and Results lists load in steps.
   const hasMoreRows = sections.some((section) => section.items.length > catalogLimit);
@@ -534,7 +527,7 @@ export const Sidebar = memo(function Sidebar({
                         family={family}
                         selected={selected}
                         dimmed={frontierPick?.has(family.family) === false}
-                        preview={previews.get(family.family) ?? null}
+                        preview={getPreview(family)}
                         onToggle={toggle}
                         onHighlight={onHighlight}
                       />
@@ -559,6 +552,7 @@ export const Sidebar = memo(function Sidebar({
                             setSearch('');
                             setSelectedOnly(false);
                             setSelectedLab(null);
+                            input.current?.focus();
                           }}
                         >
                           Clear filters

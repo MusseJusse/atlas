@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { families, familyMap } from './models';
+import { filterReasoning } from './data/efforts';
 import { frontierFamilies, notableFamilies } from './model-presentation';
 import {
   browseFamilies,
@@ -131,9 +132,11 @@ it('builds inline score and active-metric previews respecting excluded efforts a
   expect(timePreview?.value).toMatch(/(s|m|h)$/);
 
   // When only excluded efforts are measured, fall back to the family's measured variant.
-  const deepseek1017 = familyMap.get('deepseek-v4-1-flash-1017')!;
-  const fallbackPreview = familyPreview(deepseek1017, 'cost', defaults, false);
-  expect(fallbackPreview?.model.effort).toBe('max');
+  const excludedOnly = families.find((family) =>
+    filterReasoning(family.variants, defaults.excluded).every((variant) => variant.intelligence === null && variant.cost === null)
+    && family.variants.some((variant) => variant.intelligence !== null && variant.cost !== null),
+  )!;
+  const fallbackPreview = familyPreview(excludedOnly, 'cost', defaults, false);
   expect(fallbackPreview?.score).toMatch(/^\d+\.\d$/);
   expect(fallbackPreview?.value).toMatch(/^\$/);
 

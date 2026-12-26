@@ -276,7 +276,6 @@
   @media (width <= 375px) {
     .touch-dock-top { font-size: 13px; column-gap: 5px; }
     .touch-dock-peer, .touch-dock-delta { font-size: 11.5px; }
-    .touch-dock-icon-btn { width: 30px; }
   }
   .touch-dock-peer { display: flex; gap: 3px; min-width: 0; overflow: hidden; grid-column: 1; color: var(--fg-2); font-weight: 400; }
   .touch-dock-delta[data-tone='better'] { color: var(--positive); }
@@ -297,6 +296,7 @@
     color: var(--fg-2);
   }
   .touch-dock-icon-btn:active { background: var(--hover); color: var(--accent); }
+  @media (width <= 375px) { .touch-dock-icon-btn { width: 30px; } }
   .touch-dock-bottom {
     display: flex;
     align-items: center;
