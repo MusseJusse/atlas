@@ -13,9 +13,10 @@ import { effortGroup } from './data/efforts';
 import { usePage } from './usePage';
 import type { Model } from './data/schema';
 import {
-  advantage, choices, chooseEffort, comparisonMetrics, costGap, measurement, readPair, scoreGap, variants, writePairUrl,
+  advantage, choices, chooseEffort, comparisonMetrics, costGap, measurement, modelParam, readPair, scoreGap, variants, writePairUrl,
   type ComparisonMetric, type Pair,
 } from './comparison';
+import { hasCompareQueryParams, readSavedPreferences, saveComparePreference } from './preferences';
 import './compare.css';
 
 const labels: Record<ComparisonMetric, string> = {
@@ -330,25 +331,28 @@ function EffortChart({ pair, metric, choose }: ChartProps) {
 
 export function Compare() {
   usePage('Atlas · Compare models');
-  const [pair, setPair] = useState(() => readPair(location.search));
+  const initialSavedPair = useRef(Boolean(!hasCompareQueryParams(location.search) && readSavedPreferences().compare));
+  const [pair, setPair] = useState(() => readPair(location.search, readSavedPreferences().compare));
   const [open, setOpen] = useState<ComparisonMetric | null>(null);
   const [left, right] = pair;
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
-    if (params.has('left') || params.has('right')) {
+    if (params.has('left') || params.has('right') || initialSavedPair.current) {
+      initialSavedPair.current = false;
       const normalized = writePairUrl(location.href, pair);
       if (normalized.href !== location.href) history.replaceState(null, '', normalized);
     }
   }, [pair]);
 
   useEffect(() => {
-    const restore = () => setPair(readPair(location.search));
+    const restore = () => setPair(readPair(location.search, readSavedPreferences().compare));
     window.addEventListener('popstate', restore);
     return () => window.removeEventListener('popstate', restore);
   }, []);
 
   function update(next: Pair) {
+    saveComparePreference({ left: modelParam(next[0]), right: modelParam(next[1]) });
     history.replaceState(null, '', writePairUrl(location.href, next));
     setPair(next);
   }

@@ -21,6 +21,7 @@ import {
 } from './catalog-store';
 import { metrics, resolveView, viewDescriptions, views, type ViewId } from './chart-definitions';
 import { chartDescending, defaultView, readSettings, readView, writeSettings, type Settings } from './state';
+import { readSavedPreferences, saveBenchmarkPreferences } from './preferences';
 import { COMPACT_SCATTER_FALLBACK_QUERY, isCompactViewport } from './view-preference';
 import { formatUtcDate } from './formatDate';
 import { SiteHeader } from './SiteHeader';
@@ -39,8 +40,8 @@ const horizontalOptions = [
 export function Benchmarks() {
   usePage('Atlas · AI model benchmarks');
   const search = typeof location === 'undefined' ? '' : location.search;
-  const [settings, setSettings] = useState(() => readSettings(search));
-  const [active, setActive] = useState<ViewId>(() => readView(search, isCompactViewport()));
+  const [settings, setSettings] = useState(() => readSettings(search, readSavedPreferences()));
+  const [active, setActive] = useState<ViewId>(() => readView(search, isCompactViewport(), readSavedPreferences()));
   const [pickerOpen, setPickerOpen] = useState<PickerOpen>(false);
   const [sidebarMod, warmSidebar] = useLazyModule(sidebarModule, pickerOpen);
   const catalog = useLateStore(catalogStore);
@@ -50,8 +51,23 @@ export function Benchmarks() {
   const phone = useMediaQuery('(max-width: 600px)');
   const compact = useMediaQuery(COMPACT_SCATTER_FALLBACK_QUERY);
   const update = useCallback(
-    (patch: Partial<Settings>) => setSettings((current) => ({ ...current, ...patch })),
+    (patch: Partial<Settings>) => {
+      if ('selected' in patch || 'excluded' in patch) {
+        saveBenchmarkPreferences({
+          ...('selected' in patch ? { selected: patch.selected } : {}),
+          ...('excluded' in patch ? { excluded: patch.excluded } : {}),
+        });
+      }
+      setSettings((current) => ({ ...current, ...patch }));
+    },
     [],
+  );
+  const chooseView = useCallback(
+    (next: ViewId) => {
+      saveBenchmarkPreferences({ chart: next === defaultView(compact) ? undefined : next });
+      setActive(next);
+    },
+    [compact],
   );
 
   useEffect(() => {
@@ -140,8 +156,9 @@ export function Benchmarks() {
       const apply = () => {
         // A newer Back or Forward has replaced this one while its chart was loading.
         if (id !== navigation) return;
-        setSettings(readSettings(nextSearch));
-        setActive(readView(nextSearch, isCompactViewport()));
+        const saved = readSavedPreferences();
+        setSettings(readSettings(nextSearch, saved));
+        setActive(readView(nextSearch, isCompactViewport(), saved));
       };
       if (preload) void preload.catch(() => {}).finally(apply);
       else apply();
@@ -157,7 +174,7 @@ export function Benchmarks() {
       <a href="#benchmark-workspace" className="sr-only skip-link">
         Skip to benchmarks
       </a>
-      <SiteHeader current="benchmarks" onCurrent={() => setActive(defaultView(compact))} />
+      <SiteHeader current="benchmarks" onCurrent={() => chooseView(defaultView(compact))} />
       {SidebarComponent ? (
         <SidebarComponent
           settings={settings}
@@ -181,7 +198,7 @@ export function Benchmarks() {
                 label={metrics[scatter ? 'intelligence' : view.metric].label}
                 options={verticalOptions}
                 current={scatter ? 'intelligence' : view.id}
-                choose={(id) => { if (!(scatter && id === 'intelligence')) setActive(id); }}
+                choose={(id) => { if (!(scatter && id === 'intelligence')) chooseView(id); }}
                 align="start"
               />
               {scatter && <span className="axis-vs" aria-hidden="true">vs</span>}
@@ -190,7 +207,7 @@ export function Benchmarks() {
                 label={scatter ? `${metrics[view.metric].label}, ${linear ? 'linear' : 'log'}` : 'Models, ranked'}
                 options={horizontalOptions}
                 current={scatter ? view.id : 'models'}
-                choose={(id) => { if (id !== 'models') setActive(id); else if (scatter) setActive('intelligence'); }}
+                choose={(id) => { if (id !== 'models') chooseView(id); else if (scatter) chooseView('intelligence'); }}
                 align="end"
               >
                 {scatter ? <span className="choice-lbl">{metrics[view.metric].label}</span> : undefined}

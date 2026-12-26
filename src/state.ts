@@ -3,6 +3,7 @@ import { defaultSelected } from './default-selected';
 import { metrics, views, type Metric, type ViewId } from './chart-definitions';
 export { defaultView, readView } from './view-preference';
 import { readSubscriptionPlansFromStore, type PricingSettings } from './pricing-store';
+import { hasBenchmarkQueryParams, type SavedPreferences } from './preferences';
 import { effortGroup, efforts } from './data/efforts';
 
 export type Settings = PricingSettings & {
@@ -36,17 +37,38 @@ function readIds<Id extends string>(value: string, known: readonly Id[]): Id[] {
   );
 }
 
-export function readSettings(search: string): Settings {
+function resolveSavedSelected(savedSelected: readonly string[] | undefined): string[] {
+  if (!savedSelected?.length) return defaults.selected;
+  const known = getFamilyIds();
+  const valid = [...new Set(savedSelected)].filter((id) => known.includes(id));
+  return valid.length ? valid : defaults.selected;
+}
+
+function resolveSavedExcluded(savedExcluded: readonly string[] | undefined): string[] {
+  if (savedExcluded === undefined) return defaults.excluded;
+  if (savedExcluded.length === 0) return [];
+  const valid = [...new Set(savedExcluded.map(effortGroup))].filter((id) =>
+    efforts.some((effort) => effort === id),
+  );
+  return valid.length ? valid : defaults.excluded;
+}
+
+export function readSettings(search: string, saved?: SavedPreferences): Settings {
   const params = new URLSearchParams(search);
+  const useSaved = saved !== undefined && !hasBenchmarkQueryParams(search);
   const selected = params.get('selected');
   const excluded = params.get('excluded');
   return {
-    selected: selected === null
-      ? defaults.selected
-      : readIds(selected, getFamilyIds()),
-    excluded: excluded === null
-      ? defaults.excluded
-      : readIds(excluded.split(',').map(effortGroup).join(','), efforts),
+    selected: selected !== null
+      ? readIds(selected, getFamilyIds())
+      : useSaved
+        ? resolveSavedSelected(saved.selected)
+        : defaults.selected,
+    excluded: excluded !== null
+      ? readIds(excluded.split(',').map(effortGroup).join(','), efforts)
+      : useSaved
+        ? resolveSavedExcluded(saved.excluded)
+        : defaults.excluded,
     pricingMode: params.get('pricing') === 'subscription' ? 'subscription' : 'api',
     subscriptionPlans: readSubscriptionPlansFromStore(params.getAll('plan')),
     countResets: params.get('resets') === 'true',
