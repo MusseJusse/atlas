@@ -852,6 +852,29 @@ test('phone scatter supports touch scrubbing, vertical scroll, overlap cycling, 
 
   const clusterBtn = details.locator('.touch-cluster-btn');
   await expect(clusterBtn).toBeVisible();
+  const dockTargets = await details.evaluate((el) => {
+    const boxes = (selector: string) =>
+      [...el.querySelectorAll(selector)].map((node) => {
+        const r = node.getBoundingClientRect();
+        return { width: r.width, height: r.height, top: r.top, bottom: r.bottom };
+      });
+    return {
+      icons: boxes('.touch-dock-icon-btn'),
+      efforts: boxes('.touch-effort-btn'),
+      cluster: boxes('.touch-cluster-btn'),
+    };
+  });
+  for (const box of [...dockTargets.icons, ...dockTargets.cluster]) {
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+  }
+  for (const box of dockTargets.efforts) {
+    expect(box.height).toBeGreaterThanOrEqual(44);
+  }
+  const topBtnBottom = Math.max(...dockTargets.icons.map((b) => b.bottom));
+  const bottomBtnTop = Math.min(...[...dockTargets.efforts, ...dockTargets.cluster].map((b) => b.top));
+  expect(topBtnBottom).toBeLessThanOrEqual(bottomBtnTop + 0.5);
+
   const firstModelName = await details.locator('.touch-dock-model strong').innerText();
   await clusterBtn.click();
   const secondModelName = await details.locator('.touch-dock-model strong').innerText();
@@ -1037,6 +1060,9 @@ test('selecting a model in Benchmarks shows a deterministic insight across mobil
     await expect(details.locator('.touch-dock-peer')).toContainText(/^vs /);
     await expect(details.locator('.touch-dock-delta').first()).toContainText(/pts$/);
     await expect(details.locator('.touch-dock-delta').last()).toContainText(/cost|Same cost|vs \$0/);
+    const scoreDeltaBox = (await details.locator('.touch-dock-delta').first().boundingBox())!;
+    const resourceDeltaBox = (await details.locator('.touch-dock-delta').last().boundingBox())!;
+    expect(resourceDeltaBox.x - (scoreDeltaBox.x + scoreDeltaBox.width)).toBeGreaterThanOrEqual(8);
     await details.getByRole('button', { name: 'Configuration details' }).click();
     const sheet = page.getByRole('dialog', { name: 'Configuration details' });
     const insight = sheet.locator('[data-insight]');
