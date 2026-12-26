@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 import { defaultSelected } from './default-selected';
 import { lazyModule } from './lazy';
+import { hasBenchmarkQueryParams, readSavedPreferences } from './preferences';
 import { isCompactViewport, readView } from './view-preference';
 
 const defaultSelectedSet = new Set<string>(defaultSelected);
@@ -23,15 +24,17 @@ export function getLoadedPage(page: string | null): ComponentType | null {
 /** Preload only the extra data or chart chunks required by a Benchmarks query string, viewport default, or saved view. Returns null for default desktop `/`. */
 export function preloadBenchmarkSearch(search: string): Promise<unknown> | null {
   const params = new URLSearchParams(search);
+  const saved = hasBenchmarkQueryParams(search) ? undefined : readSavedPreferences();
   const tasks: Promise<unknown>[] = [];
   const selected = params.get('selected');
-  if (selected !== null && selected.split(',').some((id) => id !== '' && !defaultSelectedSet.has(id))) {
+  const selectedIds = selected !== null ? selected.split(',') : (saved?.selected ?? []);
+  if (selectedIds.some((id) => id !== '' && !defaultSelectedSet.has(id))) {
     tasks.push(import('./models'));
   }
   if (params.get('pricing') === 'subscription' || params.has('plan')) {
     tasks.push(import('./data/subscriptions'));
   }
-  const resolvedId = readView(search, isCompactViewport());
+  const resolvedId = readView(search, isCompactViewport(), saved);
   if (barViewIds.has(resolvedId)) {
     const phone = typeof matchMedia === 'function' && matchMedia('(max-width: 600px)').matches;
     tasks.push(import('./charts/lazy-views').then<unknown>((m) => (phone ? m.rankingModule : m.barPlotModule).load()));

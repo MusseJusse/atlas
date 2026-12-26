@@ -3,6 +3,7 @@ import './preact-lite';
 import { App } from './App';
 import { views } from './chart-definitions';
 import { LoadFailed } from './LoadFailed';
+import { hasBenchmarkQueryParams, hasSavedBenchmarkPreferences, readSavedPreferences } from './preferences';
 import { preloadPage } from './routes';
 import { isCompactViewport, readView } from './view-preference';
 import './styles.css';
@@ -30,8 +31,10 @@ try {
 }
 
 const initialPage = new URLSearchParams(location.search).get('page');
-const initialView = readView(location.search, isCompactViewport());
-const canHydrate = !location.search && defaultTheme && initialView === views[0].id && root.hasChildNodes();
+const savedPreferences = hasBenchmarkQueryParams(location.search) ? undefined : readSavedPreferences();
+const initialView = readView(location.search, isCompactViewport(), savedPreferences);
+const hasSavedBenchmarks = savedPreferences ? hasSavedBenchmarkPreferences(savedPreferences) : false;
+const canHydrate = !location.search && defaultTheme && !hasSavedBenchmarks && initialView === views[0].id && root.hasChildNodes();
 
 function replaceRoot(content: typeof app) {
   delete document.documentElement.dataset.routePending;

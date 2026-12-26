@@ -108,3 +108,83 @@ describe('compact viewport default fallback', () => {
     expect(writeSettings(defaults, 'cost-intelligence', 'cost-intelligence')).toBe('/');
   });
 });
+
+describe('local preference persistence, URL overrides, and stale-state fallback', () => {
+  it('restores saved models, reasoning filters, and preferred chart when the URL has no benchmark params', () => {
+    const [first, second] = defaults.selected;
+    const saved = {
+      selected: [second, first],
+      excluded: [] as string[],
+      chart: 'tokens-task' as const,
+    };
+
+    for (const search of ['', '/', '?utm_source=share']) {
+      expect(readSettings(search, saved)).toEqual({
+        ...defaults,
+        selected: [second, first],
+        excluded: [],
+      });
+      expect(readView(search, false, saved)).toBe('tokens-task');
+      expect(readView(search, true, saved)).toBe('tokens-task');
+    }
+  });
+
+  it('always gives explicit URL query parameters precedence over saved local preferences', () => {
+    const [first, second] = defaults.selected;
+    const saved = {
+      selected: [second],
+      excluded: ['low'],
+      chart: 'intelligence' as const,
+    };
+
+    // Full explicit URL params override saved values.
+    expect(readSettings(`?selected=${first}&excluded=high`, saved)).toMatchObject({
+      selected: [first],
+      excluded: ['high'],
+    });
+    expect(readView('?chart=time-intelligence', false, saved)).toBe('time-intelligence');
+
+    // Partial shared URLs treat omitted params as defaults (matching writeSettings) rather than leaking local prefs.
+    expect(readSettings(`?selected=${first}`, saved)).toMatchObject({
+      selected: [first],
+      excluded: defaults.excluded,
+    });
+    expect(readView(`?selected=${first}`, false, saved)).toBe('cost-intelligence');
+    expect(readSettings('?chart=cost-task', saved)).toEqual(defaults);
+    expect(readSettings('?frontier=true', saved)).toEqual({ ...defaults, frontier: true });
+    expect(readView('?frontier=true', false, saved)).toBe('cost-intelligence');
+
+    // Explicit empty or unknown URL params also override saved local preferences.
+    expect(readSettings('?selected=&excluded=', saved)).toMatchObject({
+      selected: [],
+      excluded: [],
+    });
+    expect(readView('?chart=unknown', true, saved)).toBe('intelligence');
+    expect(readView('?chart=unknown', false, saved)).toBe('cost-intelligence');
+  });
+
+  it('degrades gracefully when saved model IDs, reasoning filters, or chart IDs are stale', () => {
+    const [first, second] = defaults.selected;
+
+    // Partially stale model list keeps valid models in order.
+    expect(
+      readSettings('', { selected: ['retired-model-v1', second, 'also-gone', first, second] }).selected,
+    ).toEqual([second, first]);
+
+    // Completely stale model list falls back to defaultSelected rather than rendering an empty chart.
+    expect(readSettings('', { selected: ['retired-model-v1', 'retired-model-v2'] }).selected).toEqual(
+      defaults.selected,
+    );
+
+    // Legacy reasoning IDs normalize and unknown ones drop; all-stale falls back to default exclusions.
+    expect(readSettings('', { excluded: ['minimal', 'obsolete-effort', 'persistent'] }).excluded).toEqual([
+      'low',
+      'max',
+    ]);
+    expect(readSettings('', { excluded: ['obsolete-effort'] }).excluded).toEqual(defaults.excluded);
+
+    // Stale chart ID falls back to viewport default.
+    expect(readView('', false, { chart: 'removed-chart' as never })).toBe('cost-intelligence');
+    expect(readView('', true, { chart: 'removed-chart' as never })).toBe('intelligence');
+  });
+});
