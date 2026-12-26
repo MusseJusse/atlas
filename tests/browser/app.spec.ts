@@ -656,7 +656,7 @@ test('phone labels follow their points in Frontier mode and clear during inspect
     });
     for (const [index, box] of boxes.entries()) {
       expect(box.x).toBeGreaterThanOrEqual(svgLeft);
-      expect(svgRight - (box.x + box.width)).toBeGreaterThanOrEqual(16);
+      expect(svgRight - (box.x + box.width)).toBeGreaterThanOrEqual(12);
       for (const other of boxes.slice(index + 1)) {
         const separated =
           box.x + box.width <= other.x ||

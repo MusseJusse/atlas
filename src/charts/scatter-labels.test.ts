@@ -94,13 +94,13 @@ const timeView = views.find((v) => v.id === 'time-intelligence')!;
 const tokensView = views.find((v) => v.id === 'tokens-task')!;
 
 it.each([
-  ...[360, 375, 390, 480].map((phoneWidth) => ({ phoneWidth, view: costView, settings: defaults })),
-  ...[360, 375, 390, 480].map((phoneWidth) => ({ phoneWidth, view: timeView, settings: defaults })),
-  ...[360, 375, 390].map((phoneWidth) => ({ phoneWidth, view: tokensView, settings: defaults })),
-  { phoneWidth: 360, view: costView, settings: { ...defaults, pricingMode: 'subscription' as const } },
-  { phoneWidth: 360, view: tokensView, settings: { ...defaults, excluded: ['none'] } },
-  { phoneWidth: 375, view: tokensView, settings: { ...defaults, excluded: ['none'] } },
-])('fits leaders and routes clear leader lines on $view.id ($settings.pricingMode) at $phoneWidth px', ({ phoneWidth, view, settings }) => {
+  ...[360, 375, 390, 480].map((phoneWidth) => ({ caseLabel: 'cost-intelligence', phoneWidth, view: costView, settings: defaults })),
+  ...[360, 375, 390, 480].map((phoneWidth) => ({ caseLabel: 'time-intelligence', phoneWidth, view: timeView, settings: defaults })),
+  ...[360, 375, 390].map((phoneWidth) => ({ caseLabel: 'tokens-task', phoneWidth, view: tokensView, settings: defaults })),
+  { caseLabel: 'cost-intelligence subscription', phoneWidth: 360, view: costView, settings: { ...defaults, pricingMode: 'subscription' as const } },
+  { caseLabel: 'tokens-task max reasoning', phoneWidth: 360, view: tokensView, settings: { ...defaults, excluded: ['none'] } },
+  { caseLabel: 'tokens-task max reasoning', phoneWidth: 375, view: tokensView, settings: { ...defaults, excluded: ['none'] } },
+])('fits leaders and routes clear leader lines on $caseLabel at $phoneWidth px', ({ phoneWidth, view, settings }) => {
   const width = phoneWidth - 32;
   const selected = visibleModels(settings.selected, []);
   const rows = measureScatterRows(visibleChartRows(selected, view, settings), view.metric, false);
@@ -158,6 +158,7 @@ it('routes a leader line around a nearby obstacle dot and keeps right-edge paddi
     cost: 4,
     intelligence: 59,
   };
+  // Sits directly on the leader's default straight-up segment (clear of the label box above it).
   const obstacle = {
     ...frontier,
     id: 'obstacle',
@@ -165,7 +166,7 @@ it('routes a leader line around a nearby obstacle dot and keeps right-edge paddi
     lab: 'outside',
     family: 'obstacle',
     effortOrder: 20,
-    cost: 2.3,
+    cost: 4,
     intelligence: 61,
   };
   const rightEdge = {
@@ -186,8 +187,14 @@ it('routes a leader line around a nearby obstacle dot and keeps right-edge paddi
   expect(rightLabel.x + rightLabel.halfWidth).toBeLessThanOrEqual(width - 12);
 
   const leaderLabel = labels.find((l) => l.point.row.id === 'leader')!;
+  const leaderPt = geometry.points.find((p) => p.row.id === 'leader')!;
   const obstaclePt = geometry.points.find((p) => p.row.id === 'obstacle')!;
   expect(leaderLabel).toBeDefined();
+  // Confirm obstacle sits directly between leader and its default centered-above label, forcing rerouting.
+  expect(Math.abs(obstaclePt.x - leaderPt.x)).toBeLessThan(1);
+  expect(leaderPt.y - obstaclePt.y).toBeGreaterThan(10);
+  expect(leaderPt.y - obstaclePt.y).toBeLessThan(26);
+  expect(leaderLabel.x).not.toBeCloseTo(leaderPt.x, 1);
   const segments = parsePathSegments(leaderLabel.path);
   for (const [index, seg] of segments.entries()) {
     expect(segmentPointDistance(seg, obstaclePt.x, obstaclePt.y, index === 0 ? 7.6 : 0)).toBeGreaterThan(7.6);

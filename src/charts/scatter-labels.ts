@@ -52,12 +52,29 @@ function orient(ax: number, ay: number, bx: number, by: number, cx: number, cy: 
   return (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
 }
 
+function onSegment(ax: number, ay: number, bx: number, by: number, px: number, py: number) {
+  return (
+    px >= Math.min(ax, bx) - 1e-6 &&
+    px <= Math.max(ax, bx) + 1e-6 &&
+    py >= Math.min(ay, by) - 1e-6 &&
+    py <= Math.max(ay, by) + 1e-6
+  );
+}
+
 function segmentsIntersect([x1, y1, x2, y2]: Segment, [x3, y3, x4, y4]: Segment) {
   const d1 = orient(x1, y1, x2, y2, x3, y3);
   const d2 = orient(x1, y1, x2, y2, x4, y4);
   const d3 = orient(x3, y3, x4, y4, x1, y1);
   const d4 = orient(x3, y3, x4, y4, x2, y2);
-  return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0));
+  if (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))) {
+    return true;
+  }
+  return (
+    (d1 === 0 && onSegment(x1, y1, x2, y2, x3, y3)) ||
+    (d2 === 0 && onSegment(x1, y1, x2, y2, x4, y4)) ||
+    (d3 === 0 && onSegment(x3, y3, x4, y4, x1, y1)) ||
+    (d4 === 0 && onSegment(x3, y3, x4, y4, x2, y2))
+  );
 }
 
 function segmentHitsLabel(segment: Segment, box: LabelBox) {
@@ -144,23 +161,23 @@ export function scatterLabels({ points, left, bottom, series }: ScatterGeometry,
   const pointRadius = (point: ScatterPoint) => (endpoints.has(point.row.id) ? 7.6 : 5.3);
   const maxRight = width - RIGHT_MARGIN;
 
-  for (const point of leaders) {
+  for (const [leaderIndex, point] of leaders.entries()) {
     const name = shortName(point.row);
     // Allow for wide glyphs and the outline around 12px text.
     const halfWidth = Math.ceil(name.length * 3.5) + 2;
     const { x: px, y: py } = point;
     const center = Math.max(left + halfWidth, Math.min(maxRight - halfWidth, px));
     const rightPeers = leaders.filter((p) => p.x > px && p.x - px < 80 && Math.abs(p.y - py) < 24);
-    const rightmostPeer = rightPeers.reduce<ScatterPoint | null>(
-      (bestPeer, peer) => (!bestPeer || peer.x > bestPeer.x ? peer : bestPeer),
-      null,
-    );
-    const reserved: LabelBox[] = rightmostPeer
+    const unplacedRightmostPeer = leaders
+      .slice(leaderIndex + 1)
+      .filter((p) => p.x > px && p.x - px < 80 && Math.abs(p.y - py) < 24)
+      .reduce<ScatterPoint | null>((bestPeer, peer) => (!bestPeer || peer.x > bestPeer.x ? peer : bestPeer), null);
+    const reserved: LabelBox[] = unplacedRightmostPeer
       ? (() => {
-          const rhw = Math.ceil(shortName(rightmostPeer.row).length * 3.5) + 2;
+          const rhw = Math.ceil(shortName(unplacedRightmostPeer.row).length * 3.5) + 2;
           return [{
-            x: Math.max(left + rhw, Math.min(maxRight - rhw, rightmostPeer.x)),
-            y: Math.max(12, rightmostPeer.y - 36),
+            x: Math.max(left + rhw, Math.min(maxRight - rhw, unplacedRightmostPeer.x)),
+            y: Math.max(12, unplacedRightmostPeer.y - 36),
             halfWidth: rhw,
           }];
         })()
@@ -168,7 +185,7 @@ export function scatterLabels({ points, left, bottom, series }: ScatterGeometry,
     const positions: { x: number; y: number; centered: boolean }[] = [];
 
     // Leave the space above a tight pair for the point closest to the right edge.
-    if (rightmostPeer) {
+    if (rightPeers.length > 0) {
       positions.push({ x: px - halfWidth - 54, y: Math.max(11, py - 18), centered: false });
     }
     positions.push({ x: center, y: Math.max(12, py - 36), centered: true });
@@ -187,6 +204,7 @@ export function scatterLabels({ points, left, bottom, series }: ScatterGeometry,
     let best: (PlacedLabel & { cost: number }) | null = null;
 
     for (let index = 0; index < positions.length; index++) {
+      if (best && best.cost <= index) break;
       const { x, y, centered } = positions[index]!;
       if (x - halfWidth < left || x + halfWidth > maxRight || y < 11 || y > bottom - 11) continue;
       if (points.some((p) => Math.abs(p.x - x) < halfWidth + 10 && Math.abs(p.y - y) < 16)) continue;
