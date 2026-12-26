@@ -2,7 +2,7 @@ import { SvgLogo } from '../Logo';
 import { formatModelValue, metrics, shortName, type Metric } from '../formatModel';
 import { modelColor } from '../model-presentation';
 import { taskCostLabel } from '../pricing-store';
-import { isActiveEndpoint, type Interactions } from './interactions';
+import { isActiveEndpoint, scoreRowHighlight, type Interactions } from './interactions';
 import { scoreHeaderHeight, scoreTableWidth, type ScatterGeometry } from './scatter-geometry';
 
 export function ScatterLegend({
@@ -69,10 +69,7 @@ export function ScatterLegend({
                 title={description}
                 aria-label={description}
                 aria-pressed={interactions.pinned?.id === row.id}
-                onPointerEnter={(event) => { if (event.pointerType === 'mouse') interactions.highlight(row.family); }}
-                onPointerLeave={() => interactions.highlight(null)}
-                onFocus={(event) => { if (event.currentTarget.matches(':focus-visible')) interactions.highlight(row.family); }}
-                onBlur={() => interactions.highlight(null)}
+                {...scoreRowHighlight(row.family, interactions)}
                 onClick={(event) => {
                   if (stacked && interactions.pinned?.id !== row.id) {
                     event.currentTarget.closest('.chart-wrap')?.scrollIntoView({ block: 'start' });

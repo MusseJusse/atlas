@@ -55,8 +55,12 @@ export const Chart = memo(function Chart({
   const [barPlot] = useLazyModule(barPlotModule, !scatter && !phone);
   const [rankingMod] = useLazyModule(rankingModule, !scatter && phone);
 
+  // The point, label, or legend button that pinned the card, so closing it returns focus to that exact control.
+  const pinOrigin = useRef<HTMLElement | SVGElement | null>(null);
+
   if (prevViewId !== view.id) {
     setPrevViewId(view.id);
+    pinOrigin.current = null;
     setHoveredId(null);
     setPinnedId(null);
     setScrubbing(false);
@@ -122,14 +126,17 @@ export const Chart = memo(function Chart({
   }, []);
 
   const handleTogglePin = useCallback((model: Model) => {
+    if (resolvedPinnedRef.current?.id === model.id) pinOrigin.current = null;
     setHoveredId(null);
     setLockedClusterIds(null);
+    setLocalHighlighted(null);
     setPinnedId((previous) => (previous === model.id ? null : model.id));
   }, []);
 
   const handleSelectEffort = useCallback((row: ScatterRow, viaTouch: boolean) => {
     setHoveredId(null);
     setLockedClusterIds(null);
+    setLocalHighlighted(null);
     setPinnedId(row.id);
     if (viaTouch) hapticTick();
   }, []);
@@ -142,6 +149,7 @@ export const Chart = memo(function Chart({
     const next = cluster[(index + 1) % cluster.length]!;
     setLockedClusterIds(cluster.map((point) => point.row.id));
     setHoveredId(null);
+    setLocalHighlighted(null);
     setPinnedId(next.row.id);
     hapticTick();
   }, []);
@@ -210,9 +218,11 @@ export const Chart = memo(function Chart({
     const enterScrub = (clientX: number, clientY: number) => {
       state = 'scrubbing';
       scrubbedId = activeModelRef.current?.id ?? null;
+      pinOrigin.current = null;
       setScrubbing(true);
       setPinnedId(null);
       setLockedClusterIds(null);
+      setLocalHighlighted(null);
       snapScrubAt(clientX, clientY, true);
     };
 
@@ -296,6 +306,7 @@ export const Chart = memo(function Chart({
         setScrubbing(false);
         setHoveredId(null);
         setLockedClusterIds(null);
+        setLocalHighlighted(null);
         if (committedId) setPinnedId(committedId);
         return;
       }
@@ -323,27 +334,33 @@ export const Chart = memo(function Chart({
               const next = cluster[(index + 1) % cluster.length]!;
               setLockedClusterIds(cluster.map((point) => point.row.id));
               setHoveredId(null);
+              setLocalHighlighted(null);
               setPinnedId(next.row.id);
               hapticTick();
               return;
             }
             if (currentPinned.id === hit.row.id) {
+              pinOrigin.current = null;
               setPinnedId(null);
               setHoveredId(null);
               setLockedClusterIds(null);
+              setLocalHighlighted(null);
               return;
             }
           }
           setHoveredId(null);
           setLockedClusterIds(null);
+          setLocalHighlighted(null);
           setPinnedId(hit.row.id);
           hapticEngage();
         } else if (currentPinned) {
           if (event.cancelable) event.preventDefault();
           lastTouchEndRef.current = performance.now();
+          pinOrigin.current = null;
           setPinnedId(null);
           setHoveredId(null);
           setLockedClusterIds(null);
+          setLocalHighlighted(null);
         }
         return;
       }
@@ -391,8 +408,6 @@ export const Chart = memo(function Chart({
   const touchDockRef = useRef(touchDock);
   touchDockRef.current = touchDock;
   const detailsBelow = scatter && ready && !phone && settings.labels && scatterGeo?.stacked === true;
-  // The point, label, or legend button that pinned the card, so closing it returns focus to that exact control.
-  const pinOrigin = useRef<HTMLElement | SVGElement | null>(null);
 
   const closeOnBackground = useCallback((event: MouseEvent<SVGSVGElement>) => {
     if (performance.now() - lastTouchEndRef.current < TOUCH_GHOST_MS) return;
@@ -400,9 +415,11 @@ export const Chart = memo(function Chart({
       event.target instanceof SVGRectElement &&
       event.target.classList.contains('chart-background')
     ) {
+      pinOrigin.current = null;
       setPinnedId(null);
       setHoveredId(null);
       setLockedClusterIds(null);
+      setLocalHighlighted(null);
     }
   }, []);
 
@@ -420,6 +437,7 @@ export const Chart = memo(function Chart({
     setPinnedId(null);
     setHoveredId(null);
     setLockedClusterIds(null);
+    setLocalHighlighted(null);
   }, [detailsBelow]);
 
   const BarView = barPlot?.BarChartView;
