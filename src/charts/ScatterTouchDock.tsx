@@ -6,10 +6,17 @@ import { Logo } from '../Logo';
 import { formatModelValue, metrics, shortName, type Metric } from '../formatModel';
 import { modelColor } from '../model-presentation';
 import { taskCostLabel } from '../pricing-store';
+import { compareHref, preloadSection } from '../routes';
 import type { Model } from '../data/schema';
 import type { ScatterRow } from './scatter-geometry';
 import { priceBasis, touchInsight } from './touch-insight';
 import { shortEffortLabel, stepEffort, type ScatterPoint } from './touch-scrub';
+
+const CompareIcon = () => (
+  <Icon size={16} strokeWidth={1.9} aria-hidden="true">
+    <path d="M4 8h15l-3.5-3.5M20 16H5l3.5 3.5" />
+  </Icon>
+);
 
 const InfoIcon = () => (
   <Icon size={16} strokeWidth={1.9} aria-hidden="true">
@@ -190,6 +197,7 @@ export function ScatterTouchDock({
 
   const supportingMetric: Metric = metric === 'cost' ? 'tokensTotal' : 'cost';
   const supportingLabel = supportingMetric === 'cost' ? 'Cost' : 'Tokens';
+  const compareUrl = pinned ? compareHref(pinned) : null;
 
   return (
     <div
@@ -307,6 +315,19 @@ export function ScatterTouchDock({
                   <CycleIcon />
                 </span>
               </button>
+            )}
+            {pinned && compareUrl && !scrubbing && (
+              <a
+                href={compareUrl}
+                className="touch-dock-icon-btn"
+                aria-label={`Compare ${pinned.name}`}
+                title={`Compare ${pinned.name}`}
+                onPointerEnter={() => preloadSection(compareUrl)}
+                onFocus={() => preloadSection(compareUrl)}
+                onTouchStart={() => preloadSection(compareUrl)}
+              >
+                <CompareIcon />
+              </a>
             )}
           </div>
           {sheetOpen && pinned && DetailsSheet && (

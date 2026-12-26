@@ -21,7 +21,7 @@ export function Logo({ model, size = 15, tint = false }: { model: Model; size?: 
   }
   return logos.has(model.lab) ? (
     <img
-      className={`shrink-0 object-contain align-middle group-[:not([aria-pressed=true])]:opacity-40 group-hover:opacity-100 ${monochrome.has(model.lab) ? 'logo-mono' : ''}`}
+      className={`shrink-0 object-contain align-middle group-[:not([aria-pressed=true])]:opacity-80 group-hover:opacity-100 ${monochrome.has(model.lab) ? 'logo-mono' : ''}`}
       src={`/logos/${model.lab}.svg`}
       width={size}
       height={size}
@@ -29,8 +29,8 @@ export function Logo({ model, size = 15, tint = false }: { model: Model; size?: 
     />
   ) : (
     <span
-      className="shrink-0 align-middle group-[:not([aria-pressed=true])]:opacity-40 group-hover:opacity-100 inline-flex items-center justify-center rounded-[3px] bg-hover font-semibold text-fg-2 leading-none"
-      style={{ width: size, height: size, fontSize: size * 0.65 }}
+      className="shrink-0 align-middle group-[:not([aria-pressed=true])]:opacity-80 group-hover:opacity-100 inline-flex items-center justify-center rounded-[4px] bg-surface ring-1 ring-inset ring-line font-semibold text-fg-2 leading-none"
+      style={{ width: size, height: size, fontSize: size * 0.62 }}
       aria-hidden="true"
     >
       {model.labName[0]}

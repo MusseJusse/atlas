@@ -51,7 +51,7 @@ export function App() {
       const target = event.target instanceof Element ? event.target.closest('a') : null;
       if (!target || target.target || target.hasAttribute('download')) return;
       const href = target.getAttribute('href');
-      if (href !== '/' && href !== '?page=efficiency' && href !== '?page=compare' && href !== '?page=changelog') return;
+      if (!href || !(href === '/' || href.startsWith('/?') || href.startsWith('?page='))) return;
       event.preventDefault();
       const url = target.href;
       const parsed = new URL(url);

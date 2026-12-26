@@ -53,6 +53,13 @@ export function preloadPage(page: string | null, search = ''): Promise<unknown> 
   return tasks.length ? Promise.all(tasks) : null;
 }
 
+/** Link to open Compare with this model and reasoning level pre-loaded when it has an Intelligence score. */
+export function compareHref(model: { family: string; effort: string; intelligence: number | null }) {
+  return model.intelligence !== null ? `?page=compare&left=${encodeURIComponent(`${model.family}-${model.effort}`)}` : null;
+}
+
 export function preloadSection(href: string) {
-  void preloadPage(new URLSearchParams(href).get('page'))?.catch(() => {});
+  const query = href.indexOf('?');
+  const search = query >= 0 ? href.slice(query) : '';
+  void preloadPage(new URLSearchParams(search).get('page'), search)?.catch(() => {});
 }

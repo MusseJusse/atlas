@@ -1,7 +1,18 @@
 import { expect, it } from 'vitest';
-import { families } from './models';
+import { families, familyMap } from './models';
+import { filterReasoning } from './data/efforts';
 import { frontierFamilies, notableFamilies } from './model-presentation';
-import { browseFamilies, curatedSections, searchFamilies, selectedOtherFamilies } from './sidebar-catalogue';
+import {
+  browseFamilies,
+  curatedSections,
+  familyPreview,
+  labFamilies,
+  providerFilters,
+  searchFamilies,
+  selectedFamilies,
+  selectedOtherFamilies,
+} from './sidebar-catalogue';
+import { defaults } from './state';
 
 it.each(['DeepSeek', 'Anthropic'])('lists recent releases first for %s', (lab) => {
   const results = searchFamilies(lab).filter(({ model }) => model.labName === lab);
@@ -77,4 +88,59 @@ it('returns only selected non-curated families for the Other section', () => {
   expect(selectedOtherFamilies(new Set())).toEqual([]);
   expect(selectedOtherFamilies(new Set([frontierFamilies[0]!, other.family]))).toEqual([other]);
   expect(selectedOtherFamilies(new Set([frontierFamilies[0]!]))).toEqual([]);
+});
+
+it('orders selected families by Frontier, Notable, then Other', () => {
+  const other = browseFamilies(new Set(), true, true)[0]!;
+  const notable = notableFamilies[0]!;
+  const frontier = frontierFamilies[0]!;
+  const ordered = selectedFamilies(new Set([other.family, notable, frontier]));
+  expect(ordered.map((family) => family.family)).toEqual([frontier, notable, other.family]);
+});
+
+it('lists unique provider filters starting with curated labs and sorts lab families with measured models first', () => {
+  const labs = providerFilters.map((entry) => entry.lab);
+  expect(new Set(labs).size).toBe(labs.length);
+  expect(labs.slice(0, 3)).toEqual(['openai', 'anthropic', 'google']);
+  expect(labs).toContain('deepseek');
+  expect(labs).toContain('mistral');
+
+  const deepseek = labFamilies('deepseek');
+  expect(deepseek.length).toBeGreaterThan(2);
+  expect(deepseek.every((family) => family.model.lab === 'deepseek')).toBe(true);
+  const firstUnmeasured = deepseek.findIndex((family) => family.variants.every((variant) => variant.intelligence === null));
+  expect(firstUnmeasured).toBeGreaterThan(0);
+  expect(deepseek.slice(firstUnmeasured).every((family) => family.variants.every((variant) => variant.intelligence === null))).toBe(true);
+});
+
+it('builds inline score and active-metric previews respecting excluded efforts and fallbacks', () => {
+  const astra = familyMap.get('gpt-6-3-astra')!;
+  const costPreview = familyPreview(astra, 'cost', defaults, false);
+  expect(costPreview?.model.effort).toBe('xhigh');
+  expect(costPreview?.score).toMatch(/^\d+\.\d$/);
+  expect(costPreview?.value).toMatch(/^\$/);
+
+  // Intelligence ranking falls back to cost as the second preview value instead of duplicating score.
+  const intelligencePreview = familyPreview(astra, 'intelligence', defaults, false);
+  expect(intelligencePreview?.metric).toBe('cost');
+  expect(intelligencePreview?.score).toBe(costPreview?.score);
+  expect(intelligencePreview?.value).toBe(costPreview?.value);
+
+  // Time view previews compact durations.
+  const timePreview = familyPreview(astra, 'time', defaults, false);
+  expect(timePreview?.metric).toBe('time');
+  expect(timePreview?.value).toMatch(/(s|m|h)$/);
+
+  // When only excluded efforts are measured, fall back to the family's measured variant.
+  const excludedOnly = families.find((family) =>
+    filterReasoning(family.variants, defaults.excluded).every((variant) => variant.intelligence === null && variant.cost === null)
+    && family.variants.some((variant) => variant.intelligence !== null && variant.cost !== null),
+  )!;
+  const fallbackPreview = familyPreview(excludedOnly, 'cost', defaults, false);
+  expect(fallbackPreview?.score).toMatch(/^\d+\.\d$/);
+  expect(fallbackPreview?.value).toMatch(/^\$/);
+
+  // Unmeasured families return null rather than placeholder dashes.
+  const unmeasured = families.find((family) => family.variants.every((variant) => variant.intelligence === null && variant.cost === null))!;
+  expect(familyPreview(unmeasured, 'cost', defaults, false)).toBeNull();
 });

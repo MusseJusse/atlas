@@ -30,7 +30,9 @@ it('shows the full model identity and accessible measurement labels', () => {
 
   const solMarkup = render(sol);
   expect(solMarkup).toContain('$0.393');
+  expect(solMarkup).toContain('href="?page=compare&amp;left=gpt-6-1-sol-xhigh"');
   expect(solMarkup).toContain('Artificial Analysis');
+  expect(render({ ...sol, intelligence: null })).not.toContain('page=compare');
 });
 
 it('shows missing values as unavailable', () => {
