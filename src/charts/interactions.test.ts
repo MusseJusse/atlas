@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { models } from '../models';
-import { nearestPoint, pinHandlers } from './interactions';
+import { nearestPoint, pinHandlers, scoreRowHighlight } from './interactions';
 
 it('runs the same pin action for mouse, Enter and Space', () => {
   const model = models[0]!;
@@ -43,4 +43,34 @@ it('resolves exact overlaps consistently and ignores points beyond the hit radiu
   expect(nearestPoint(points, 18, 5, 13)).toBe(points[1]);
   expect(nearestPoint(points, 18.1, 5, 13)).toBeNull();
   expect(nearestPoint([], 5, 5, 13)).toBeNull();
+});
+
+it('highlights score rows on mouse hover and keyboard focus only while nothing is pinned', () => {
+  const model = models[0]!;
+  const highlight = vi.fn();
+
+  const idle = scoreRowHighlight(model.family, { pinned: null, highlight });
+  idle.onPointerEnter({ pointerType: 'touch' });
+  idle.onFocus({ currentTarget: { matches: () => false } });
+  expect(highlight).not.toHaveBeenCalled();
+
+  idle.onPointerEnter({ pointerType: 'mouse' });
+  expect(highlight).toHaveBeenLastCalledWith(model.family);
+  idle.onPointerLeave();
+  expect(highlight).toHaveBeenLastCalledWith(null);
+
+  idle.onFocus({ currentTarget: { matches: (selector) => selector === ':focus-visible' } });
+  expect(highlight).toHaveBeenLastCalledWith(model.family);
+  idle.onBlur();
+  expect(highlight).toHaveBeenLastCalledWith(null);
+
+  highlight.mockClear();
+  const pinned = scoreRowHighlight(model.family, { pinned: model, highlight });
+  pinned.onPointerEnter({ pointerType: 'mouse' });
+  pinned.onFocus({ currentTarget: { matches: () => true } });
+  expect(highlight).not.toHaveBeenCalled();
+  pinned.onPointerLeave();
+  pinned.onBlur();
+  expect(highlight).toHaveBeenNthCalledWith(1, null);
+  expect(highlight).toHaveBeenNthCalledWith(2, null);
 });

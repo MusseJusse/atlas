@@ -122,14 +122,17 @@ export const Chart = memo(function Chart({
   }, []);
 
   const handleTogglePin = useCallback((model: Model) => {
+    if (resolvedPinnedRef.current?.id === model.id) pinOrigin.current = null;
     setHoveredId(null);
     setLockedClusterIds(null);
+    setLocalHighlighted(null);
     setPinnedId((previous) => (previous === model.id ? null : model.id));
   }, []);
 
   const handleSelectEffort = useCallback((row: ScatterRow, viaTouch: boolean) => {
     setHoveredId(null);
     setLockedClusterIds(null);
+    setLocalHighlighted(null);
     setPinnedId(row.id);
     if (viaTouch) hapticTick();
   }, []);
@@ -142,6 +145,7 @@ export const Chart = memo(function Chart({
     const next = cluster[(index + 1) % cluster.length]!;
     setLockedClusterIds(cluster.map((point) => point.row.id));
     setHoveredId(null);
+    setLocalHighlighted(null);
     setPinnedId(next.row.id);
     hapticTick();
   }, []);
@@ -213,6 +217,7 @@ export const Chart = memo(function Chart({
       setScrubbing(true);
       setPinnedId(null);
       setLockedClusterIds(null);
+      setLocalHighlighted(null);
       snapScrubAt(clientX, clientY, true);
     };
 
@@ -296,6 +301,7 @@ export const Chart = memo(function Chart({
         setScrubbing(false);
         setHoveredId(null);
         setLockedClusterIds(null);
+        setLocalHighlighted(null);
         if (committedId) setPinnedId(committedId);
         return;
       }
@@ -331,11 +337,13 @@ export const Chart = memo(function Chart({
               setPinnedId(null);
               setHoveredId(null);
               setLockedClusterIds(null);
+              setLocalHighlighted(null);
               return;
             }
           }
           setHoveredId(null);
           setLockedClusterIds(null);
+          setLocalHighlighted(null);
           setPinnedId(hit.row.id);
           hapticEngage();
         } else if (currentPinned) {
@@ -344,6 +352,7 @@ export const Chart = memo(function Chart({
           setPinnedId(null);
           setHoveredId(null);
           setLockedClusterIds(null);
+          setLocalHighlighted(null);
         }
         return;
       }
@@ -403,6 +412,7 @@ export const Chart = memo(function Chart({
       setPinnedId(null);
       setHoveredId(null);
       setLockedClusterIds(null);
+      setLocalHighlighted(null);
     }
   }, []);
 
@@ -420,6 +430,7 @@ export const Chart = memo(function Chart({
     setPinnedId(null);
     setHoveredId(null);
     setLockedClusterIds(null);
+    setLocalHighlighted(null);
   }, [detailsBelow]);
 
   const BarView = barPlot?.BarChartView;
