@@ -1,9 +1,9 @@
 {
-  "capturedAt": "2026-12-26T08:00:31.484Z",
-  "sourceGeneratedAt": "2026-12-26T05:15:40.046Z",
+  "capturedAt": "2026-12-27T08:00:48.581Z",
+  "sourceGeneratedAt": "2026-12-27T05:03:45.751Z",
   "source": "https://mypriors.com/api/snapshot?view=core",
-  "sourceHash": "3a4f6db4af9a485862ba325699a5e3b6df2a7994cbfc4750d2683dd92832d258",
-  "benchmarkSourceHash": "7b8a032192c10ded7850c574478380dad7eb4bb9f48726896edf1913873e4bcf",
+  "sourceHash": "2cd139e86a74c13ec3fc4d4ef9b0fb6e2125a79cff0e5c0a0d720b508e0b93b9",
+  "benchmarkSourceHash": "3d601007949d7d6d99bfa9e52968708ac2f6698dda0fcfc82710a3a5f59c24ac",
   "methodology": "https://github.com/Fei2411/real-api-pricing/blob/main/CONVENTIONS.md",
   "models": [
     {
@@ -305,108 +305,6 @@
           "usdPerMtok": 0.01858490566037736
         }
       ]
-    },
-    {
-      "family": "gemini-3-8-flash",
-      "sourceModel": "gemini-3.8-flash",
-      "provider": "google",
-      "providerName": "Google",
-      "defaultPlan": "Google AI Ultra 20x",
-      "dataDate": "2026-09-12~2026-09-27",
-      "mix": {
-        "cache": 0.94,
-        "input": 0.055,
-        "cacheWrite": 0,
-        "output": 0.005
-      },
-      "apiPrices": {
-        "cached": 0.075,
-        "input": 0.75,
-        "cacheWrite": 0.75,
-        "output": 3.75
-      },
-      "plans": [
-        {
-          "id": "Google AI Ultra 20x",
-          "feeUsd": 199.99,
-          "confidence": "low",
-          "periodDays": 28,
-          "usdPerMtok": 0.0026432725
-        },
-        {
-          "id": "Google AI Pro",
-          "feeUsd": 19.99,
-          "confidence": "high",
-          "periodDays": 28,
-          "usdPerMtok": 0.005284166
-        },
-        {
-          "id": "Google AI Ultra 5x",
-          "feeUsd": 99.99,
-          "confidence": "low",
-          "periodDays": 28,
-          "usdPerMtok": 0.0052862807
-        }
-      ]
-    },
-    {
-      "family": "gemini-3-6-flash",
-      "sourceModel": "gemini-3.6-flash",
-      "provider": "google",
-      "providerName": "Google",
-      "defaultPlan": "Google AI Pro",
-      "dataDate": "2026-09-13~2026-09-27",
-      "mix": {
-        "cache": 0.85,
-        "input": 0.145,
-        "cacheWrite": 0,
-        "output": 0.005
-      },
-      "apiPrices": {
-        "cached": 0.15,
-        "input": 0.75,
-        "cacheWrite": 0.9375,
-        "output": 3.75
-      },
-      "plans": [
-        {
-          "id": "Google AI Pro",
-          "feeUsd": 19.99,
-          "confidence": "medium",
-          "periodDays": 28,
-          "usdPerMtok": 0.0080313379
-        }
-      ]
-    },
-    {
-      "family": "gemini-4-argon",
-      "sourceModel": "gemini-4",
-      "provider": "google",
-      "providerName": "Google",
-      "defaultPlan": "Google AI Ultra 20x",
-      "dataDate": "2026-12-03",
-      "mix": {
-        "cache": 0.94,
-        "input": 0.055,
-        "cacheWrite": 0,
-        "output": 0.005
-      },
-      "apiPrices": {
-        "cached": 0.2,
-        "input": 4,
-        "cacheWrite": 5,
-        "output": 20
-      },
-      "plans": [
-        {
-          "id": "Google AI Ultra 20x",
-          "feeUsd": 199.99,
-          "confidence": "assumed",
-          "periodDays": 28,
-          "usdPerMtok": 0.02919540229885058
-        }
-      ],
-      "sameAs": "Gemini 4 Carbon"
     },
     {
       "family": "claude-opus-5",
@@ -1409,7 +1307,7 @@
       "provider": "anthropic",
       "providerName": "Anthropic",
       "defaultPlan": "Claude Max 5x",
-      "dataDate": "2026-12-21",
+      "dataDate": "2026-12-26",
       "mix": {
         "cache": 0.97,
         "input": 0,
@@ -1426,26 +1324,25 @@
         {
           "id": "Claude Max 5x",
           "feeUsd": 100,
-          "confidence": "preliminary",
+          "confidence": "high",
           "periodDays": 28,
-          "usdPerMtok": 0.00731239092495637
+          "usdPerMtok": 0.007173429207327514
         },
         {
           "id": "Claude Ultra",
           "feeUsd": 200,
-          "confidence": "preliminary",
+          "confidence": "high",
           "periodDays": 28,
-          "usdPerMtok": 0.007150170648464165
+          "usdPerMtok": 0.00731047718747274
         },
         {
           "id": "Claude Pro",
           "feeUsd": 20,
-          "confidence": "preliminary",
+          "confidence": "high",
           "periodDays": 28,
-          "usdPerMtok": 0.007113752122241087
+          "usdPerMtok": 0.007205503009458298
         }
-      ],
-      "sameAs": "Claude Opus 5.5"
+      ]
     },
     {
       "family": "claude-sonnet-5-6",
@@ -1453,7 +1350,7 @@
       "provider": "anthropic",
       "providerName": "Anthropic",
       "defaultPlan": "Claude Max 5x",
-      "dataDate": "2026-12-21",
+      "dataDate": "2026-12-26",
       "mix": {
         "cache": 0.97,
         "input": 0,
@@ -2175,6 +2072,20 @@
           "kind": "reset",
           "scope": "all",
           "source": "https://x.com/thsottiaux/status/2134413765903069224",
+          "providerConfirmed": true
+        },
+        {
+          "at": "2026-12-25T22:49:48.464Z",
+          "kind": "reset",
+          "scope": "all",
+          "source": "https://x.com/thsottiaux/status/2136595292728484104",
+          "providerConfirmed": true
+        },
+        {
+          "at": "2026-12-26T22:21:35.049Z",
+          "kind": "reset",
+          "scope": "all",
+          "source": "https://x.com/thsottiaux/status/2136950577896870018",
           "providerConfirmed": true
         }
       ]
