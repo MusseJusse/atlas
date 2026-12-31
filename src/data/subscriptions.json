@@ -1,9 +1,9 @@
 {
-  "capturedAt": "2026-12-30T08:00:25.972Z",
-  "sourceGeneratedAt": "2026-12-30T05:04:31.061Z",
+  "capturedAt": "2026-12-31T08:01:19.136Z",
+  "sourceGeneratedAt": "2026-12-31T05:01:21.796Z",
   "source": "https://mypriors.com/api/snapshot?view=core",
-  "sourceHash": "97f3f8ef607d6dbd5ad3fd3c22b46eacc88cd6d42af4cfa9fec2604032125893",
-  "benchmarkSourceHash": "71a96abb0823de9e436f42e94408fc6e1f5f3522e84683f2b44c56043d69d41f",
+  "sourceHash": "ca3ad97d3af491813a4905cb2155fc675f0fd5f1ef0c4ad7979ed9fc6a414198",
+  "benchmarkSourceHash": "f19d719cb774243241aa94cf4a7b8063efa4e60c5b34cc134075f00a4d4735b7",
   "methodology": "https://github.com/Fei2411/real-api-pricing/blob/main/CONVENTIONS.md",
   "models": [
     {
@@ -1518,7 +1518,7 @@
     },
     {
       "provider": "openai",
-      "source": "https://opentherank.com/codex-reset",
+      "source": "https://codex-resets.com/",
       "clock": "restart",
       "events": [
         {
@@ -1526,6 +1526,20 @@
           "kind": "reset",
           "scope": "all",
           "source": "https://x.com/thsottiaux/status/1968163721034994139",
+          "providerConfirmed": true
+        },
+        {
+          "at": "2025-10-30T17:59:19.000Z",
+          "kind": "reset",
+          "scope": "all",
+          "source": "https://x.com/OpenAIDevs/status/1983956896852988014",
+          "providerConfirmed": true
+        },
+        {
+          "at": "2025-11-02T01:23:30.000Z",
+          "kind": "reset",
+          "scope": "all",
+          "source": "https://x.com/embirico/status/1984793457949622761",
           "providerConfirmed": true
         },
         {
@@ -1683,6 +1697,13 @@
           "providerConfirmed": true
         },
         {
+          "at": "2026-06-12T00:11:11.000Z",
+          "kind": "banked",
+          "scope": "all",
+          "source": "https://x.com/OpenAI/status/2065225362544726371",
+          "providerConfirmed": true
+        },
+        {
           "at": "2026-06-18T00:10:10.000Z",
           "kind": "both",
           "scope": "all",
@@ -1729,6 +1750,13 @@
           "kind": "reset",
           "scope": "all",
           "source": "https://x.com/thsottiaux/status/2075820987833274448",
+          "providerConfirmed": true
+        },
+        {
+          "at": "2026-07-12T17:59:57.000Z",
+          "kind": "reset",
+          "scope": "all",
+          "source": "https://x.com/thsottiaux/status/2076365965915467978",
           "providerConfirmed": true
         },
         {
@@ -1914,7 +1942,7 @@
           "providerConfirmed": false
         },
         {
-          "at": "2026-10-02T21:18:48.417Z",
+          "at": "2026-10-02T21:18:48.000Z",
           "kind": "reset",
           "scope": "all",
           "source": "https://x.com/thsottiaux/status/2106131810921136451",
@@ -1942,7 +1970,7 @@
           "providerConfirmed": true
         },
         {
-          "at": "2026-10-13T05:06:06.031Z",
+          "at": "2026-10-13T05:06:06.000Z",
           "kind": "reset",
           "scope": "all",
           "source": "https://x.com/thsottiaux/status/2109873287853707513",
@@ -1956,14 +1984,14 @@
           "providerConfirmed": true
         },
         {
-          "at": "2026-10-17T21:12:21.411Z",
+          "at": "2026-10-17T21:12:21.000Z",
           "kind": "reset",
           "scope": "all",
           "source": "https://x.com/thsottiaux/status/2111566005684289735",
           "providerConfirmed": true
         },
         {
-          "at": "2026-10-20T06:33:48.848Z",
+          "at": "2026-10-20T06:33:48.000Z",
           "kind": "reset",
           "scope": "all",
           "source": "https://x.com/thsottiaux/status/2112432076767289678",
@@ -1984,7 +2012,7 @@
           "providerConfirmed": false
         },
         {
-          "at": "2026-10-25T06:06:16.025Z",
+          "at": "2026-10-25T06:06:16.000Z",
           "kind": "reset",
           "scope": "all",
           "source": "https://x.com/thsottiaux/status/2114237083652882932",
@@ -1998,21 +2026,21 @@
           "providerConfirmed": false
         },
         {
-          "at": "2026-10-28T06:29:38.078Z",
+          "at": "2026-10-28T06:29:38.000Z",
           "kind": "reset",
           "scope": "all",
           "source": "https://x.com/thsottiaux/status/2115330127886463244",
           "providerConfirmed": true
         },
         {
-          "at": "2026-11-01T00:43:20.047Z",
+          "at": "2026-11-01T00:43:20.000Z",
           "kind": "banked",
           "scope": "all",
           "source": "https://x.com/thsottiaux/status/2116692529970311254",
           "providerConfirmed": true
         },
         {
-          "at": "2026-11-01T23:27:20.731Z",
+          "at": "2026-11-01T23:27:20.000Z",
           "kind": "banked",
           "scope": "all",
           "source": "https://x.com/thsottiaux/status/2117035794678546764",
@@ -2026,14 +2054,14 @@
           "providerConfirmed": false
         },
         {
-          "at": "2026-11-24T18:43:21.717Z",
+          "at": "2026-11-24T18:43:21.000Z",
           "kind": "banked",
           "scope": "all",
           "source": "https://x.com/thsottiaux/status/2125299248782778588",
           "providerConfirmed": false
         },
         {
-          "at": "2026-11-26T07:26:16.082Z",
+          "at": "2026-11-26T07:26:16.000Z",
           "kind": "banked",
           "scope": "all",
           "source": "https://x.com/thsottiaux/status/2125853628250599730",
@@ -2047,14 +2075,14 @@
           "providerConfirmed": true
         },
         {
-          "at": "2026-12-03T07:47:17.115Z",
+          "at": "2026-12-03T07:47:17.000Z",
           "kind": "reset",
           "scope": "all",
           "source": "https://x.com/thsottiaux/status/2128395632465576043",
           "providerConfirmed": true
         },
         {
-          "at": "2026-12-12T04:09:55.719Z",
+          "at": "2026-12-12T04:09:55.000Z",
           "kind": "reset",
           "scope": "all",
           "source": "https://x.com/thsottiaux/status/2131602423676641488",
@@ -2068,14 +2096,14 @@
           "providerConfirmed": false
         },
         {
-          "at": "2026-12-19T22:21:11.938Z",
+          "at": "2026-12-19T22:21:11.000Z",
           "kind": "reset",
           "scope": "all",
           "source": "https://x.com/thsottiaux/status/2134413765903069224",
           "providerConfirmed": true
         },
         {
-          "at": "2026-12-25T22:49:48.464Z",
+          "at": "2026-12-25T22:49:48.000Z",
           "kind": "reset",
           "scope": "all",
           "source": "https://x.com/thsottiaux/status/2136595292728484104",
@@ -2089,10 +2117,24 @@
           "providerConfirmed": true
         },
         {
-          "at": "2026-12-28T00:04:56.940Z",
+          "at": "2026-12-28T00:04:56.000Z",
           "kind": "reset",
           "scope": "all",
           "source": "https://x.com/thsottiaux/status/2137338978378641753",
+          "providerConfirmed": true
+        },
+        {
+          "at": "2026-12-29T00:00:00.000Z",
+          "kind": "reset",
+          "scope": "all",
+          "source": "https://x.com/thsottiaux/status/2137685978311720999",
+          "providerConfirmed": true
+        },
+        {
+          "at": "2026-12-30T01:37:03.000Z",
+          "kind": "reset",
+          "scope": "all",
+          "source": "https://x.com/thsottiaux/status/2138086935554113935",
           "providerConfirmed": true
         }
       ]
