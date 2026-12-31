@@ -11,5 +11,7 @@ export function fixture(url) {
   const dir = process.env.EVAL_FIXTURES;
   if (url.hostname === 'artificialanalysis.ai')
     return `${dir}/${url.pathname === '/models' ? 'aa.html' : url.pathname.includes('fedcba') ? 'aa-providers.txt' : 'aa-models.txt'}`;
+  if (url.hostname === 'mypriors.com' && url.pathname === '/api/v1/dataset') return `${dir}/priors.json.gz`;
+  // Older eval configs still use the two snapshot views.
   if (url.hostname === 'mypriors.com') return `${dir}/priors-${url.searchParams.get('view') === 'benchmark' ? 'benchmark' : 'core'}.json`;
 }
