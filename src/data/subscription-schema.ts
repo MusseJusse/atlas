@@ -33,7 +33,6 @@ export const subscriptionSchema = z.object({
   sourceGeneratedAt: z.iso.datetime(),
   source: z.url(),
   sourceHash: z.string().regex(/^[a-f0-9]{64}$/),
-  benchmarkSourceHash: z.string().regex(/^[a-f0-9]{64}$/),
   methodology: z.url(),
   models: z.array(subscriptionModel).superRefine((models, ctx) => {
     if (new Set(models.map((model) => model.family)).size !== models.length)

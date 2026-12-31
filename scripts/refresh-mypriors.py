@@ -1,42 +1,36 @@
-"""Update Atlas's subscriptions.json from two MyPriors downloads. Used by the morning sync.
+"""Update Atlas's subscriptions.json from the public MyPriors dataset. Used by the morning sync.
 
-python3 -I refresh-mypriors.py <checkout>/src/data core.json benchmark.json
-  core.json:      https://mypriors.com/api/snapshot?view=core
-  benchmark.json: https://mypriors.com/api/snapshot?view=benchmark
+python3 -I refresh-mypriors.py <checkout>/src/data priors.json.gz
+  priors.json.gz: https://mypriors.com/api/v1/dataset (redirects, so use curl -L)
 
 It only updates models already in subscriptions.json. New reset events are printed, not added,
 because someone has to check whether the provider confirmed them. A failed assert means upstream changed shape.
 """
+import gzip
 import hashlib
 import json
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-data, core_path, benchmark_path = map(Path, sys.argv[1:])
+data, dataset_path = map(Path, sys.argv[1:])
 path = data / "subscriptions.json"
 snapshot = json.loads(path.read_text())
-sources = [source.read_bytes() for source in (core_path, benchmark_path)]
-core, benchmark = [json.loads(raw)["snapshot"] for raw in sources]
-assert core["generatedAt"] == benchmark["generatedAt"], "The two views are from different snapshots. Download both again."
-if core["generatedAt"] <= snapshot["sourceGeneratedAt"]:
+source = dataset_path.read_bytes()
+dataset = json.loads(gzip.decompress(source))
+assert dataset["version"] == 1, "MyPriors changed its dataset format."
+if dataset["generatedAt"] <= snapshot["sourceGeneratedAt"]:
     sys.exit("MyPriors has nothing newer than " + snapshot["sourceGeneratedAt"])
 
-def prices(source):
-    return {
-        row["variantId"].split("@")[0]: row
-        for row in source["observations"]
-        if row["benchmarkId"] == "subscription-token-price"
-    }
-
-benchmark_prices = prices(benchmark)
-assert {key: row["details"] for key, row in prices(core).items()} == {
-    key: row["details"] for key, row in benchmark_prices.items()
+prices = {
+    row["variantId"].split("@")[0]: row
+    for row in dataset["observations"]
+    if row["benchmarkId"] == "subscription-token-price"
 }
 
 original = json.loads(path.read_text())
 for model in snapshot["models"]:
-    row = benchmark_prices[model["sourceModel"]]
+    row = prices[model["sourceModel"]]
     details = row["details"]
     model["dataDate"] = details["dataDate"]
     list_price = details.get("listPrice", {})
@@ -77,7 +71,7 @@ for model in snapshot["models"]:
     model["plans"] = list(supported.values())
 
 for tracker in snapshot["resets"]:
-    upstream = next(item for item in core["planResets"] if item["labId"] == tracker["provider"])
+    upstream = next(item for item in dataset["planResets"] if item["labId"] == tracker["provider"])
     assert tracker["source"] == upstream["url"]
     existing = {event["source"]: event for event in tracker["events"]}
     for event in upstream["events"]:
@@ -89,12 +83,11 @@ for tracker in snapshot["resets"]:
 
 snapshot.update(
     capturedAt=datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
-    sourceGeneratedAt=core["generatedAt"],
-    sourceHash=hashlib.sha256(sources[0]).hexdigest(),
-    benchmarkSourceHash=hashlib.sha256(sources[1]).hexdigest(),
+    sourceGeneratedAt=dataset["generatedAt"],
+    sourceHash=hashlib.sha256(source).hexdigest(),
 )
 tracked = {model["sourceModel"] for model in snapshot["models"]}
-print("Upstream models Atlas does not track:", ", ".join(sorted(set(benchmark_prices) - tracked)))
+print("Upstream models Atlas does not track:", ", ".join(sorted(set(prices) - tracked)))
 changed_models = [new["family"] for old, new in zip(original["models"], snapshot["models"]) if old != new]
 print("Changed models:", len(changed_models), ", ".join(changed_models))
 print("Total plans:", sum(len(model["plans"]) for model in snapshot["models"]))

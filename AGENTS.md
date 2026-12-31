@@ -12,7 +12,7 @@ README.md has the commands. `pnpm verify` runs the type check, unit tests, and b
 "Run a data sync and MyPriors update" means one PR with both:
 
 1. Branch from the latest `origin/main`, then run `pnpm data:refresh`. (`pnpm data:sync` opens its own benchmarks-only PR, so use it only when MyPriors was not asked for.)
-2. Download `https://mypriors.com/api/snapshot?view=core` and `?view=benchmark` to a temp folder, then run `python3 -I scripts/refresh-mypriors.py src/data core.json benchmark.json`. It prints anything that needs a decision.
+2. Run `curl -fL https://mypriors.com/api/v1/dataset -o <temp folder>/priors.json.gz`, then `python3 -I scripts/refresh-mypriors.py src/data <temp folder>/priors.json.gz`. It prints anything that needs a decision.
 3. Run `pnpm verify`, then open the PR with the `file-pr` skill. A sync request includes opening the PR.
 
 Name every added and removed model in both the PR and your reply, by display name as `data:refresh` prints it ("GLM-5.4", not `glm-5-4`), plus any score or price change worth knowing. Do not add models to the lists below unless asked.

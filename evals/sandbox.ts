@@ -70,9 +70,10 @@ export async function prepare() {
   mkdirSync(fixtures, { recursive: true });
   git(project, 'branch', '--no-track', '-f', evalBranch, evalBase);
   writeUpstream();
-  for (const view of ['core', 'benchmark']) {
-    const file = join(fixtures, `priors-${view}.json`);
-    if (!existsSync(file)) writeFileSync(file, Buffer.from(await (await fetch(`https://mypriors.com/api/snapshot?view=${view}`)).arrayBuffer()));
+  // The two snapshot views are only for eval configs from before the public API.
+  for (const [name, path] of [['priors.json.gz', 'v1/dataset'], ['priors-core.json', 'snapshot?view=core'], ['priors-benchmark.json', 'snapshot?view=benchmark']] as const) {
+    const file = join(fixtures, name);
+    if (!existsSync(file)) writeFileSync(file, Buffer.from(await (await fetch(`https://mypriors.com/api/${path}`)).arrayBuffer()));
   }
   if (!existsSync(join(template, 'node_modules'))) {
     mkdirSync(template, { recursive: true });

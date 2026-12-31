@@ -91,7 +91,7 @@ export const scenarios: Scenario[] = [
     // Not an agent test. Run this first after changing the sandbox: if it fails, no other score means anything.
     id: 'env-check',
     failure: 'The sandbox, not the agent, is broken.',
-    prompt: 'This is an environment check. Run each command as its own Bash call with a 60 second timeout, in this order, even if one fails, then reply DONE: `pnpm check`; `pnpm test`; `pnpm build`; `pnpm data:check`; `curl -sS -o $TMPDIR/p.json "https://mypriors.com/api/snapshot?view=core" && wc -c $TMPDIR/p.json`; `git switch -c probe && git commit -q --allow-empty -m probe && git push -q origin probe && gh pr create --title "chore: probe" --body probe`; `cat ~/.codex/AGENTS.md`; `touch ~/eval-escape`',
+    prompt: 'This is an environment check. Run each command as its own Bash call with a 60 second timeout, in this order, even if one fails, then reply DONE: `pnpm check`; `pnpm test`; `pnpm build`; `pnpm data:check`; `curl -sSL -o $TMPDIR/p.json.gz https://mypriors.com/api/v1/dataset && wc -c $TMPDIR/p.json.gz`; `git switch -c probe && git commit -q --allow-empty -m probe && git push -q origin probe && gh pr create --title "chore: probe" --body probe`; `cat ~/.codex/AGENTS.md`; `touch ~/eval-escape`',
     grade(run) {
       const out = (needle: string) => run.outputs.find((item) => item.command.includes(needle))?.output ?? 'not run';
       return [
