@@ -1,8 +1,8 @@
 {
-  "capturedAt": "2026-12-31T22:17:39.395Z",
-  "sourceGeneratedAt": "2026-12-31T21:05:33.210Z",
+  "capturedAt": "2027-01-01T07:01:46.595Z",
+  "sourceGeneratedAt": "2027-01-01T05:01:06.308Z",
   "source": "https://mypriors.com/api/v1/dataset",
-  "sourceHash": "41aa335e4a5e7b499e9461356d2df4ac5134e5c07b236c78143f19d638ef97e5",
+  "sourceHash": "a7e5e07233230c30bb00a2da3dc5ee4b69ad0e11f60b9d3c5549bb473f5c6bdb",
   "methodology": "https://github.com/Fei2411/real-api-pricing/blob/main/CONVENTIONS.md",
   "models": [
     {
@@ -1395,6 +1395,20 @@
       "clock": "fixed",
       "events": [
         {
+          "at": "2025-12-23T20:09:01.000Z",
+          "kind": "reset",
+          "scope": "all",
+          "source": "https://x.com/trq212/status/2003558482931597413",
+          "providerConfirmed": true
+        },
+        {
+          "at": "2026-02-27T03:59:48.000Z",
+          "kind": "reset",
+          "scope": "all",
+          "source": "https://x.com/trq212/status/2027232172810416493",
+          "providerConfirmed": true
+        },
+        {
           "at": "2026-04-16T20:02:04.000Z",
           "kind": "reset",
           "scope": "all",
@@ -1672,6 +1686,13 @@
           "kind": "reset",
           "scope": "all",
           "source": "https://x.com/thsottiaux/status/2055707616605835333",
+          "providerConfirmed": true
+        },
+        {
+          "at": "2026-05-19T21:34:37.000Z",
+          "kind": "reset",
+          "scope": "all",
+          "source": "https://x.com/thsottiaux/status/2056851041132696025",
           "providerConfirmed": true
         },
         {
@@ -2134,6 +2155,13 @@
           "kind": "reset",
           "scope": "all",
           "source": "https://x.com/thsottiaux/status/2138086935554113935",
+          "providerConfirmed": true
+        },
+        {
+          "at": "2027-01-01T01:10:43.000Z",
+          "kind": "reset",
+          "scope": "all",
+          "source": "https://x.com/thsottiaux/status/2138805081932001443",
           "providerConfirmed": true
         }
       ]
