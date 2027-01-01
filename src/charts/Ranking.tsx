@@ -1,251 +1,114 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import type { CSSProperties, RefObject } from 'react';
-import { memo } from '../preact-lite';
+import { useState } from 'preact/hooks';
+import { capitalize, format, formatModelValue, formatTick, metrics, shortName, type Metric } from '../formatModel';
 import { ChevronDown } from '../Icons';
-import './chart-extras.css';
 import { Logo } from '../Logo';
-import { barGroups } from './bar-groups';
 import { modelColor } from '../model-presentation';
-import { format, formatTick, formatModelValue, shortName } from '../formatModel';
-import { metrics, type Metric } from '../chart-definitions';
-import { barDomain, durationTicks, linearScale } from '../scales';
+import { useElementSize } from '../hooks';
+import { barDomain, durationTicks, linearScale, niceDomain, roundTicks, spacedLabels } from '../scales';
+import { barGroups } from './bar-geometry';
 import { ConfigurationDetails } from './ConfigurationDetails';
-import { spacedAxisTicks, type MeasuredRow } from './scatter-geometry';
-import { overlappingConfigurations } from './ranking-geometry';
-import type { Interactions } from './interactions';
+import type { MeasuredRow } from './scatter-geometry';
+import { familyPreview, type ChartSelection } from './selection';
 
-type PreparedRankingGroup = {
-  id: string;
-  minimum: number;
-  maximum: number;
-  rows: MeasuredRow[];
-  configurations: MeasuredRow[];
-  best: MeasuredRow;
-  overlapCount: number;
-  orderedDots: MeasuredRow[];
-};
+/** How many levels sit too close together to tell apart. */
+function overlapping(rows: readonly MeasuredRow[], x: (value: number) => number) {
+  const dots = rows.map((row) => x(row.value));
+  return dots.filter((dot, index) => dots.some((other, at) => at !== index && Math.abs(other - dot) < 10)).length;
+}
 
-const RankingRow = memo(function RankingRow({
-  group,
-  index,
-  metric,
-  grouped,
-  descending,
-  subscription,
-  allRows,
-  ticks,
-  position,
-  open,
-  highlighted,
-  selectedModel,
-  rootRef,
-  onToggleExpand,
-  onHighlight,
-  onTogglePin,
-}: {
-  group: PreparedRankingGroup;
-  index: number;
+/** Keep a panel in view as it opens. Outside the component, so a render doesn't scroll again. */
+const reveal = (panel: HTMLElement | null) => panel?.scrollIntoView({ block: 'nearest' });
+
+/** Phone bar chart: one shared scale, one row per model, and a dot for every reasoning level. */
+export function Ranking({ rows, metric, grouped, order, selection }: {
+  rows: readonly MeasuredRow[];
   metric: Metric;
   grouped: boolean;
-  descending: boolean;
-  subscription: boolean;
-  allRows: readonly MeasuredRow[];
-  ticks: number[];
-  position: (value: number) => number;
-  open: boolean;
-  highlighted: boolean;
-  selectedModel: MeasuredRow | null;
-  rootRef: RefObject<HTMLDivElement | null>;
-  onToggleExpand: (groupId: string, button: HTMLButtonElement) => void;
-  onHighlight: (family: string | null) => void;
-  onTogglePin: (model: MeasuredRow) => void;
+  order: 'asc' | 'desc';
+  selection: ChartSelection;
 }) {
-  const { best, configurations, overlapCount, orderedDots } = group;
-  const zero = position(0);
-  const endpoint = position(best.value);
+  const [open, setOpen] = useState<string | null>(null);
+  const { ref, width } = useElementSize();
+  const { pinned, family, togglePin, clear } = selection;
+  const end = order === 'desc' ? 'maximum' : 'minimum';
+  const extreme = order === 'desc' ? 'Highest' : 'Lowest';
+  const domain = niceDomain(barDomain(rows.map((row) => row.value), 0.05));
+  const position = linearScale(domain, [0, 100]);
+  const pixels = linearScale(domain, [0, width]);
+  const ticks = spacedLabels(metric === 'time' ? durationTicks(domain[1]) : roundTicks(domain, 4), pixels, metric);
 
   return (
-    <div className="ranking-model" style={{ '--model-color': modelColor(best) } as CSSProperties}>
-      <button
-        className="ranking-row ranking-grid"
-        aria-label={`${best.name}, rank ${index + 1}, ${metrics[metric].label}. ${descending ? 'Highest' : 'Lowest'} ${formatModelValue(best, metric)}. ${group.rows.length} ${group.rows.length === 1 ? 'configuration' : 'configurations'}, range ${format(group.minimum, metric)} to ${format(group.maximum, metric)}. ${overlapCount > 1 ? `${overlapCount} configurations overlap visually. ` : ''}${open ? 'Hide' : 'Show'} configurations.`}
-        data-highlighted={highlighted || undefined}
-        onPointerEnter={(event) => { if (event.pointerType !== 'touch') onHighlight(best.family); }}
-        onPointerLeave={(event) => { if (event.pointerType !== 'touch') onHighlight(null); }}
-        onFocus={() => onHighlight(best.family)}
-        onBlur={() => onHighlight(null)}
-        aria-expanded={open}
-        aria-controls={`ranking-${metric}-${group.id}`}
-        onClick={(event) => onToggleExpand(group.id, event.currentTarget)}
-      >
-        <span className="ranking-name">
-          <span className="ranking-number">{index + 1}</span>
-          <Logo model={best} size={19} />
-          <span>
-            {shortName(best)}
-            {grouped ? (
-              <small>{group.rows.length} {group.rows.length === 1 ? 'configuration' : 'configurations'}</small>
-            ) : (
-              <small>{lineStart(best.effortLabel)}</small>
-            )}
-            {metric === 'cost' && best.taskPricing?.basis === 'api-fallback' && <small>API fallback</small>}
-          </span>
-        </span>
-        <span className="ranking-plot" aria-hidden="true">
-          {ticks.map((tick) => <span className={`ranking-gridline${tick === 0 ? ' ranking-zero' : ''}`} key={tick} style={{ left: `${position(tick)}%` }} />)}
-          <span className={`ranking-bar${best.value < 0 ? ' ranking-negative' : ''}`} style={{ left: `${Math.min(zero, endpoint)}%`, width: `${Math.abs(endpoint - zero)}%` }} />
-          <span className="ranking-range" style={{ left: `${position(group.minimum)}%`, width: `${position(group.maximum) - position(group.minimum)}%` }} />
-          {orderedDots.map((row) => <span className={`ranking-dot${row.id === best.id ? ' ranking-best' : ''}`} data-configuration={row.id} key={row.id} style={{ left: `${position(row.value)}%` }} />)}
-        </span>
-        <span className="ranking-value">
-          <span>
-            <b>{formatModelValue(best, metric)}</b>
-            {overlapCount > 1 && <small title="Show configurations to compare exact values.">{overlapCount} levels overlap</small>}
-          </span>
-          <ChevronDown size={14} aria-hidden="true" style={{ transform: open ? 'rotate(180deg)' : undefined }} />
-        </span>
-      </button>
-      {open && (
-        <div id={`ranking-${metric}-${group.id}`} className="ranking-expanded">
-          <div className="ranking-configurations" role="group" aria-label={`${best.name} reasoning configurations`}>
-            {configurations.map((row) => (
-              <button
-                key={row.id}
-                aria-pressed={selectedModel?.id === row.id}
-                onClick={(event) => {
-                  const pinning = selectedModel?.id !== row.id;
-                  // Keyboard activation has no pointer detail; its focus moves into the inspector, and closing returns it here.
-                  const keyboard = event.detail === 0;
-                  onTogglePin(row);
-                  const panel = event.currentTarget.closest('.ranking-expanded');
-                  requestAnimationFrame(() => {
-                    panel?.scrollIntoView({ block: 'nearest', behavior: 'instant' });
-                    if (pinning && keyboard) panel?.querySelector<HTMLElement>('.ranking-inspector')?.focus({ preventScroll: true });
-                  });
-                }}
-              >
-                <span>{lineStart(row.effortLabel)}</span>
-                <b>{formatModelValue(row, metric)}</b>
-              </button>
-            ))}
-          </div>
-          {selectedModel && (
-            <aside aria-label="Selected configuration" className="ranking-inspector" tabIndex={-1}>
-              <ConfigurationDetails
-                model={selectedModel}
-                metric={metric}
-                rows={allRows}
-                mode="bars"
-                subscription={subscription}
-                pinned
-                onClose={() => {
-                  rootRef.current?.querySelector<HTMLButtonElement>('.ranking-configurations button[aria-pressed="true"]')?.focus();
-                  onTogglePin(selectedModel);
-                }}
-              />
-            </aside>
-          )}
-        </div>
-      )}
-    </div>
-  );
-});
-
-/** One shared scale, one row per model, and every measured reasoning configuration. */
-export const Ranking = memo(function Ranking({ rows, metric, grouped, descending, subscription = false, interactions }: {
-  rows: MeasuredRow[]; metric: Metric; grouped: boolean; descending: boolean; subscription?: boolean; interactions: Interactions;
-}) {
-  const root = useRef<HTMLDivElement>(null);
-  const [expanded, setExpanded] = useState<string | null>(null);
-  const [prevMetric, setPrevMetric] = useState(metric);
-  if (prevMetric !== metric) {
-    setPrevMetric(metric);
-    setExpanded(null);
-  }
-  const [plotWidth, setPlotWidth] = useState(300);
-
-  useLayoutEffect(() => {
-    const element = root.current;
-    if (!element) return;
-    const measure = () => {
-      const width = element.querySelector('.ranking-plot')?.getBoundingClientRect().width;
-      if (width && width > 0) setPlotWidth((prev) => (Math.abs(prev - width) < 0.5 ? prev : width));
-    };
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    measure();
-    return () => observer.disconnect();
-  }, []);
-
-  const { groups, position, ticks } = useMemo(() => {
-    const rawGroups = barGroups(rows, metric, grouped, descending, descending ? 'maximum' : 'minimum');
-    const values = rows.map((row) => row.value);
-    const domain = barDomain(values, 0.05);
-    const scale = linearScale(domain, [0, 100], { nice: true });
-    const candidates = metric === 'time' ? durationTicks(domain[1]) : scale.ticks(4);
-    const ticks = spacedAxisTicks(candidates.length > 1 ? candidates : scale.ticks(4), (value) => scale(value) * plotWidth / 100, metric);
-    const groups: PreparedRankingGroup[] = rawGroups.map((group) => {
-      const configurations = group.rows.toSorted((a, b) => (a.value - b.value) * (descending ? -1 : 1));
-      const best = configurations[0]!;
-      const overlapCount = overlappingConfigurations(group.rows.map((row) => ({ id: row.id, x: scale(row.value) * plotWidth / 100 })));
-      const orderedDots = [...group.rows.filter((row) => row.id !== best.id), best];
-      return { ...group, configurations, best, overlapCount, orderedDots };
-    });
-    return { groups, position: scale, ticks };
-  }, [rows, metric, grouped, descending, plotWidth]);
-
-  const handleToggleExpand = useCallback((groupId: string, button: HTMLButtonElement) => {
-    setExpanded((current) => {
-      const opening = current !== groupId;
-      if (opening) {
-        requestAnimationFrame(() => button.nextElementSibling?.scrollIntoView({ block: 'nearest', behavior: 'instant' }));
-      }
-      return opening ? groupId : null;
-    });
-  }, []);
-
-  const pinnedId = interactions.pinned?.id ?? null;
-
-  return (
-    <div ref={root} className="ranking" role="group" aria-label={`${metrics[metric].label} by model`}>
+    <div className="ranking" role="group" aria-label={`${metrics[metric].label} by model`}>
       <div className="ranking-key">
-        <span><svg aria-hidden="true" width="32" height="16" viewBox="0 0 32 16"><path d="M0 4h26v8H0z" fill="currentColor" opacity=".16" /><circle cx="26" cy="8" r="4" fill="currentColor" /></svg>{descending ? 'Highest' : 'Lowest'} value</span>
-        <span><svg aria-hidden="true" width="32" height="16" viewBox="0 0 32 16"><path d="M5 8h22" stroke="currentColor" strokeWidth="2" /><circle cx="5" cy="8" r="3" fill="var(--panel)" stroke="currentColor" strokeWidth="2" /><circle cx="27" cy="8" r="3" fill="var(--panel)" stroke="currentColor" strokeWidth="2" /></svg>Reasoning range</span>
+        <span><svg aria-hidden="true" width="32" height="16" viewBox="0 0 32 16"><path d="M0 4h26v8H0z" fill="currentColor" opacity=".16" /><circle cx="26" cy="8" r="4" fill="currentColor" /></svg>{extreme} value</span>
+        <span><svg aria-hidden="true" width="32" height="16" viewBox="0 0 32 16" stroke="currentColor" strokeWidth="2" fill="var(--panel)"><path d="M5 8h22" /><circle cx="5" cy="8" r="3" /><circle cx="27" cy="8" r="3" /></svg>Reasoning range</span>
       </div>
       <div className="ranking-axis ranking-grid" aria-hidden="true">
-        <span className="ranking-ticks">{ticks.map((tick) => <span key={tick} style={{ left: `${position(tick)}%` }}>{formatTick(tick, metric)}</span>)}</span>
+        <div ref={ref} className="ranking-ticks">{ticks.map((tick) => <span key={tick} style={{ left: `${position(tick)}%` }}>{formatTick(tick, metric)}</span>)}</div>
       </div>
       <div className="ranking-rows">
-        {groups.map((group, index) => {
-          const isOpen = expanded === group.id;
+        {barGroups(rows, grouped, order, end).map((group, index) => {
+          const configurations = group.rows.toSorted((a, b) => (a.value - b.value) * (order === 'desc' ? -1 : 1));
+          const best = configurations[0]!;
+          const overlap = overlapping(group.rows, pixels);
+          const levels = `${group.rows.length} ${group.rows.length === 1 ? 'configuration' : 'configurations'}`;
+          const expanded = open === group.id;
+          const selected = group.rows.find((row) => row.id === pinned?.id);
+          const [zero, tip] = [position(0), position(best.value)];
           return (
-            <RankingRow
-              key={group.id}
-              group={group}
-              index={index}
-              metric={metric}
-              grouped={grouped}
-              descending={descending}
-              subscription={subscription}
-              allRows={rows}
-              ticks={ticks}
-              position={position}
-              open={isOpen}
-              highlighted={interactions.highlighted === group.best.family}
-              selectedModel={(isOpen && group.rows.find((row) => row.id === pinnedId)) || null}
-              rootRef={root}
-              onToggleExpand={handleToggleExpand}
-              onHighlight={interactions.highlight}
-              onTogglePin={interactions.togglePin}
-            />
+            <div key={group.id} className="ranking-model" style={{ '--model-color': modelColor(best) }}>
+              <button
+                className="ranking-row ranking-grid"
+                aria-label={`${best.name}, rank ${index + 1}, ${metrics[metric].label}. ${extreme} ${formatModelValue(best, metric)}. ${levels}, range ${format(group.minimum, metric)} to ${format(group.maximum, metric)}. ${overlap ? `${overlap} configurations overlap visually. ` : ''}${expanded ? 'Hide' : 'Show'} configurations.`}
+                data-highlighted={family === best.family || undefined}
+                {...familyPreview(best.family, selection)}
+                aria-expanded={expanded}
+                onClick={() => setOpen(expanded ? null : group.id)}
+              >
+                <span className="ranking-name">
+                  <span className="ranking-number">{index + 1}</span>
+                  <Logo model={best} size={19} />
+                  <span>
+                    {shortName(best)}
+                    <small>{grouped ? levels : capitalize(best.effortLabel)}</small>
+                    {metric === 'cost' && best.taskPricing?.basis === 'api-fallback' && <small>API fallback</small>}
+                  </span>
+                </span>
+                <span className="ranking-plot" aria-hidden="true">
+                  {ticks.map((tick) => <span className={tick === 0 ? 'ranking-gridline ranking-zero' : 'ranking-gridline'} key={tick} style={{ left: `${position(tick)}%` }} />)}
+                  <span className={best.value < 0 ? 'ranking-bar ranking-negative' : 'ranking-bar'} style={{ left: `${Math.min(zero, tip)}%`, width: `${Math.abs(tip - zero)}%` }} />
+                  <span className="ranking-range" style={{ left: `${position(group.minimum)}%`, width: `${position(group.maximum) - position(group.minimum)}%` }} />
+                  {configurations.toReversed().map((row) => <span className={row === best ? 'ranking-dot ranking-best' : 'ranking-dot'} data-configuration={row.id} key={row.id} style={{ left: `${position(row.value)}%` }} />)}
+                </span>
+                <span className="ranking-value">
+                  <span>
+                    <b>{formatModelValue(best, metric)}</b>
+                    {overlap > 0 && <small title="Show configurations to compare exact values.">{overlap} levels overlap</small>}
+                  </span>
+                  <ChevronDown size={14} aria-hidden="true" style={{ transform: expanded ? 'rotate(180deg)' : undefined }} />
+                </span>
+              </button>
+              {expanded && (
+                <div className="ranking-expanded" ref={reveal}>
+                  <div className="ranking-configurations" role="group" aria-label={`${best.name} reasoning configurations`}>
+                    {configurations.map((row) => (
+                      <button key={row.id} aria-pressed={row === selected} onClick={() => togglePin(row.id)}>
+                        <span>{capitalize(row.effortLabel)}</span>
+                        <b>{formatModelValue(row, metric)}</b>
+                      </button>
+                    ))}
+                  </div>
+                  {selected && (
+                    <aside key={selected.id} ref={reveal} aria-label="Selected configuration" className="ranking-inspector" tabIndex={-1}>
+                      <ConfigurationDetails model={selected} metric={metric} rows={rows} pinned onClose={clear} />
+                    </aside>
+                  )}
+                </div>
+              )}
+            </div>
           );
         })}
       </div>
     </div>
   );
-});
-
-/** Effort labels are lowercase mid-sentence; at the start of their own line they take a capital, like "Default". */
-function lineStart(label: string) {
-  return label.charAt(0).toUpperCase() + label.slice(1);
 }

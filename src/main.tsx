@@ -1,53 +1,24 @@
 import { hydrate, render } from 'preact';
 import './preact-lite';
 import { App } from './App';
-import { views } from './chart-definitions';
-import { LoadFailed } from './LoadFailed';
-import { hasBenchmarkQueryParams, hasSavedBenchmarkPreferences, readSavedPreferences } from './preferences';
-import { preloadPage } from './routes';
-import { isCompactViewport, readView } from './view-preference';
+import { loadPage } from './pages';
 import './styles.css';
 
-const root = document.getElementById('root');
-if (!root) throw new Error('The application root is missing.');
+const root = document.getElementById('root')!;
+const { dataset } = document.documentElement;
 
-const app = <App />;
-
-if (import.meta.env.PROD && !document.head.querySelector('script[src*="/_vercel/insights/script.js"]')) {
-  const s = document.createElement('script');
-  s.defer = true;
-  s.src = '/_vercel/insights/script.js';
-  s.dataset.sdkn = '@vercel/analytics';
-  s.dataset.sdkv = '2.0.1';
-  document.head.appendChild(s);
+if (import.meta.env.PROD) {
+  const analytics = Object.assign(document.createElement('script'), { defer: true, src: '/_vercel/insights/script.js' });
+  Object.assign(analytics.dataset, { sdkn: '@vercel/analytics', sdkv: '2.0.1' });
+  document.head.append(analytics);
 }
 
-// The generated HTML contains the default light view. Other saved views render normally.
-let defaultTheme = true;
-try {
-  defaultTheme = localStorage.getItem('benchmark-theme') !== 'dark';
-} catch {
-  /* Storage is optional. */
+const initial = await loadPage(location.search);
+// The generated HTML holds the default light view. index.html marks every other start with routePending.
+if (dataset.routePending || dataset.theme === 'dark' || !root.hasChildNodes()) {
+  delete dataset.routePending;
+  root.replaceChildren();
+  render(<App initial={initial} />, root);
+} else {
+  hydrate(<App initial={initial} />, root);
 }
-
-const initialPage = new URLSearchParams(location.search).get('page');
-const savedPreferences = hasBenchmarkQueryParams(location.search) ? undefined : readSavedPreferences();
-const initialView = readView(location.search, isCompactViewport(), savedPreferences);
-const hasSavedBenchmarks = savedPreferences ? hasSavedBenchmarkPreferences(savedPreferences) : false;
-const canHydrate = !location.search && defaultTheme && !hasSavedBenchmarks && initialView === views[0].id && root.hasChildNodes();
-
-function replaceRoot(content: typeof app) {
-  delete document.documentElement.dataset.routePending;
-  root!.replaceChildren();
-  render(content, root!);
-}
-
-void (preloadPage(initialPage, location.search) ?? Promise.resolve()).then(
-  () => {
-    if (!canHydrate) return replaceRoot(app);
-    delete document.documentElement.dataset.routePending;
-    hydrate(app, root);
-  },
-  // Starting without the data would drop unknown models and plans from the URL, so keep the link as it is.
-  () => replaceRoot(<LoadFailed />),
-);

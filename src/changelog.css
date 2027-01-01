@@ -1,12 +1,3 @@
-@import 'tailwindcss/theme.css' layer(theme);
-@import './tailwind-config.css';
-@import 'tailwindcss/utilities.css' layer(utilities) source(none);
-@source './Changelog.tsx';
-
-/* Changelog sheet: matches Efficiency & Compare card framing and centered proportion. */
-.changelog-workspace {
-  box-shadow: var(--shadow-card);
-}
 
 /* Toolbar: segmented filter on the left, model search on the right. */
 .cl-toolbar {
@@ -98,7 +89,7 @@
   gap: 4px 16px; padding-top: 28px; padding-bottom: 10px;
   border-bottom: 1px solid var(--line);
 }
-.cl-batch-hd-first { padding-top: 22px; }
+section:first-of-type > .cl-batch-hd { padding-top: 22px; }
 .cl-batch-when { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
 .cl-batch-date { font-size: 15px; font-weight: 660; letter-spacing: -0.015em; color: var(--fg); }
 .cl-batch-time { font-size: 12px; font-weight: 400; color: var(--fg-3); }
@@ -140,22 +131,12 @@
 }
 .cl-field-row {
   border-bottom: 1px solid color-mix(in srgb, var(--line) 42%, transparent);
-  transition: background-color 120ms ease;
 }
 .cl-field-row:last-child { border-bottom: 0; }
-.cl-field-expandable { cursor: pointer; }
-.cl-field-open { background: color-mix(in srgb, var(--accent-soft) 60%, var(--panel)); }
 .cl-field-label {
   padding: 6px 12px 6px 6px; font-weight: 450; color: var(--fg-2); text-align: left;
   width: 34%; vertical-align: baseline;
 }
-.cl-field-btn {
-  display: inline-flex; align-items: center; gap: 4px; text-align: left; color: inherit;
-  border-radius: 4px;
-}
-.cl-field-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.cl-field-chev { color: var(--fg-3); flex: none; transition: transform 150ms ease; }
-.cl-field-open .cl-field-chev { transform: rotate(180deg); color: var(--fg-2); }
 
 .cl-field-vals {
   padding: 6px 10px 6px 0; text-align: right;
@@ -192,7 +173,7 @@
   text-align: left; font-size: 13px; color: var(--fg-2);
   transition: background-color 120ms ease, border-color 120ms ease;
 }
-.cl-bulk:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cl-bulk:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .cl-bulk b { color: var(--fg); font-weight: 600; }
 .cl-bulk-action {
   display: inline-flex; align-items: center; gap: 5px; flex: none;
@@ -203,8 +184,6 @@
   .cl-segment:not([aria-pressed='true']):hover { color: var(--fg); }
   .cl-search-clear:hover { background: var(--hover); color: var(--fg); }
   .cl-switch-btn:hover { color: var(--fg); }
-  .cl-field-expandable:not(.cl-field-open):hover { background: var(--hover); }
-  .cl-field-btn:hover { color: var(--fg); }
   .cl-bulk:hover { background: var(--hover); border-color: var(--line-2); }
 }
 
@@ -215,7 +194,6 @@
 }
 
 @media (width <= 600px) {
-  .changelog-workspace { box-shadow: none; }
   .cl-search-kbd { display: none; }
   .cl-search input { font-size: 16px; }
   .cl-search input::placeholder { font-size: 14px; }
@@ -245,13 +223,9 @@
 }
 
 @media (width <= 900px) {
-  .changelog-workspace :where(button, a, input, select, [tabindex]) {
+  #changelog-workspace :where(button, a, input, select, [tabindex]) {
     scroll-margin-bottom: 8px;
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .cl-segment, .cl-search, .cl-switch, .cl-switch::after, .cl-field-row, .cl-field-chev, .cl-bulk {
-    transition: none;
-  }
-}
+.cl-message { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-block: 40px; font-size: 14px; line-height: 1.8; color: var(--fg-2); }

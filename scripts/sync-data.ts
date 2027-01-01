@@ -1,226 +1,114 @@
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { existsSync } from 'node:fs';
-import { mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { z } from 'zod';
-import { snapshotSchema } from '../src/data/schema.ts';
-import { compareSnapshots } from './model-updates.ts';
+import { snapshotSchema, type BenchmarkSnapshot } from '../src/data/schema.ts';
+import { compareSnapshots, describeChanges } from './model-updates.ts';
 import { refreshBenchmarks } from './refresh-benchmarks.ts';
 
-const execFileAsync = promisify(execFile);
-const dataPaths = ['src/data/benchmarks.json', 'src/data/changelog.json'];
+const snapshotFile = 'src/data/benchmarks.json';
+const historyFile = 'src/data/changelog.json';
+const dataFiles = [snapshotFile, historyFile];
 const title = 'chore: sync model benchmark data';
 const syncBranch = /^data\/model-sync-[a-f0-9]{8}$/;
-const pullRequestsSchema = z.array(
-  z.object({
-    url: z.url(),
-    headRefName: z.string(),
-    headRefOid: z.string().regex(/^[a-f0-9]{40}$/),
-    isCrossRepository: z.boolean(),
-  }),
-);
+const pullRequestSchema = z.object({
+  url: z.url(),
+  headRefName: z.string(),
+  headRefOid: z.string().regex(/^[a-f0-9]{40}$/),
+  isCrossRepository: z.boolean(),
+});
 
-export type CommandRunner = (
-  command: string,
-  args: string[],
-  cwd: string,
-  inherit?: boolean,
-) => string | Promise<string>;
+export type CommandRunner = (command: string, args: string[], cwd: string) => Promise<string>;
 
 /** Pass arguments directly to each executable, without interpreting them as shell code. */
-export async function runCommandAsync(command: string, args: string[], cwd: string, inherit = false) {
-  const { stdout, stderr } = await execFileAsync(command, args, {
-    cwd,
-    encoding: 'utf8',
-    maxBuffer: 20 * 1024 * 1024,
-  });
-  if (inherit) {
-    if (stdout) process.stdout.write(stdout);
-    if (stderr) process.stderr.write(stderr);
-  }
+export const runCommand: CommandRunner = async (command, args, cwd) => {
+  const { stdout } = await promisify(execFile)(command, args, { cwd, encoding: 'utf8', maxBuffer: 20 * 1024 * 1024 });
   return stdout.trim();
-}
+};
 
-/** Parse `owner/repo` directly from standard GitHub remote URLs without spawning `gh repo view`. */
-export function parseGithubRepo(remoteUrl: string): string | null {
-  const normalized = remoteUrl.trim().replace(/^git@([^:]+):/, 'https://$1/');
-  const match = /^https?:\/\/github\.com\/([^/]+\/[^/]+?)(?:\.git)?\/?$/i.exec(normalized);
-  return match?.[1] ?? null;
-}
-
-async function tryReuseNodeModules(root: string, workspace: string): Promise<boolean> {
-  const rootModules = join(root, 'node_modules');
-  const rootLock = join(root, 'pnpm-lock.yaml');
-  const workspaceLock = join(workspace, 'pnpm-lock.yaml');
-  if (!existsSync(rootModules) || !existsSync(rootLock) || !existsSync(workspaceLock)) return false;
-  const [a, b] = await Promise.all([readFile(rootLock), readFile(workspaceLock)]);
-  if (!a.equals(b)) return false;
-  await symlink(rootModules, join(workspace, 'node_modules'), 'dir');
-  return true;
+/** Whether the open PR already has this data. Throws if it holds anything else, since syncing replaces the branch. */
+async function isUpToDate({ headRefName, headRefOid: head }: z.infer<typeof pullRequestSchema>, next: BenchmarkSnapshot, git: (...args: string[]) => Promise<string>) {
+  await git('fetch', 'origin', headRefName);
+  const changed = await git('diff', '--name-only', `origin/main...${head}`);
+  if (changed.split('\n').some((path) => path && !dataFiles.includes(path)))
+    throw new Error(`The sync PR contains non-data changes. Refusing to replace ${headRefName}.`);
+  // New data on main since the PR branched would conflict, so rebuild even when the PR's data still matches.
+  if (await git('diff', '--name-only', `${head}...origin/main`, '--', ...dataFiles)) return false;
+  const pending = snapshotSchema.parse(JSON.parse(await git('show', `${head}:${snapshotFile}`)));
+  return !compareSnapshots(pending, next, next.fetchedAt).changes.length;
 }
 
 /** Refresh from main in a disposable checkout, leaving the caller's branch and files alone. */
-export async function syncData({
-  cwd = process.cwd(),
-  run = runCommandAsync,
-  fetcher = fetch,
-}: {
+export async function syncData({ cwd = process.cwd(), run = runCommand, fetcher = fetch }: {
   cwd?: string;
   run?: CommandRunner;
   fetcher?: typeof fetch;
 } = {}) {
   const root = await run('git', ['rev-parse', '--show-toplevel'], cwd);
-  await run('git', ['fetch', 'origin', 'main'], root, true);
+  await run('git', ['fetch', 'origin', 'main'], root);
   const temporary = await mkdtemp(join(tmpdir(), 'atlas-data-sync-'));
   const workspace = join(temporary, 'checkout');
-  let attached = false;
+  await run('git', ['worktree', 'add', '--detach', workspace, 'origin/main'], root);
   try {
-    await run('git', ['worktree', 'add', '--detach', workspace, 'origin/main'], root);
-    attached = true;
-    const snapshotPath = pathToFileURL(join(workspace, dataPaths[0]!));
-    const historyPath = pathToFileURL(join(workspace, dataPaths[1]!));
-    const batch = await refreshBenchmarks({ snapshotPath, historyPath, fetcher });
+    const batch = await refreshBenchmarks({
+      snapshotPath: pathToFileURL(join(workspace, snapshotFile)),
+      historyPath: pathToFileURL(join(workspace, historyFile)),
+      fetcher,
+    });
     if (!batch.changes.length) {
       console.log('No data changes against main. No PR created or updated.');
       return null;
     }
-    const counts = ['added', 'updated', 'removed']
-      .map((kind) => `${batch.changes.filter((change) => change.kind === kind).length} ${kind}`)
-      .join(', ');
-    /** "Added: GLM-5.4, Step 5." Counts alone leave the reader asking which models changed. */
-    const named = (kind: 'added' | 'removed') => {
-      const names = new Set(batch.changes.filter((change) => change.kind === kind).map((change) => change.name));
-      return names.size ? `${kind === 'added' ? 'Added' : 'Removed'}: ${[...names].join(', ')}.\n\n` : '';
-    };
-    console.log(`${named('added')}${named('removed')}Changes against main: ${counts}.`);
+    const summary = describeChanges(batch).join('\n\n');
+    console.log(summary);
 
-    const origin = (await run('git', ['remote', 'get-url', 'origin'], root)).replace(/^git@([^:]+):/, 'https://$1/');
-    const repository =
-      parseGithubRepo(origin) ??
-      z
-        .object({ nameWithOwner: z.string().min(1) })
-        .parse(JSON.parse(await run('gh', ['repo', 'view', origin, '--json', 'nameWithOwner'], root)))
-        .nameWithOwner;
-    const requests = pullRequestsSchema
-      .parse(
-        JSON.parse(
-          await run(
-            'gh',
-            [
-              'pr',
-              'list',
-              '--repo',
-              repository,
-              '--base',
-              'main',
-              '--state',
-              'open',
-              '--limit',
-              '100',
-              '--json',
-              'url,headRefName,headRefOid,isCrossRepository',
-            ],
-            root,
-          ),
-        ),
-      )
-      // Anyone can open a fork PR with a matching branch name.
-      .filter((pr) => !pr.isCrossRepository && syncBranch.test(pr.headRefName));
-    if (requests.length > 1)
-      throw new Error('Multiple data sync PRs are open. Close the extras before syncing.');
-    const existing = requests[0];
+    const origin = await run('git', ['remote', 'get-url', 'origin'], root);
+    const { nameWithOwner } = z.object({ nameWithOwner: z.string().min(1) })
+      .parse(JSON.parse(await run('gh', ['repo', 'view', origin, '--json', 'nameWithOwner'], root)));
+    const pr = (command: string, ...args: string[]) => run('gh', ['pr', command, ...args, '--repo', nameWithOwner], root);
+    const open = z.array(pullRequestSchema).parse(JSON.parse(
+      await pr('list', '--base', 'main', '--state', 'open', '--limit', '100', '--json', 'url,headRefName,headRefOid,isCrossRepository'),
+    ));
+    // Anyone can open a fork PR with a matching branch name.
+    const [existing, ...extras] = open.filter((request) => !request.isCrossRepository && syncBranch.test(request.headRefName));
+    if (extras.length) throw new Error('Multiple data sync PRs are open. Close the extras before syncing.');
     const branch = existing?.headRefName ?? `data/model-sync-${randomUUID().slice(0, 8)}`;
 
     if (existing) {
-      await run('git', ['fetch', 'origin', branch], root);
-      const [pathsOutput, mainMoved, pendingRaw, nextRaw] = await Promise.all([
-        run('git', ['diff', '--name-only', `origin/main...${existing.headRefOid}`], root),
-        run('git', ['diff', '--name-only', `${existing.headRefOid}...origin/main`, '--', ...dataPaths], root),
-        run('git', ['show', `${existing.headRefOid}:${dataPaths[0]}`], root),
-        readFile(snapshotPath, 'utf8'),
-      ]);
-      const paths = pathsOutput.split('\n').filter(Boolean);
-      if (paths.some((path) => !dataPaths.includes(path)))
-        throw new Error(`The sync PR contains non-data changes. Refusing to replace ${branch}.`);
-      const pending = snapshotSchema.parse(JSON.parse(pendingRaw));
-      const next = snapshotSchema.parse(JSON.parse(nextRaw));
-      // New data on main since the PR branched would conflict, so rebuild even when the PR's data still matches.
-      if (!mainMoved && !compareSnapshots(pending, next, batch.checkedAt).changes.length) {
+      const next = snapshotSchema.parse(JSON.parse(await readFile(join(workspace, snapshotFile), 'utf8')));
+      if (await isUpToDate(existing, next, (...args) => run('git', args, root))) {
         console.log(`The latest data is already in ${existing.url}`);
         return existing.url;
       }
     }
 
-    const reusedDeps = await tryReuseNodeModules(root, workspace);
-    if (!reusedDeps) {
-      await run('pnpm', ['install', '--frozen-lockfile'], workspace, true);
-    }
-
-    await Promise.all(
-      [['check'], ['test'], ['exec', 'vite', 'build']].map((args) => run('pnpm', args, workspace, true)),
-    );
+    await run('pnpm', ['install', '--frozen-lockfile'], workspace);
+    await run('pnpm', ['verify'], workspace);
 
     const bodyPath = join(temporary, 'pull-request.md');
-    await writeFile(
-      bodyPath,
-      `Atlas was behind Artificial Analysis. This brings the benchmark snapshot and changelog up to date.\n\n` +
-        `${named('added')}${named('removed')}${counts}.\n\n` +
-        `Passed type checking, tests, and a production build before pushing.\n\n` +
-        `Generated by pnpm data:sync. No model generated these data changes.\n`,
-    );
-    await run('git', ['add', '--', ...dataPaths], workspace);
-    await run('git', ['commit', '-m', title], workspace, true);
+    await writeFile(bodyPath, [
+      'Atlas was behind Artificial Analysis. This brings the benchmark snapshot and changelog up to date.',
+      summary,
+      'Passed `pnpm verify` before pushing.',
+      'Generated by pnpm data:sync. No model generated these data changes.\n',
+    ].join('\n\n'));
+    await run('git', ['add', '--', ...dataFiles], workspace);
+    await run('git', ['commit', '-m', title], workspace);
     // Replace only the managed data branch, and fail if anyone updated it since our check.
-    await run(
-      'git',
-      [
-        'push',
-        `--force-with-lease=refs/heads/${branch}:${existing?.headRefOid ?? ''}`,
-        'origin',
-        `HEAD:refs/heads/${branch}`,
-      ],
-      workspace,
-      true,
-    );
-    if (existing) {
-      await run(
-        'gh',
-        ['pr', 'edit', existing.url, '--repo', repository, '--title', title, '--body-file', bodyPath],
-        root,
-      );
-      console.log(existing.url);
-      return existing.url;
-    }
-    const url = await run(
-      'gh',
-      [
-        'pr',
-        'create',
-        '--repo',
-        repository,
-        '--base',
-        'main',
-        '--head',
-        branch,
-        '--title',
-        title,
-        '--body-file',
-        bodyPath,
-      ],
-      root,
-    );
+    const lease = `--force-with-lease=refs/heads/${branch}:${existing?.headRefOid ?? ''}`;
+    await run('git', ['push', lease, 'origin', `HEAD:refs/heads/${branch}`], workspace);
+    const content = ['--title', title, '--body-file', bodyPath];
+    if (existing) await pr('edit', existing.url, ...content);
+    const url = existing ? existing.url : await pr('create', '--base', 'main', '--head', branch, ...content);
     console.log(url);
     return url;
   } finally {
-    try {
-      if (attached) await run('git', ['worktree', 'remove', '--force', workspace], root);
-    } finally {
-      await rm(temporary, { recursive: true, force: true });
-    }
+    await run('git', ['worktree', 'remove', '--force', workspace], root);
+    await rm(temporary, { recursive: true, force: true });
   }
 }
 

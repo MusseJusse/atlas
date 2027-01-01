@@ -1,91 +1,84 @@
 import type { Model } from './data/schema.ts';
 
-type Measurement = {
-  [Key in keyof Model]-?: NonNullable<Model[Key]> extends number ? Key : never;
-}[keyof Model];
-
 export const metrics = {
-  cost: { label: 'Cost per task', higherIsBetter: false },
   intelligence: { label: 'Intelligence index', higherIsBetter: true },
+  cost: { label: 'Cost per task', higherIsBetter: false },
   time: { label: 'Time per task', higherIsBetter: false },
   tokens: { label: 'Tokens per task', higherIsBetter: false },
   tokensTotal: { label: 'Total tokens', higherIsBetter: false },
-  speed: { label: 'Output speed', higherIsBetter: true },
-} as const satisfies Partial<Record<Measurement, { label: string; higherIsBetter: boolean }>>;
+} as const;
 export type Metric = keyof typeof metrics;
+/** What a model spends to reach its score. Lower is always better. */
+export type ResourceMetric = Exclude<Metric, 'intelligence'>;
 
-/** Drops the "Claude " prefix that chart labels never show. Takes any named record, such as a changelog entry. */
+/** Drops the "Claude " prefix that chart labels never show. */
 export function shortName({ name }: { name: string }) {
   // "Claude 4.5 Haiku" keeps its prefix, so a short name never starts with a number that reads as a value.
   return name.replace(/^Claude (?=[A-Za-z])/, '');
 }
 
-// Intl construction dominates repeated chart formatting. There are only a few precision pairs.
-const numberFormats = new Map<number, Intl.NumberFormat>();
-function formatNumber(value: number, maximumFractionDigits: number, minimumFractionDigits = 0) {
-  const key = maximumFractionDigits * 10 + minimumFractionDigits;
-  let formatter = numberFormats.get(key);
-  if (!formatter) {
-    formatter = new Intl.NumberFormat('en-US', { maximumFractionDigits, minimumFractionDigits });
-    numberFormats.set(key, formatter);
+/** Effort labels are lowercase mid-sentence and take a capital on a line of their own. */
+export function capitalize(text: string) {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+export function metricLabel(model: Model, metric: Metric) {
+  if (metric !== 'cost') return metrics[metric].label;
+  switch (model.taskPricing?.basis) {
+    case 'subscription': return 'Estimated subscription cost per task';
+    case 'api-fallback': return 'Cost per task (API fallback)';
+    case undefined: return 'Cost per task (API)';
   }
+}
+
+// Intl construction dominates repeated chart formatting. There are only a few precision pairs.
+const numberFormats = new Map<string, Intl.NumberFormat>();
+function formatNumber(value: number, minimumFractionDigits: number, maximumFractionDigits: number) {
+  const key = `${minimumFractionDigits}-${maximumFractionDigits}`;
+  const formatter = numberFormats.get(key) ?? new Intl.NumberFormat('en-US', { minimumFractionDigits, maximumFractionDigits });
+  numberFormats.set(key, formatter);
   return formatter.format(value);
 }
 
-export function format(
-  value: number | null,
-  metric: Metric,
-  compact = false,
-): string {
+/** Pick the largest unit that keeps the rounded value at 1 or more. */
+function scaled(value: number, digits: number, units: readonly (readonly [size: number, suffix: string])[]) {
+  const [size, suffix] = units.find(([size]) => +(value / size).toFixed(digits) >= 1) ?? units.at(-1)!;
+  return `${+(value / size).toFixed(digits)}${suffix}`;
+}
+const countUnits = [[1e9, 'B'], [1e6, 'M'], [1e3, 'k'], [1, '']] as const;
+
+export function formatDuration(value: number, compact = false) {
+  const seconds = Math.round(value);
+  if (seconds < 60) return `${seconds}s`;
+  if (compact) return scaled(value, 1, [[3600, 'h'], [60, 'm']]);
+  const minutes = Math.floor(seconds / 60);
+  return minutes < 60 ? `${minutes}m ${seconds % 60}s` : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+}
+
+export function format(value: number | null, metric: Metric, compact = false): string {
   if (value === null) return 'Not measured';
-  if (metric === 'time') {
-    const seconds = Math.round(value);
-    if (compact) {
-      const minutes = +(value / 60).toFixed(1);
-      return seconds < 60 ? `${seconds}s` : minutes < 60 ? `${minutes}m` : `${+(value / 3600).toFixed(1)}h`;
+  switch (metric) {
+    case 'time': return formatDuration(value, compact);
+    case 'cost': {
+      // Costs below a tenth of a cent need more places, or they read as free and neighbouring ticks look the same.
+      const places = value > 0 && value < 0.001 ? Math.ceil(-Math.log10(value)) + 1 : value < 1 ? 3 : 2;
+      return `$${formatNumber(value, compact ? 0 : 2, places)}`;
     }
-    return seconds < 60
-      ? `${seconds}s`
-      : seconds < 3600
-        ? `${Math.floor(seconds / 60)}m ${seconds % 60}s`
-        : `${Math.floor(seconds / 3600)}h ${Math.floor((seconds % 3600) / 60)}m`;
+    // Scores keep one decimal, so 57.0 lines up with 56.4 in a ranking.
+    case 'intelligence': return formatNumber(value, compact ? 0 : 1, 1);
+    case 'tokens':
+    case 'tokensTotal': return scaled(value, compact ? 0 : 1, countUnits);
   }
-  if (metric === 'cost') {
-    return (
-      '$' +
-      formatNumber(
-        value,
-        // Costs below a tenth of a cent need more places, or they read as free and neighbouring ticks look the same.
-        value > 0 && value < 0.001 ? Math.ceil(-Math.log10(value)) + 1 : value < 1 ? 3 : 2,
-        compact ? 0 : 2,
-      )
-    );
-  }
-  // Round before picking the unit, so 999,600 reads 1M rather than 1000k.
-  const digits = compact ? 0 : 1;
-  if (+value.toFixed(digits) >= 1000) {
-    const inThousands = +(value / 1e3).toFixed(digits);
-    const inMillions = +(value / 1e6).toFixed(digits);
-    return inThousands < 1000 ? `${inThousands}k` : inMillions < 1000 ? `${inMillions}M` : `${+(value / 1e9).toFixed(digits)}B`;
-  }
-  // Score values keep one decimal, so 57.0 lines up with 56.4 in a ranking; axis ticks stay whole.
-  const score = metric === 'intelligence';
-  return formatNumber(value, score || !compact ? 1 : 0, score && !compact ? 1 : 0);
 }
 
 /** Axis ticks are already round, so print them exactly. Rounding would give a half step its neighbour's label. */
 export function formatTick(value: number, metric: Metric) {
-  if (metric === 'time') return format(value, metric, true);
-  const [size, suffix] =
-    value >= 1e9 ? [1e9, 'B'] as const
-    : value >= 1e6 ? [1e6, 'M'] as const
-    : value >= 1e3 ? [1e3, 'k'] as const
-    : [1, ''] as const;
+  if (metric === 'time') return formatDuration(value, true);
+  const [size, suffix] = countUnits.find(([size]) => value >= size) ?? [1, ''];
   // Six digits drop floating point noise such as 0.30000000000000004.
   return `${metric === 'cost' ? '$' : ''}${+(value / size).toPrecision(6)}${suffix}`;
 }
 
-/** Format one measurement of a model, as charts, tables and the inspector show it. */
 export function formatModelValue(model: Model, metric: Metric, compact = false) {
-  return format(model[metric] ?? null, metric, compact);
+  return format(model[metric], metric, compact);
 }

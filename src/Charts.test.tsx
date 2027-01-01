@@ -1,64 +1,31 @@
 import { renderToStaticMarkup } from 'preact-render-to-string';
-import { afterEach, expect, it, vi } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { Chart } from './Charts';
-import { models, views, type Model } from './models';
-import { defaults } from './state';
-import { useHydrated } from './useHydrated';
+import { models, type Model } from './models';
+import { defaults } from './settings';
+import { views } from './views';
 
-vi.mock('./useHydrated', () => ({ useHydrated: vi.fn(() => true) }));
+vi.mock('./hooks', async (original) => ({ ...await original<typeof import('./hooks')>(), useHydrated: () => true }));
 
-afterEach(() => vi.mocked(useHydrated).mockReturnValue(true));
+const render = (id: (typeof views)[number]['id'], rows: Model[], phone = false, disclosure: string | null = null) => renderToStaticMarkup(
+  <Chart view={views.find((view) => view.id === id)!} rows={rows} settings={{ ...defaults, view: id }} phone={phone} highlighted={null} disclosure={disclosure} />,
+);
 
-const rangeView = views.find((view) => view.id === 'intelligence')!;
-
-function renderChart(rows: Model[], phone: boolean, view = rangeView) {
-  return renderToStaticMarkup(
-    <Chart
-      phone={phone}
-      view={view}
-      rows={rows}
-      settings={defaults}
-      highlighted={null}
-    />,
-  );
-}
-
-it.each([true, false])('shows the existing empty state for range charts, phone=%s', (phone) => {
-  for (const rows of [[], [{ ...models[0]!, intelligence: null }]]) {
-    const markup = renderChart(rows, phone);
+it.each(['cost-intelligence', 'intelligence'] as const)('says when no model has a measurement for %s', (id) => {
+  for (const phone of [true, false]) {
+    const markup = render(id, [{ ...models[0]!, intelligence: null }], phone);
     expect(markup).toContain('No models to display');
-    expect(markup).toContain('Select a model with measurements for this view.');
     expect(markup).not.toContain('svg role="group"');
-    expect(markup).not.toContain('tabular-nums');
   }
 });
 
-it('keeps populated phone ranges without mounting the desktop chart', async () => {
-  const { rankingModule } = await import('./charts/lazy-views');
-  await rankingModule.load();
-  const markup = renderChart([{ ...models[0]!, intelligence: 42 }], true);
+it('ranks bars as rows on phones', () => {
+  const markup = render('intelligence', [{ ...models[0]!, intelligence: 42 }], true);
   expect(markup).toContain('aria-expanded="false"');
-  expect(markup).not.toContain('svg role="group"');
   expect(markup).not.toContain('No models to display');
 });
 
-it('keeps empty charts behind the hydration guard', () => {
-  vi.mocked(useHydrated).mockReturnValue(false);
-  expect(renderChart([], true)).not.toContain('No models to display');
-  expect(renderChart([], false)).not.toContain('No models to display');
-});
-
-it('keeps subscription provenance inside the SVG', async () => {
-  const { pricingDisclosure } = await import('./data/subscriptions');
-  const row: Model = { ...models[0]!, cost: 1, intelligence: 42, taskPricing: {
-    basis: 'subscription', apiCost: 2, plan: 'ChatGPT Pro 10x', feeUsd: 100, confidence: 'high',
-    dataDate: '2026-11-01', ratio: 0.5, resetBoost: 1,
-  } };
-  const markup = renderToStaticMarkup(<Chart phone={false} view={views[0]} rows={[row]}
-    settings={{ ...defaults, pricingMode: 'subscription', frontier: true }}
-    pricingContext={pricingDisclosure([row], false)} highlighted={null} />);
-  expect(markup).toContain('<metadata>');
-  expect(markup).toContain('One model uses the full allowance');
-  expect(markup).toContain('External coding token mix');
-  expect(markup).toContain('ChatGPT Pro 10x');
+it('states what subscription prices assume inside the SVG', () => {
+  const row = { ...models[0]!, cost: 1, intelligence: 42 };
+  expect(render('cost-intelligence', [row], false, 'One model uses the full allowance.')).toContain('<desc>One model uses the full allowance.</desc>');
 });

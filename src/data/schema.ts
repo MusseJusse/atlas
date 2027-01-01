@@ -46,32 +46,22 @@ export const snapshotSchema = z
     sourceHash: text.optional(),
     models: z.array(modelSchema).nonempty(),
   })
-  .superRefine(({ models }, ctx) => {
-    if (new Set(models.map((model) => model.id)).size !== models.length)
-      ctx.addIssue({ code: 'custom', message: 'Duplicate model IDs in the snapshot.' });
-  });
+  .refine(({ models }) => new Set(models.map((model) => model.id)).size === models.length, 'Duplicate model IDs in the snapshot.');
 export type BenchmarkSnapshot = z.infer<typeof snapshotSchema>;
 export type SnapshotModel = z.infer<typeof modelSchema>;
 
 const changeValue = z.union([z.string(), z.number(), z.boolean(), z.null()]);
+const fieldChangeSchema = z.strictObject({ field: historicalField, before: changeValue, after: changeValue });
+const changedModel = { id: text, name: text, effortLabel: text };
 export const changeBatchSchema = z.strictObject({
   checkedAt: z.iso.datetime(),
   previousFetchedAt: z.iso.datetime(),
   fetchedAt: z.iso.datetime(),
   changes: z.array(
-    z.strictObject({
-      id: text,
-      name: text,
-      effortLabel: text,
-      kind: z.enum(['added', 'updated', 'removed']),
-      fields: z.array(
-        z.strictObject({
-          field: historicalField,
-          before: changeValue,
-          after: changeValue,
-        }),
-      ),
-    }),
+    z.discriminatedUnion('kind', [
+      z.strictObject({ ...changedModel, kind: z.literal('updated'), fields: z.array(fieldChangeSchema) }),
+      z.strictObject({ ...changedModel, kind: z.enum(['added', 'removed']), fields: z.tuple([]) }),
+    ]),
   ),
 });
 export const historySchema = z.strictObject({
@@ -83,8 +73,7 @@ export const historySchema = z.strictObject({
 export type ChangeHistory = z.infer<typeof historySchema>;
 export type ChangeBatch = ChangeHistory['updates'][number];
 export type ModelChange = ChangeBatch['changes'][number];
-export type ChangeKind = ModelChange['kind'];
-export type FieldChange = ModelChange['fields'][number];
+export type FieldChange = z.infer<typeof fieldChangeSchema>;
 
 // Only these snapshot fields are used by the app. Keep the original JSON for attribution.
 export const modelFields = [
@@ -108,9 +97,5 @@ export const modelFields = [
   'time',
 ] as const satisfies readonly (keyof SnapshotModel)[];
 
-export type Model = Pick<SnapshotModel, (typeof modelFields)[number]> & {
-  taskPricing?: TaskPricing;
-  /** Not measured on snapshot rows. */
-  speed?: number | null;
-};
+export type Model = Pick<SnapshotModel, (typeof modelFields)[number]> & { taskPricing?: TaskPricing };
 export type Snapshot = Pick<BenchmarkSnapshot, 'fetchedAt'> & { models: Model[] };

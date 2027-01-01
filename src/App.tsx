@@ -1,94 +1,55 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { LoadFailed } from './LoadFailed';
-import { markNavigation } from './usePage';
-import { getLoadedPage, preloadPage } from './routes';
+import { useLayoutEffect, useState } from 'preact/hooks';
+import { loadPage, type LoadedPage } from './pages';
 
-function currentPage() {
-  return new URLSearchParams(location.search).get('page');
+/** `visit` remounts the page on every navigation, so pages read the URL once, when they mount. */
+type Route = LoadedPage & { visit: number; arrivedBy: 'load' | 'history' | 'link' };
+
+/** The in-app URL a plain left click should open, or null to leave the click to the browser. */
+function linkTarget(event: MouseEvent) {
+  const link = event.target instanceof Element ? event.target.closest('a') : null;
+  const plain = event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && !event.defaultPrevented;
+  const inApp = link?.origin === location.origin && link.pathname === '/' && !link.target && !link.getAttribute('href')?.startsWith('#');
+  return plain && inApp ? link : null;
 }
 
-export function App() {
-  const [page, setPage] = useState(currentPage);
-  const [, setRouteTick] = useState(0);
-  const [failed, setFailed] = useState(false);
-  // The page on screen. During a pending Back/Forward the URL already names the next page.
-  const pageRef = useRef(page);
-  pageRef.current = page;
-  const pendingScrollTopRef = useRef(false);
-
-  // Reset scroll in the same commit frame as the new page so the previous page never flashes at y=0.
-  useLayoutEffect(() => {
-    if (!pendingScrollTopRef.current) return;
-    pendingScrollTopRef.current = false;
-    window.scrollTo(0, 0);
-  }, [page]);
-
-  useEffect(() => {
-    setFailed(false);
-    if (getLoadedPage(page)) return;
-    let active = true;
-    void preloadPage(page, location.search)?.then(
-      () => { if (active) setRouteTick((t) => t + 1); },
-      () => { if (active) setFailed(true); },
-    );
-    return () => { active = false; };
-  }, [page]);
+export function App({ initial }: { initial: LoadedPage }) {
+  const [route, setRoute] = useState<Route>({ ...initial, visit: 0, arrivedBy: 'load' });
+  const { Page, title, visit, arrivedBy } = route;
 
   useLayoutEffect(() => {
-    let navigation = 0;
-    const whenLoaded = (next: string | null, search: string, commit: () => void) => {
-      const id = ++navigation;
-      const run = () => {
-        if (id === navigation) commit();
-      };
-      const loading = preloadPage(next, search);
-      if (loading) void loading.catch(() => {}).finally(run);
-      else run();
-    };
-    const pop = () => whenLoaded(currentPage(), location.search, () => setPage(currentPage()));
+    document.title = title;
+    if (arrivedBy !== 'link') return;
+    // In the same frame as the new page, so the previous one never flashes at the top.
+    scrollTo(0, 0);
+    document.querySelector<HTMLElement>('main')?.focus({ preventScroll: true });
+  }, [route]);
+
+  // A layout effect, so a Back pressed as soon as the page appears still counts.
+  useLayoutEffect(() => {
+    let latest = 0;
+    /** Keep the current page on screen until the next one loads. A newer navigation wins. */
+    async function open(search: string, arrivedBy: Route['arrivedBy'], commit?: () => void) {
+      const visit = ++latest;
+      const loaded = await loadPage(search);
+      if (visit !== latest) return;
+      commit?.();
+      setRoute({ ...loaded, visit, arrivedBy });
+    }
+    const back = () => void open(location.search, 'history');
     const click = (event: MouseEvent) => {
-      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      const target = event.target instanceof Element ? event.target.closest('a') : null;
-      if (!target || target.target || target.hasAttribute('download')) return;
-      const href = target.getAttribute('href');
-      if (!href || !(href === '/' || href.startsWith('/?') || href.startsWith('?page='))) return;
+      const link = linkTarget(event);
+      if (!link) return;
       event.preventDefault();
-      const url = target.href;
-      const parsed = new URL(url);
-      const nextPage = parsed.searchParams.get('page');
-      whenLoaded(nextPage, parsed.search, () => {
-        const samePage = pageRef.current === nextPage;
-        if (url === location.href) {
-          if (samePage) return;
-          markNavigation();
-          setPage(nextPage);
-          return;
-        }
-        history.pushState(null, '', url);
-        if (samePage) {
-          window.dispatchEvent(new PopStateEvent('popstate'));
-          window.scrollTo(0, 0);
-        } else {
-          markNavigation();
-          pendingScrollTopRef.current = true;
-          setPage(nextPage);
-        }
-      });
+      const { href, search } = link;
+      void open(search, 'link', () => { if (href !== location.href) history.pushState(null, '', href); });
     };
-    window.addEventListener('popstate', pop);
+    addEventListener('popstate', back);
     document.addEventListener('click', click);
     return () => {
-      window.removeEventListener('popstate', pop);
+      removeEventListener('popstate', back);
       document.removeEventListener('click', click);
     };
   }, []);
 
-  const LoadedPage = getLoadedPage(page);
-  if (LoadedPage) return <LoadedPage />;
-  if (failed) return <LoadFailed />;
-  return (
-    <p className="route-loading" role="status">
-      Loading {page ?? 'benchmarks'}…
-    </p>
-  );
+  return <Page key={visit} />;
 }

@@ -1,14 +1,9 @@
-import type { Model } from './data/schema';
+import { measureRows, measureScatterRows, type MeasuredRow } from './charts/scatter-geometry';
 import { filterReasoning } from './data/efforts';
-import { resolveView, type View } from './chart-definitions';
-import { scatterRows } from './scatter-data';
-import type { Settings } from './state';
+import type { Model } from './data/schema';
+import type { View } from './views';
 
-/** Count reasoning alternatives only when they can actually appear in this chart. */
-export function visibleChartRows(rows: Model[], view: View, settings: Settings) {
-  const { scatter, linear } = resolveView(view, settings);
-  const measured = scatter
-    ? scatterRows(rows, view.metric, linear)
-    : rows.filter((row) => row[view.metric] != null);
-  return filterReasoning(measured, settings.excluded);
+/** The rows a chart can plot. Excluding levels comes last, so Max stays when no other level has a measurement here. */
+export function chartRows(rows: readonly Model[], { mode, metric }: Pick<View, 'mode' | 'metric'>, { linear, excluded }: { linear: boolean; excluded: readonly string[] }): MeasuredRow[] {
+  return filterReasoning(mode === 'scatter' ? measureScatterRows(rows, metric, linear) : measureRows(rows, metric), excluded);
 }

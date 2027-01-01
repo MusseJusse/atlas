@@ -1,5 +1,0 @@
-@import 'tailwindcss/theme.css' layer(theme);
-@import './tailwind-config.css';
-@import 'tailwindcss/utilities.css' layer(utilities) source(none);
-@source './Sidebar.tsx';
-@source './Logo.tsx';

@@ -1,329 +1,63 @@
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import type { Plugin } from 'vite';
+import type { z } from 'zod';
+import { splitHistory } from '../src/data/changelog.ts';
+import { historySchema, modelFields, snapshotSchema } from '../src/data/schema.ts';
 import { subscriptionSchema } from '../src/data/subscription-schema.ts';
-import {
-  historySchema,
-  modelFields,
-  snapshotSchema,
-  type BenchmarkSnapshot,
-  type ChangeHistory,
-  type SnapshotModel,
-} from '../src/data/schema.ts';
-import { defaultSelected } from '../src/default-selected.ts';
-import { efficiencySeries } from '../src/efficiency-data.ts';
-import { countChanges, isEpsilonChange } from '../src/data/changelog.ts';
 
-const labFields = ['lab', 'labName'] as const;
-const familyFields = ['family', 'name', 'released'] as const;
-// Stored as 0 or 1.
-const flagFields = ['open', 'deprecated'] as const;
-const effortFields = ['effort', 'effortLabel', 'effortOrder'] as const;
-type GroupedField = 'id' | (typeof labFields | typeof familyFields | typeof flagFields | typeof effortFields)[number];
-const measureFields = modelFields.filter(
-  (field): field is Exclude<(typeof modelFields)[number], GroupedField> =>
-    !(['id', ...labFields, ...familyFields, ...flagFields, ...effortFields] as readonly string[]).includes(field),
-);
+const dataPath = (name: string) => fileURLToPath(new URL(`../src/data/${name}.json`, import.meta.url));
+const archiveName = 'changelog-archive.json';
 
-/** Store each distinct tuple of `fields` once as columns, and give every row the index of its tuple. */
-function dictionary<Row, Field extends keyof Row>(rows: readonly Row[], fields: readonly Field[]) {
-  const seen = new Map<string, number>();
-  const columns = fields.map((): Row[Field][] => []);
-  const index = rows.map((row) => {
-    const values = fields.map((field) => row[field]);
-    const key = JSON.stringify(values);
-    let id = seen.get(key);
-    if (id === undefined) {
-      id = seen.size;
-      seen.set(key, id);
-      values.forEach((value, column) => columns[column]!.push(value));
-    }
-    return id;
-  });
-  return { columns, index };
+/** Browsers parse a JSON string faster than the same object literal. */
+const jsonModule = (value: unknown) => `export default JSON.parse(${JSON.stringify(JSON.stringify(value))});`;
+
+/** Rows without their keys, and at eight digits, are a quarter smaller to download and half the size to parse. */
+function modelModule({ fetchedAt, models }: z.infer<typeof snapshotSchema>) {
+  const rows = models.map((model) => modelFields.map((field) => {
+    const value = model[field];
+    return typeof value === 'number' ? Number(value.toPrecision(8)) : value;
+  }));
+  const keys = modelFields.join();
+  return `export default { fetchedAt: ${JSON.stringify(fetchedAt)}, models: JSON.parse(${JSON.stringify(JSON.stringify(rows))}).map(([${keys}]) => ({ ${keys} })) };`;
 }
 
-/**
- * Lossless, compact form of the snapshot for the bundle. Family, lab and effort fields repeat across
- * a family's effort rows, so each distinct tuple is stored once. Most ids are `family` or
- * `family-effort`, so those are stored as 0 or 1 instead of the string.
- */
-function encodeSnapshot(models: readonly SnapshotModel[], measures: readonly (typeof measureFields)[number][]) {
-  const labs = dictionary(models, labFields);
-  const families = dictionary(
-    models.map((model, row) => ({
-      ...model,
-      open: Number(model.open),
-      deprecated: Number(model.deprecated),
-      labIndex: labs.index[row]!,
-    })),
-    [...familyFields, ...flagFields, 'labIndex'],
-  );
-  const efforts = dictionary(models, effortFields);
-  const ids = models.map((model) =>
-    model.id === model.family ? 0 : model.id === `${model.family}-${model.effort}` ? 1 : model.id,
-  );
-  const rows = [families.index, efforts.index, ids, ...measures.map((field) => models.map((model) => model[field]))];
-  return [labs.columns, families.columns, efforts.columns, rows] as const;
-}
-
-/** Module source that rebuilds `Snapshot['models']` from `encodeSnapshot` output in one pass. */
-function snapshotModule(
-  snapshot: BenchmarkSnapshot,
-  measures: readonly (typeof measureFields)[number][] = measureFields,
-) {
-  const fieldAt = (fields: readonly string[], table: string, row: string) =>
-    fields.map((field, column) => `${field}:${table}[${column}][${row}]`);
-  const props = [
-    'id:c===0?f[0][a]:c===1?f[0][a]+"-"+e[0][b]:c',
-    ...fieldAt(familyFields, 'f', 'a'),
-    ...flagFields.map((field, column) => `${field}:f[${familyFields.length + column}][a]===1`),
-    ...fieldAt(labFields, 'l', 'k'),
-    ...fieldAt(effortFields, 'e', 'b'),
-    ...measures.map((field, column) => `${field}:r[${column + 3}][i]`),
-  ];
-  return `const [l, f, e, r] = JSON.parse(${JSON.stringify(JSON.stringify(encodeSnapshot(snapshot.models, measures)))});
-const n = r[0].length;
-const models = new Array(n);
-for (let i = 0; i < n; i++) {
-  const a = r[0][i], b = r[1][i], c = r[2][i], k = f[${familyFields.length + flagFields.length}][a];
-  models[i] = {${props.join(',')}};
-}
-export default {
-  fetchedAt: ${JSON.stringify(snapshot.fetchedAt)},
-  models,
-};`;
-}
-
-/** Shorten archived numbers, keeping what the changelog prints: cents for total costs, significant digits for the rest. */
-function roundArchivePair(
-  field: string,
-  before: string | number | boolean | null,
-  after: string | number | boolean | null,
-): [string | number | boolean | null, string | number | boolean | null] {
-  if (typeof before !== 'number' && typeof after !== 'number') return [before, after];
-  if (field === 'costTotal' || field === 'codingCostTotal') {
-    const cents = (v: typeof before) => (typeof v === 'number' ? Number(v.toFixed(2)) : v);
-    if (cents(before) !== cents(after)) return [cents(before), cents(after)];
-  }
-  const r = (v: string | number | boolean | null, p: number) =>
-    typeof v === 'number' && !Number.isInteger(v) ? Number(v.toPrecision(p)) : v;
-  for (let p = 5; p <= 8; p++) {
-    const rb = r(before, p);
-    const ra = r(after, p);
-    if (rb !== ra) return [rb, ra];
-  }
-  return [before, after];
-}
-
-/** Store each distinct string once. `intern` returns its index in `strings`. */
-function stringTable() {
-  const strings: string[] = [];
-  const indexOf = new Map<string, number>();
-  const intern = (value: string) => {
-    const existing = indexOf.get(value);
-    if (existing !== undefined) return existing;
-    const id = strings.length;
-    strings.push(value);
-    indexOf.set(value, id);
-    return id;
-  };
-  return { strings, intern };
-}
-
-function encodeUpdatedArchive(history: ChangeHistory) {
-  const { strings, intern } = stringTable();
-  const models: [number, number, number][] = [];
-  const modelOf = new Map<string, number>();
-  const internModel = (id: string, name: string, effortLabel: string) => {
-    const key = `${id}\0${name}\0${effortLabel}`;
-    const existing = modelOf.get(key);
-    if (existing !== undefined) return existing;
-    const idx = models.length;
-    models.push([intern(id), intern(name), intern(effortLabel)]);
-    modelOf.set(key, idx);
-    return idx;
-  };
-  const encodeValue = (value: string | number | boolean | null) =>
-    typeof value === 'string' ? [intern(value)] : value;
-
-  const batches: [string, number][] = [];
-  const mCol: number[] = [];
-  const fCount: number[] = [];
-  const fCol: number[] = [];
-  const bCol: unknown[] = [];
-  const aCol: unknown[] = [];
-  for (const batch of history.updates) {
-    const updated = batch.changes
-      .filter((change) => change.kind === 'updated')
-      .map((change) => ({
-        ...change,
-        fields: change.fields.filter((field) => !isEpsilonChange(field.before, field.after)),
-      }))
-      .filter((change) => change.fields.length > 0);
-    if (updated.length === 0) continue;
-    batches.push([batch.checkedAt, updated.length]);
-    for (const change of updated) {
-      mCol.push(internModel(change.id, change.name, change.effortLabel));
-      fCount.push(change.fields.length);
-      for (const field of change.fields) {
-        fCol.push(intern(field.field));
-        const [rb, ra] = roundArchivePair(field.field, field.before, field.after);
-        bCol.push(encodeValue(rb));
-        aCol.push(encodeValue(ra));
-      }
-    }
-  }
-  return { s: strings, m: models, t: batches, r: [mCol, fCount, fCol, bCol, aCol] };
-}
-
-/** Module source for the changelog without field changes, which only `updated` models have. */
-function summaryChangelogModule(history: ChangeHistory) {
-  const { strings, intern } = stringTable();
-  const updates = history.updates.map((batch) => {
-    const { added, updated, removed, nonTiming } = countChanges(batch.changes);
-    const changes: unknown[] = [];
-    for (const change of batch.changes) {
-      if (change.kind === 'updated') continue;
-      const tuple = [change.id, intern(change.name), intern(change.effortLabel)];
-      changes.push(change.kind === 'removed' ? [...tuple, 1] : tuple);
-    }
-    return [batch.checkedAt, batch.fetchedAt, added, updated, removed, nonTiming, changes];
-  });
-  return `const [s, u] = JSON.parse(${JSON.stringify(JSON.stringify([strings, updates]))});
-export default {
-  source: ${JSON.stringify(history.source)},
-  baselineFetchedAt: ${JSON.stringify(history.baselineFetchedAt)},
-  updates: u.map(([c, f, a, d, r, q, g]) => ({
-    checkedAt: c,
-    fetchedAt: f,
-    counts: { added: a, updated: d, removed: r, nonTiming: q },
-    changes: g.map((x) => ({
-      id: x[0],
-      name: s[x[1]],
-      effortLabel: s[x[2]],
-      kind: x[3] === 1 ? 'removed' : 'added',
-      fields: [],
-    })),
-  })),
-};`;
-}
-
-/** Bundle validated data as compact JSON literals that parse fast, and split the changelog archive into its own asset. */
+/** Validate the data files and serve them as virtual modules, with the changelog's archive as a separate asset. */
 export function benchmarkData(): Plugin {
-  const source = new URL('../src/data/benchmarks.json', import.meta.url);
-  const historySource = new URL('../src/data/changelog.json', import.meta.url);
+  const readJson = async (name: string): Promise<unknown> => JSON.parse(await readFile(dataPath(name), 'utf8'));
+  const loadHistory = async () => splitHistory(historySchema.parse(await readJson('changelog')));
   let isBuild = false;
-  let snapshotCache: Promise<BenchmarkSnapshot> | undefined;
-  let historyCache: Promise<ChangeHistory> | undefined;
-
-  function loadSnapshot() {
-    snapshotCache ??= readFile(source, 'utf8')
-      .then((raw) => snapshotSchema.parse(JSON.parse(raw)))
-      .catch((error) => {
-        snapshotCache = undefined;
-        throw error;
-      });
-    return snapshotCache;
-  }
-
-  function loadHistory() {
-    historyCache ??= readFile(historySource, 'utf8')
-      .then((raw) => historySchema.parse(JSON.parse(raw)))
-      .catch((error) => {
-        historyCache = undefined;
-        throw error;
-      });
-    return historyCache;
-  }
-
-  async function loadArchiveJson() {
-    return JSON.stringify(encodeUpdatedArchive(await loadHistory()));
-  }
-
   return {
     name: 'benchmark-data',
     configResolved(config) {
       isBuild = config.command === 'build';
     },
-    buildStart() {
-      snapshotCache = undefined;
-      historyCache = undefined;
-    },
-    watchChange(id) {
-      if (id === fileURLToPath(source)) snapshotCache = undefined;
-      if (id === fileURLToPath(historySource)) historyCache = undefined;
-    },
     configureServer(server) {
-      server.middlewares.use('/@changelog-archive.json', async (_req, res, next) => {
-        try {
-          const json = await loadArchiveJson();
-          res.setHeader('Content-Type', 'application/json; charset=utf-8');
-          res.end(json);
-        } catch (error) {
-          next(error);
-        }
+      server.middlewares.use(`/@${archiveName}`, (_request, response, next) => {
+        loadHistory().then(({ archive }) => response.setHeader('Content-Type', 'application/json').end(JSON.stringify(archive)), next);
       });
     },
-    resolveId(id) {
-      if (id.startsWith('virtual:')) return `\0${id}`;
-    },
+    resolveId: (id) => (id.startsWith('virtual:') ? `\0${id}` : undefined),
     async load(id) {
-      if (id === '\0virtual:subscriptions') {
-        const source = new URL('../src/data/subscriptions.json', import.meta.url);
-        this.addWatchFile(fileURLToPath(source));
-        const data = subscriptionSchema.parse(JSON.parse(await readFile(source, 'utf8')));
-        return `export default JSON.parse(${JSON.stringify(JSON.stringify(data))});`;
-      }
-      if (id === '\0virtual:changelog') {
-        this.addWatchFile(fileURLToPath(historySource));
-        return summaryChangelogModule(await loadHistory());
-      }
-      if (id === '\0virtual:changelog-archive-url') {
-        this.addWatchFile(fileURLToPath(historySource));
-        if (isBuild) {
-          const json = await loadArchiveJson();
-          const refId = this.emitFile({
-            type: 'asset',
-            name: 'changelog-archive.json',
-            source: json,
-          });
-          return `export default import.meta.ROLLUP_FILE_URL_${refId};`;
+      const watched = (name: string) => this.addWatchFile(dataPath(name));
+      switch (id) {
+        case '\0virtual:benchmarks':
+          watched('benchmarks');
+          return modelModule(snapshotSchema.parse(await readJson('benchmarks')));
+        case '\0virtual:subscriptions':
+          watched('subscriptions');
+          return jsonModule(subscriptionSchema.parse(await readJson('subscriptions')));
+        case '\0virtual:changelog':
+          watched('changelog');
+          return jsonModule((await loadHistory()).summary);
+        case '\0virtual:changelog-archive-url': {
+          if (!isBuild) return `export default '/@${archiveName}';`;
+          const { archive } = await loadHistory();
+          return `export default import.meta.ROLLUP_FILE_URL_${this.emitFile({ type: 'asset', name: archiveName, source: JSON.stringify(archive) })};`;
         }
-        return `export default "/@changelog-archive.json";`;
+        default:
+          return undefined;
       }
-      const roundModel = (m: SnapshotModel): SnapshotModel => {
-        const round = (v: number | null) => (v === null || Number.isInteger(v) ? v : Number(v.toPrecision(6)));
-        return {
-          ...m,
-          intelligence: round(m.intelligence),
-          cost: round(m.cost),
-          tokens: round(m.tokens),
-          tokensTotal: round(m.tokensTotal),
-          time: round(m.time),
-        };
-      };
-      if (id === '\0virtual:benchmarks-core') {
-        this.addWatchFile(fileURLToPath(source));
-        const snap = await loadSnapshot();
-        const defaultSet = new Set(defaultSelected);
-        const coreModels = snap.models.filter((model) => defaultSet.has(model.family)).map(roundModel);
-        return snapshotModule({ ...snap, models: coreModels });
-      }
-      if (id === '\0virtual:benchmarks-efficiency') {
-        this.addWatchFile(fileURLToPath(source));
-        const snap = await loadSnapshot();
-        const recordIds = new Set(
-          efficiencySeries(snap.models).flatMap((line) => line.points.map((point) => point.model.id)),
-        );
-        return snapshotModule(
-          { ...snap, models: snap.models.filter((model) => recordIds.has(model.id)).map(roundModel) },
-          ['intelligence', 'cost'],
-        );
-      }
-      if (id !== '\0virtual:benchmarks') return;
-      this.addWatchFile(fileURLToPath(source));
-      return snapshotModule(await loadSnapshot());
     },
   };
 }

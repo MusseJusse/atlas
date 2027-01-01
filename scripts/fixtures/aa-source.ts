@@ -29,10 +29,11 @@ export function sourceResponse(rows: readonly unknown[], slugs = aaModels.map((m
 }
 
 export function sourceFixture<T extends { slug: string }>(rows: T[]) {
-  const fetcher = vi.fn<typeof fetch>().mockImplementation(async (url) => {
+  const fetcher = vi.fn<typeof fetch>().mockImplementation(async (input) => {
+    const { url } = new Request(input);
     const response = sourceResponse(rows, rows.map((model) => model.slug));
-    return new Response(String(url).endsWith(providerManifest.path) ? response.providerPayload
-      : String(url).endsWith('.txt') ? response.payload : response.html);
+    return new Response(url.endsWith(providerManifest.path) ? response.providerPayload
+      : url.endsWith('.txt') ? response.payload : response.html);
   });
   return { rows, fetcher };
 }

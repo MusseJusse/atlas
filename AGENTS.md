@@ -1,6 +1,6 @@
 # Atlas
 
-README.md has the commands. `pnpm verify` runs the type check, unit tests, and build together.
+README.md has the commands. `pnpm verify` runs the linter, unit tests, type check, and build together.
 
 ## Finishing the job
 

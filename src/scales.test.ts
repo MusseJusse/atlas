@@ -1,55 +1,41 @@
 import { expect, test } from 'vitest';
-import { scaleLinear, scaleLog } from 'd3-scale';
-import { barDomain, linearScale, logScale } from './scales';
-import { models } from './models';
+import { axisTicks, barDomain, linearScale, logScale, niceDomain, roundTicks } from './scales';
 
-test('numeric scales preserve D3 coordinates and ticks across the benchmark domains', () => {
-  const domains: [number, number][] = [
-    [1, 1], [0.9, 1.1], [0.001, 1000000],
-    ...(['cost', 'tokens', 'tokensTotal', 'time'] as const).map((metric): [number, number] => {
-      const values = models.flatMap((model) => model[metric] !== null && model[metric]! > 0 ? [model[metric]!] : []);
-      return [Math.min(...values) * 0.7, Math.max(...values) * 1.08];
-    }),
-  ];
-  for (const domain of domains) {
-    for (const range of [[46, 356], [544, 30]] as const) {
-      for (const count of [4, 6, 10]) {
-        const linear = linearScale(domain, range);
-        const referenceLinear = scaleLinear().domain(domain).range(range);
-        const logarithmic = logScale(domain, range);
-        const referenceLog = scaleLog().domain(domain).range(range);
-        const rounded = linearScale([0, domain[1]], range, { nice: true });
-        const referenceRounded = scaleLinear().domain([0, domain[1]]).nice().range(range);
-        expect(linear.ticks(count)).toEqual(referenceLinear.ticks(count));
-        expect(logarithmic.ticks(count)).toEqual(referenceLog.ticks(count));
-        expect(rounded.ticks(count)).toEqual(referenceRounded.ticks(count));
-        for (let step = 0; step <= 20; step++) {
-          const value = domain[0] + (domain[1] - domain[0]) * step / 20;
-          expect(linear(value)).toBeCloseTo(referenceLinear(value), 10);
-          expect(logarithmic(value)).toBeCloseTo(referenceLog(value), 10);
-          expect(rounded(value)).toBeCloseTo(referenceRounded(value), 10);
-        }
-      }
-    }
-  }
+test('ticks fall on round values inside the domain', () => {
+  expect(roundTicks([0, 65], 4)).toEqual([0, 20, 40, 60]);
+  expect(roundTicks([0.1, 0.45], 4)).toEqual([0.1, 0.2, 0.3, 0.4]);
+  expect(roundTicks([-88.6, 46.4], 4)).toEqual([-50, 0]);
+  expect(roundTicks([1, 1], 4)).toEqual([1]);
+  expect(niceDomain([-3, 97])).toEqual([-10, 100]);
+});
+
+test('log axes use the densest round ticks that fit, and still label a range between them', () => {
+  const ticks = (min: number, max: number, count: number) => axisTicks(logScale([min, max], [0, 600]), 'cost', count, (ticks) => ticks);
+  expect(ticks(0.05, 12, 12)).toEqual([0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10]);
+  expect(ticks(0.05, 12, 5)).toEqual([0.1, 0.3, 1, 3, 10]);
+  expect(ticks(0.75, 0.85, 12).length).toBeGreaterThan(1);
+});
+
+test('log positions are proportional to ratios', () => {
+  const scale = logScale([1, 100], [0, 10]);
+  expect([1, 10, 100].map((value) => Math.round(scale(value) * 1e9) / 1e9)).toEqual([0, 5, 10]);
 });
 
 test('signed chart scales include zero and keep negative scores within desktop and mobile bounds', () => {
   // An all-zero plot spans up from the baseline instead of centring its bars.
   expect(barDomain([0])).toEqual([0, 1]);
-  for (const values of [[-88.6, 0, 46.4], [-21.9, -5.5], [0], [], [0, 52.4]]) {
-    for (const padding of [0, 0.15]) {
-      const domain = barDomain(values, padding);
-      const desktop = linearScale(domain, [300, 30]);
-      const mobile = linearScale(domain, [0, 100]);
-      for (const value of [...values, 0]) {
-        expect(desktop(value)).toBeGreaterThanOrEqual(30);
-        expect(desktop(value)).toBeLessThanOrEqual(300);
-        expect(mobile(value)).toBeGreaterThanOrEqual(0);
-        expect(mobile(value)).toBeLessThanOrEqual(100);
-        if (value < 0) expect(desktop(value)).toBeGreaterThan(desktop(0));
-        if (value > 0) expect(desktop(value)).toBeLessThan(desktop(0));
-      }
+  const cases = [[-88.6, 0, 46.4], [-21.9, -5.5], [0], [], [0, 52.4]].flatMap((values) => [{ values, padding: 0 }, { values, padding: 0.15 }]);
+  for (const { values, padding } of cases) {
+    const domain = barDomain(values, padding);
+    const desktop = linearScale(domain, [300, 30]);
+    const mobile = linearScale(domain, [0, 100]);
+    for (const value of [...values, 0]) {
+      expect(desktop(value)).toBeGreaterThanOrEqual(30);
+      expect(desktop(value)).toBeLessThanOrEqual(300);
+      expect(mobile(value)).toBeGreaterThanOrEqual(0);
+      expect(mobile(value)).toBeLessThanOrEqual(100);
+      if (value < 0) expect(desktop(value)).toBeGreaterThan(desktop(0));
+      if (value > 0) expect(desktop(value)).toBeLessThan(desktop(0));
     }
   }
 });

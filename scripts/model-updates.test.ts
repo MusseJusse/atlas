@@ -131,7 +131,7 @@ describe('direct Artificial Analysis import', () => {
     const source = sourceFixture([{
       ...aaModels[0]!, effort: undefined, intelligenceIndex: 0, price1mInputTokens: 0,
       intelligenceIndexCost: { ...aaModels[0]!.intelligenceIndexCost!, total: 0 },
-      headline: { ...aaModels[0]!.headline!, outputSpeed: 0 },
+      headline: { ...aaModels[0]!.headline, outputSpeed: 0 },
     }]);
     expect((await fetchSnapshot(source.fetcher)).models[0]).toMatchObject({
       effort: 'default', effortLabel: 'Default', effortOrder: 35,

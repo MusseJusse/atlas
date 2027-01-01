@@ -1,57 +1,35 @@
 import type { Model } from './data/schema.ts';
 
-const efficiencyThresholds = [10, 20, 30, 40, 50, 60] as const;
-
 type EfficiencyModel = Pick<Model, 'id' | 'released' | 'intelligence' | 'cost'>;
 
 /**
- * Reconstruct release-date records using one snapshot, as AA's efficiency charts do.
- * These are current measurements ordered by release date, not historical prices.
- * AA uses positive measurements for its logarithmic cost axis.
+ * The records for the cheapest model at each score, in release order. Prices are today's, not historical ones,
+ * as in Artificial Analysis's own efficiency charts. A log axis has no place for a free model.
  */
 export function efficiencySeries<Row extends EfficiencyModel>(rows: readonly Row[]) {
   const candidates = rows
     .flatMap((model) => {
-      const value = model.cost;
-      return model.released !== null && model.intelligence !== null && value !== null && value > 0
-        ? [{ date: model.released, value, model }]
-        : [];
+      const { released: date, intelligence: score, cost: value } = model;
+      return date !== null && score !== null && value !== null && value > 0 ? [{ date, score, value, model }] : [];
     })
-    .sort((a, b) =>
-      a.date.localeCompare(b.date) ||
-      a.value - b.value ||
-      a.model.id.localeCompare(b.model.id),
-    );
-
-  return efficiencyThresholds.map((threshold) => {
+    .sort((a, b) => a.date.localeCompare(b.date) || a.value - b.value || a.model.id.localeCompare(b.model.id));
+  return [10, 20, 30, 40, 50, 60].map((threshold) => {
     let best = Infinity;
-    const points = candidates.filter((point) => {
-      if (point.model.intelligence! < threshold || point.value >= best)
-        return false;
-      best = point.value;
-      return true;
+    const points = candidates.filter(({ score, value }) => {
+      const record = score >= threshold && value < best;
+      if (record) best = value;
+      return record;
     });
     return { threshold, points };
   });
 }
 
-export type EfficiencyLine = ReturnType<typeof efficiencySeries<Model>>[number];
+const unit = (unit: 'day' | 'month') => new Intl.NumberFormat('en', { style: 'unit', unit, unitDisplay: 'long', maximumFractionDigits: 1 });
+const formats = { day: unit('day'), month: unit('month') };
 
-/** Compare a record with the first record at the same intelligence threshold. */
-export function costMultiplier(line: { points: readonly { value: number }[] }, point: { value: number }) {
-  return line.points[0]!.value / point.value;
-}
-
-const dayFormat = new Intl.NumberFormat('en', {
-  style: 'unit', unit: 'day', unitDisplay: 'long', maximumFractionDigits: 1,
-});
-const monthFormat = new Intl.NumberFormat('en', {
-  style: 'unit', unit: 'month', unitDisplay: 'long', maximumFractionDigits: 1,
-});
-
-/** Format elapsed release-date time, using days below one average Gregorian month. */
-export function elapsedTimeSinceFirstRecord(line: { points: readonly { date: string }[] }, point: { date: string }) {
-  const days = (Date.parse(point.date) - Date.parse(line.points[0]!.date)) / (1000 * 60 * 60 * 24);
+/** Time between two dates, in days below one average month. */
+export function elapsed(from: string, to: string) {
+  const days = (Date.parse(to) - Date.parse(from)) / 864e5;
   const months = days / (365.2425 / 12);
-  return months < 1 ? dayFormat.format(days) : monthFormat.format(months);
+  return months < 1 ? formats.day.format(days) : formats.month.format(months);
 }

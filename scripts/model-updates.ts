@@ -6,7 +6,7 @@ import {
   snapshotSchema,
   type BenchmarkSnapshot,
   type ChangeBatch,
-  type FieldChange,
+  type SnapshotModel,
 } from '../src/data/schema.ts';
 
 const text = z.string().min(1);
@@ -72,7 +72,7 @@ export function extractModelManifest(html: string) {
   }
   for (const line of chunks.join('').split('\n')) {
     // Other Flight records contain module declarations, text, or references, not JSON trees.
-    const record = /^[a-f0-9]+:([\[{].*)$/.exec(line);
+    const record = /^[a-f0-9]+:([[{].*)$/.exec(line);
     if (!record) continue;
     let value: unknown;
     try {
@@ -181,26 +181,27 @@ export function compareSnapshots(
     throw new Error('The source lost over 20% of its models. Inspect it before updating.');
   const before = new Map(previous.models.map((model) => [model.id, model]));
   const after = new Map(next.models.map((model) => [model.id, model]));
-  const changes: ChangeBatch['changes'] = [];
-  const fields = modelSchema.keyof().options;
-  for (const id of [...new Set([...before.keys(), ...after.keys()])].sort()) {
+  const ids = [...new Set([...before.keys(), ...after.keys()])].sort();
+  const changes = ids.flatMap((id): ChangeBatch['changes'] => {
     const old = before.get(id);
     const current = after.get(id);
-    const model = current ?? old!;
-    const details: FieldChange[] =
-      old && current
-        ? fields.flatMap((field) =>
-            old[field] === current[field] ? [] : [{ field, before: old[field], after: current[field] }],
-          )
-        : [];
-    if (!old || !current || details.length)
-      changes.push({
-        id,
-        name: model.name,
-        effortLabel: model.effortLabel,
-        kind: !old ? 'added' : !current ? 'removed' : 'updated',
-        fields: details,
-      });
-  }
+    const label = ({ name, effortLabel }: SnapshotModel) => ({ id, name, effortLabel });
+    if (!current) return old ? [{ ...label(old), kind: 'removed', fields: [] }] : [];
+    if (!old) return [{ ...label(current), kind: 'added', fields: [] }];
+    const fields = modelSchema.keyof().options
+      .filter((field) => old[field] !== current[field])
+      .map((field) => ({ field, before: old[field], after: current[field] }));
+    return fields.length ? [{ ...label(current), kind: 'updated', fields }] : [];
+  });
   return { checkedAt, previousFetchedAt: previous.fetchedAt, fetchedAt: next.fetchedAt, changes };
+}
+
+/** Added and removed models by display name, then a count of each kind, so nobody has to open the snapshot to see what changed. */
+export function describeChanges({ changes }: ChangeBatch) {
+  const of = (kind: ChangeBatch['changes'][number]['kind']) => changes.filter((change) => change.kind === kind);
+  const named = (['added', 'removed'] as const).flatMap((kind) => {
+    const names = new Set(of(kind).map((change) => change.name));
+    return names.size ? [`Models ${kind}: ${[...names].join(', ')}`] : [];
+  });
+  return [...named, `${of('added').length} added, ${of('updated').length} updated, ${of('removed').length} removed.`];
 }

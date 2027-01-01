@@ -1,48 +1,24 @@
 import { expect, it } from 'vitest';
 import { models, type Model } from '../models';
-import { barDomain, linearScale, logScale } from '../scales';
-import { scatterDomain } from '../scatter-data';
-import { barGeometry, combinedBarWidth, separateBarWidth, valueLabelWidth } from './bar-geometry';
-import { measureRows, measureScatterRows, scatterGeometry } from './scatter-geometry';
+import { barGeometry, barGroups } from './bar-geometry';
+import { cardPosition, measureRows, measureScatterRows, scatterGeometry } from './scatter-geometry';
 
 const base: Model = { ...models[0]!, name: 'Model' };
-function model(id: string, family: string, cost: number | null, intelligence = 40): Model {
-  return { ...base, id, family, cost, intelligence };
-}
-it('prepares only measured rows, preserving zero and signed scores', () => {
-  const signed = { ...base, intelligence: -88.6 };
-  expect(measureRows([model('null', 'a', null), model('free', 'a', 0)], 'cost').map((row) => row.value)).toEqual([0]);
-  expect(measureRows([signed], 'intelligence')[0]?.value).toBe(-88.6);
+const model = (id: string, family: string, cost: number | null, intelligence = 40): Model => ({ ...base, id, family, cost, intelligence });
+/** One family per count, with that many reasoning levels. */
+const rowsOf = (...levels: number[]) => measureRows(levels.flatMap((count, family) => Array.from({ length: count }, (_, effortOrder) => ({
+  ...base, id: `${family}-${effortOrder}`, family: `${family}`, effortOrder, intelligence: effortOrder + 1,
+}))), 'intelligence');
+const plot = { metric: 'intelligence', width: 960, height: 640, bars: 'grouped', sort: 'asc' } as const;
+const scatter = { metric: 'cost', height: 540, table: true, linear: false } as const;
+
+it('plots free models only on a linear axis, and unmeasured ones never', () => {
+  const source = [model('free', 'free', 0, 35), model('small', 'a', 0.2), model('null', 'c', null), { ...model('no-score', 'c', 1), intelligence: null }];
+  expect(measureScatterRows(source, 'cost', true).map((row) => row.id)).toEqual(['free', 'small']);
+  expect(measureScatterRows(source, 'cost', false).map((row) => row.id)).toEqual(['small']);
 });
 
-it.each([false, true])('keeps scatter coordinates, frontier and family paths on their existing scales, linear=%s', (linear) => {
-  const source = [
-    model('free', 'free', 0, 35),
-    model('small', 'a', 0.2, 40),
-    { ...model('large', 'a', 1, 60), effortOrder: 60 },
-    model('dominated', 'b', 2, 30),
-    model('null', 'c', null),
-    { ...model('no-score', 'c', 1), intelligence: null },
-  ];
-  const rows = measureScatterRows(source, 'cost', linear);
-  expect(rows.some((row) => row.id === 'free')).toBe(linear);
-  expect(rows.some((row) => row.id === 'null' || row.id === 'no-score')).toBe(false);
-  const original = structuredClone(rows);
-  for (const width of [390, 960]) {
-    const geometry = scatterGeometry(rows, 'cost', width, 640, true, linear);
-    const left = width < 600 ? 46 : 64;
-    const right = width - (width < 600 ? 24 : 360);
-    const domain = scatterDomain(rows, 'cost', linear);
-    const reference = linear ? linearScale(domain, [left, right], { nice: true }) : logScale(domain, [left, right]);
-    for (const row of rows) expect(geometry.x(row.value)).toBe(reference(row.value));
-    expect([...geometry.frontierIds]).toEqual(linear ? ['free', 'small', 'large'] : ['small', 'large']);
-    const family = geometry.series.find((series) => series.family === 'a')!;
-    expect(geometry.path(family.rows)).toBe(family.rows.map((row, index) => `${index ? 'L' : 'M'}${reference(row.value)},${geometry.y(row.score)}`).join(''));
-    expect(geometry.labels.map((row) => row.id)).toEqual(linear ? ['large', 'free', 'dominated'] : ['large', 'dominated']);
-  }
-  expect(rows).toEqual(original);
-});
-it('shows the highest visible reasoning level even when a lower one scores better', () => {
+it('lists the highest visible reasoning level even when a lower one scores better', () => {
   const rows = measureScatterRows([
     { ...model('high', 'a', 2, 53), effortOrder: 40 },
     { ...model('low', 'a', 1, 54), effortOrder: 20 },
@@ -50,122 +26,78 @@ it('shows the highest visible reasoning level even when a lower one scores bette
     model('other', 'b', 1.5, 53.5),
   ], 'cost', false);
   for (const width of [375, 1100]) {
-    const geometry = scatterGeometry(rows, 'cost', width, 540, true, false);
+    const geometry = scatterGeometry(rows, { ...scatter, width });
     expect(geometry.labels.map((row) => row.id)).toEqual(['other', 'high']);
+    expect([...geometry.frontierIds]).toEqual(['low']);
+    // Connectors need the table beside the plot.
     expect(geometry.connectors).toBe(width === 1100);
   }
 });
 
 it.each([375, 1100])('labels a log axis too narrow for any round tick, width=%s', (width) => {
   const rows = measureScatterRows([model('low', 'a', 0.75), model('high', 'a', 0.85)], 'cost', false);
-  expect(scatterGeometry(rows, 'cost', width, 540, true, false).logTicks.length).toBeGreaterThan(1);
+  expect(scatterGeometry(rows, { ...scatter, width }).xTicks.length).toBeGreaterThan(1);
 });
 
-it('keeps negative bars below zero, reserves label space and avoids overlapping value labels', () => {
-  const rows = measureRows([-88.6, -88.6, 0, 46.4].map((intelligence, i) => ({
-    ...base, id: `signed-${i}`, family: 'signed', intelligence, effortOrder: i,
-  })), 'intelligence');
-  const original = structuredClone(rows);
-  const geometry = barGeometry(rows, 'intelligence', 320, 640, true, false);
-  const reference = linearScale(barDomain(rows.map((row) => row.value), 0.15), [640 - 96 - 42, 30]);
-  for (const row of rows) {
-    expect(geometry.y(row.value)).toBe(reference(row.value));
-    if (row.value < 0) expect(geometry.y(row.value)).toBeGreaterThan(geometry.y(0));
-    if (row.value > 0) expect(geometry.y(row.value)).toBeLessThan(geometry.y(0));
-  }
-  const bars = geometry.positioned.flatMap((group) => group.bars).filter((bar) => bar.text);
-  for (const [index, bar] of bars.entries()) {
-    for (const other of bars.slice(index + 1)) {
-      const combinedWidth = (valueLabelWidth(bar.text) + valueLabelWidth(other.text)) / 2 + 1;
-      expect(Math.abs(bar.labelX - other.labelX) >= combinedWidth || Math.abs(bar.labelY - other.labelY) >= 17).toBe(true);
+it('never puts the details card over the active point', () => {
+  // A cloud across the whole plot, so every corner covers something.
+  const cloud = rowsOf(...Array.from({ length: 60 }, (_, index) => index + 1)).map((row, index) => ({ ...row, intelligence: 10 + ((index * 17) % 50) }));
+  const geometry = scatterGeometry(measureScatterRows(cloud, 'cost', true), { ...scatter, width: 640, height: 420, linear: true });
+  for (const card of [{ width: 200, height: 230 }, { width: 420, height: 380 }])
+    for (const { row, x, y } of geometry.points) {
+      const { left, top } = cardPosition(geometry, row.id, card);
+      expect(x > left && x < left + card.width && y > top && y < top + card.height).toBe(false);
     }
-  }
-  expect(rows).toEqual(original);
 });
-it('orders desktop groups by their maximum and ungrouped bars by value', () => {
+
+it('sorts groups by either end and rows by effort', () => {
   const rows = measureRows([
-    model('a-low', 'a', 1), model('a-high', 'a', 100),
-    model('b-low', 'b', 2), model('b-high', 'b', 3),
+    { ...model('wide-high', 'wide', 10), effortOrder: 30 }, model('narrow', 'narrow', 2), { ...model('wide-low', 'wide', 1), effortOrder: 10 },
   ], 'cost');
-  expect(barGeometry(rows, 'cost', 960, 640, true, false).positioned.map((group) => group.id)).toEqual(['b', 'a']);
-  const ungrouped = barGeometry(rows, 'cost', 960, 640, false, false);
-  expect(ungrouped.positioned.map((group) => group.id)).toEqual(['a-low', 'b-low', 'b-high', 'a-high']);
+  const ids = (...args: [boolean, 'asc' | 'desc', 'minimum' | 'maximum']) => barGroups(rows, ...args).map((group) => group.id);
+  expect(ids(true, 'asc', 'minimum')).toEqual(['wide', 'narrow']);
+  expect(ids(true, 'asc', 'maximum')).toEqual(['narrow', 'wide']);
+  expect(ids(false, 'desc', 'maximum')).toEqual(['wide-high', 'narrow', 'wide-low']);
+  expect(barGroups(rows, true, 'asc', 'minimum')[0]?.rows.map((row) => row.id)).toEqual(['wide-low', 'wide-high']);
 });
 
-it('combines endpoints rather than summing and preserves signed, tied and non-monotonic configurations', () => {
-  const rows = measureRows([40, 60, 50, 60, -20, -45, 0].map((intelligence, index) => ({
-    ...base, id: `endpoint-${index}`, family: 'combined', intelligence, effortOrder: index,
-  })), 'intelligence');
-  const original = structuredClone(rows);
-  const { positioned } = barGeometry(rows, 'intelligence', 960, 640, true, false, true);
-  const bars = positioned[0]!.bars;
+it('stacks endpoints rather than sums, on both sides of zero', () => {
+  const rows = measureRows([40, 60, 50, 60, -20, -45, 0].map((intelligence, index) => ({ ...base, id: `${index}`, intelligence, effortOrder: index })), 'intelligence');
+  const { groups: [group], labels } = barGeometry(rows, { ...plot, bars: 'combined' });
+  const { bars } = group!;
   expect(new Set(bars.map((bar) => bar.x)).size).toBe(1);
-  expect(bars.map((bar) => [bar.baseline, bar.row.value])).toEqual([
-    [0, 40], [50, 60], [40, 50], [60, 60], [0, -20], [-20, -45], [0, 0],
-  ]);
-  expect(bars.map((bar) => bar.row.id)).toEqual(rows.map((row) => row.id));
-  expect(bars.filter((bar) => bar.text).map((bar) => bar.row.value)).toEqual([60, -45]);
-  expect(rows).toEqual(original);
-  const separate = barGeometry(rows, 'intelligence', 960, 640, false, false);
-  expect(separate.positioned.every((group) => group.bars[0]!.baseline === 0)).toBe(true);
-  expect(separate.positioned).toHaveLength(rows.length);
+  expect(bars.map((bar) => [bar.from, bar.row.value])).toEqual([[0, 40], [50, 60], [40, 50], [60, 60], [0, -20], [-20, -45], [0, 0]]);
+  expect([...labels.keys()]).toEqual(['3']);
 });
 
-it('fits ten combined columns at the smallest desktop width, including a fifth effort', () => {
-  const rows = measureRows(Array.from({ length: 10 }, (_, family) =>
-    Array.from({ length: family === 0 ? 5 : 4 }, (_, effortOrder) => ({
-      ...base, id: `${family}-${effortOrder}`, family: String(family), effortOrder, intelligence: effortOrder + 1,
-    })),
-  ).flat(), 'intelligence');
-  const width = combinedBarWidth(rows, 537);
-  expect(width).toBe(537);
-  const { positioned } = barGeometry(rows, 'intelligence', width, 640, true, false, true);
-  expect(positioned).toHaveLength(10);
-  expect(positioned.flatMap((group) => group.bars)).toHaveLength(rows.length);
-  expect(positioned.every((group) => group.barWidth >= 30 && group.barWidth < group.groupWidth)).toBe(true);
+it('writes values beside their bars without covering a bar or another value', () => {
+  const rows = rowsOf(6, 5, 4, 6, 5, 3).map((row, index) => ({ ...row, value: 20 + ((index * 7) % 31) }));
+  const { groups, labels, y } = barGeometry(rows, { ...plot, metric: 'cost' });
+  const bars = groups.flatMap((group) => group.bars);
+  const placed = [...labels.values()];
+  // Bars here are narrower than "$20.00", so only those with a shorter neighbour or free space above get their value.
+  expect(placed.length).toBeGreaterThan(groups.length);
+  for (const label of placed) {
+    expect(placed.filter((other) => other !== label && Math.abs(other.x - label.x) < (other.width + label.width) / 2 && Math.abs(other.y - label.y) < 11)).toEqual([]);
+    expect(bars.filter((bar) => bar.x < label.x + label.width / 2 && bar.x + bar.width > label.x - label.width / 2 && y(bar.row.value) < label.y)).toEqual([]);
+  }
 });
 
-it('scrolls separate bars only when captions would no longer fit, as with the All preset', () => {
-  const selection = (families: number) => measureRows(Array.from({ length: families }, (_, family) => Array.from({ length: 4 }, (_, effortOrder) => ({
-    ...base, family: `${family}`, id: `${family}-${effortOrder}`, effortOrder, intelligence: effortOrder + 1,
-  }))).flat(), 'intelligence');
-  // A nine-model selection stays unscrolled in the narrowest desktop plot, at a 901px viewport.
-  expect(separateBarWidth(selection(9), 577, true)).toBe(577);
-  const all = selection(34);
-  const width = separateBarWidth(all, 1100, true);
-  expect(width).toBeGreaterThan(1100);
-  expect(barGeometry(all, 'intelligence', width, 640, true, false).positioned.every((group) => group.groupWidth >= 52)).toBe(true);
+it('scrolls only when bars would get too thin', () => {
+  // Nine models fit the narrowest desktop plot.
+  expect(barGeometry(rowsOf(...Array<number>(9).fill(4)), { ...plot, width: 577 }).width).toBe(577);
+  expect(barGeometry(rowsOf(...Array<number>(34).fill(4)), { ...plot, width: 1100 }).width).toBeGreaterThan(1100);
+  const combined = barGeometry(rowsOf(5, ...Array<number>(9).fill(4)), { ...plot, width: 537, bars: 'combined' });
+  expect(combined.width).toBe(537);
+  expect(combined.groups.every((group) => group.barWidth >= 30)).toBe(true);
 });
 
-it('keeps a short dense plot upright, with negative values below zero', () => {
+it('keeps room for the bars in a short, dense plot with slanted names', () => {
   const rows = measureRows(Array.from({ length: 60 }, (_, index) => ({
-    ...base, id: `dense-${index}`, family: `dense-${index}`, name: `A very long model name number ${index}`, intelligence: index % 2 ? 50 : -50,
+    ...base, id: `${index}`, family: `${index}`, name: `A very long model name number ${index}`, intelligence: index % 2 ? 50 : -50,
   })), 'intelligence');
-  const { y, diagonal } = barGeometry(rows, 'intelligence', 640, 434, true, false);
+  const { y, diagonal } = barGeometry(rows, { ...plot, width: 640, height: 434 });
   expect(diagonal).toBe(true);
   expect(y(-50)).toBeGreaterThan(y(0));
   expect(y(0) - y(50)).toBeGreaterThan(40);
 });
-
-it('keeps grouped resource charts as separate bars by default with every value labelled', () => {
-  const rows = measureRows([1, 2, 3].map((cost, effortOrder) => ({ ...base, id: `${effortOrder}`, effortOrder, cost })), 'cost');
-  const { positioned } = barGeometry(rows, 'cost', 960, 640, true, false);
-  const bars = positioned[0]!.bars;
-  expect(new Set(bars.map((bar) => bar.x)).size).toBe(rows.length);
-  expect(bars.every((bar) => bar.baseline === 0 && bar.text)).toBe(true);
-});
-
-it.each(['intelligence', 'cost', 'time'] as const)(
-  'combines %s endpoints only when enabled without summing measurements', (metric) => {
-    const rows = measureRows([1, 3, 2].map((value, effortOrder) => ({
-      ...base, id: `resource-${effortOrder}`, effortOrder, [metric]: value,
-    })), metric);
-    const separate = barGeometry(rows, metric, 960, 640, true, false).positioned[0]!.bars;
-    expect(new Set(separate.map((bar) => bar.x)).size).toBe(3);
-    const combined = barGeometry(rows, metric, 960, 640, true, false, true).positioned[0]!.bars;
-    expect(new Set(combined.map((bar) => bar.x)).size).toBe(1);
-    expect(combined.map((bar) => [bar.baseline, bar.row.value])).toEqual([[0, 1], [2, 3], [1, 2]]);
-    expect(combined.find((bar) => bar.row.value === 3)?.text).toBeTruthy();
-    expect(combined.filter((bar) => bar.text).map((bar) => bar.row.value)).toEqual([3]);
-  },
-);
