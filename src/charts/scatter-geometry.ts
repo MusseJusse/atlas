@@ -30,7 +30,7 @@ export function scatterGeometry(
   const stacked = !table || width < 812;
   const left = narrow ? 46 : 64;
   const right = width - (stacked ? 24 : scoreTableWidth + 76);
-  const top = narrow ? 18 : 30;
+  const top = 30;
   const bottom = Math.max(130, height - 60);
 
   const values = rows.map((row) => row.value);

@@ -101,7 +101,7 @@ export function barGeometry(
   const shares = (group: Group) => (combined ? 1 : Math.max(3, group.rows.length));
   const totalShares = groups.reduce((total, group) => total + shares(group), 0);
   // The plot scrolls sideways rather than let any group's bars get thinner than 5px.
-  const minShare = combined ? 44 : Math.max(...groups.map((group) => Math.max(32, group.rows.length * 9 + 16) / shares(group)));
+  const minShare = combined ? 40 : Math.max(...groups.map((group) => Math.max(32, group.rows.length * 9 + 16) / shares(group)));
   const width = Math.max(available, Math.ceil(totalShares * minShare + left + 18));
   const right = width - 18;
 
