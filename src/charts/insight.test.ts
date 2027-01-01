@@ -21,6 +21,11 @@ it.each<[model: Model, others: Model[], sentence: string | null]>([
   expect(modelInsight(model, [model, ...others], 'cost')).toBe(sentence);
 });
 
+it('never claims the top score when a model without a cost beats it', () => {
+  const mid = row('Mid', 57, 1);
+  expect(modelInsight(mid, [mid, row('Low', 40, 2), row('Unpriced', 60, null)], 'intelligence')).toBe('Ranks #2 of 3 in this view.');
+});
+
 it('shortens the comparison for the phone dock', () => {
   const mid = row('Mid', 57, 1.5);
   expect(touchInsight(mid, [opus, mid], 'cost')).toEqual({ peer: 'Opus', score: '−3.0 pts', resource: { text: '−25% cost', tone: 'better' } });

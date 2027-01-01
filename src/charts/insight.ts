@@ -114,6 +114,9 @@ export function modelInsight(model: Model, rows: readonly Model[], metric: Metri
   const effort = peer.effort === 'none' ? 'no reasoning' : peer.effortLabel;
   const name = peerName(peer, model, rows, { effort: peer.effort === 'none' ? effort : `${effort} effort`, qualified: `${shortName(peer)} (${effort})` });
   const phrase = changePhrase(change, model, resource);
+  // The comparison leaves out rows without a cost, and one of those can hold the top score.
+  const outscored = rows.some((row) => row[resource] === null && (row.intelligence ?? -Infinity) > (model.intelligence ?? 0) - tie);
+  if (outscored && (kind === 'first' || kind === 'tied-first')) return rankText(model, rows, metric);
   switch (kind) {
     case 'first': return `Highest score — ${gapPhrase(points)} ahead of ${name} ${phrase}.`;
     case 'tied-first': return `Tied for highest score with ${name}, ${phrase}.`;

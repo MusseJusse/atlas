@@ -10,7 +10,11 @@ const sections = [
 ] as const satisfies readonly { id: PageId; label: string; href: string; className: string }[];
 
 /** One header for every page, so navigation stays in the same place. */
-export function SiteHeader({ current }: { current: PageId }) {
+export function SiteHeader({ current, onCurrent }: {
+  current: PageId;
+  /** Replaces the current page's link, for a page that resets itself without reloading. */
+  onCurrent?: () => void;
+}) {
   return (
     <header className="site-hd">
       <a href="/" aria-label="Atlas home" className="brand">
@@ -20,8 +24,9 @@ export function SiteHeader({ current }: { current: PageId }) {
         <strong className="brand-name">Atlas</strong>
       </a>
       <nav aria-label="Sections" className="site-nav">
-        {sections.map(({ id, label, href, className }) => (
-          <a key={id} {...pageLink(href)} className={className} aria-current={id === current ? 'page' : undefined}>{label}</a>
+        {sections.map(({ id, label, href, className }) => (id === current && onCurrent
+          ? <button key={id} className={className} aria-current="page" onClick={onCurrent}>{label}</button>
+          : <a key={id} {...pageLink(href)} className={className} aria-current={id === current ? 'page' : undefined}>{label}</a>
         ))}
       </nav>
       <ThemeToggle />

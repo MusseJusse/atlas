@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import type { ReactNode } from 'react';
+import { useBackdropClose } from './hooks';
 
 /** A phone dialog that slides up from the bottom. The native dialog traps focus, restores it, and closes on Escape. */
 export function BottomSheet({ label, onClose, children }: {
@@ -8,6 +9,7 @@ export function BottomSheet({ label, onClose, children }: {
   children: (close: () => void) => ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const backdrop = useBackdropClose();
   useLayoutEffect(() => {
     dialog.current?.showModal();
     // Turning the phone hides the button that opened the sheet, so the sheet must not stay behind.
@@ -23,7 +25,7 @@ export function BottomSheet({ label, onClose, children }: {
       aria-label={label}
       onClose={onClose}
       onKeyDown={(event) => { if (event.key === 'Escape') event.stopPropagation(); }}
-      onPointerDown={(event) => { if (event.target === event.currentTarget) event.currentTarget.close(); }}
+      {...backdrop}
     >
       {children(() => dialog.current?.close())}
     </dialog>

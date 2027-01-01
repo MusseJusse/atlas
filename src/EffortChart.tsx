@@ -50,6 +50,13 @@ export function EffortChart({ pair, names, metric, choose }: {
     return levelX(row.effort) + (collides ? ((sideOf(row) === 0 ? -9 : 9) * 100) / width : 0);
   }
 
+  /** A level without a measurement breaks the line, so the chart never implies a value there. */
+  function followsGap(line: readonly { row: Model }[], index: number) {
+    const row = line[index]!.row;
+    const levels = variants(row);
+    return levels[levels.indexOf(row) - 1] !== line[index - 1]?.row || index === 0;
+  }
+
   return (
     <div className="compare-chart" role="group" aria-label={`${metrics[metric].label} by reasoning effort`}>
       <div className="compare-key">
@@ -75,7 +82,7 @@ export function EffortChart({ pair, names, metric, choose }: {
         {series.map((line, index) => (
           <div key={index} className={shared ? 'side-shared' : `side-${index}`}>
             <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-              <path d={line.map((point, i) => `${i ? 'L' : 'M'}${pointX(point)} ${y(point.value)}`).join(' ')} fill="none" stroke="currentColor" strokeWidth={2.4} />
+              <path d={line.map((point, i) => `${followsGap(line, i) ? 'M' : 'L'}${pointX(point)} ${y(point.value)}`).join(' ')} fill="none" stroke="currentColor" strokeWidth={2.4} />
             </svg>
             {line.map((point) => {
               const { row, value } = point;

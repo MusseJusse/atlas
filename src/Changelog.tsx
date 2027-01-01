@@ -232,7 +232,9 @@ function Section({ keep, children }: { keep: boolean; children: ReactNode }) {
     observer.observe(section);
     return () => observer.disconnect();
   }, [keep]);
-  return <section ref={ref} style={{ height: emptyHeight ?? undefined }}>{emptyHeight === null && children}</section>;
+  // A section emptied under one filter can carry over to another that keeps every row.
+  const empty = !keep && emptyHeight !== null;
+  return <section ref={ref} style={{ height: empty ? emptyHeight : undefined }}>{!empty && children}</section>;
 }
 
 function BatchHeading({ checkedAt, counts: { added, removed, updated }, hidden }: Omit<ReturnType<typeof filterHistory>[number], 'changes'>) {

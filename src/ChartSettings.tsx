@@ -1,4 +1,4 @@
-import { useId, useState } from 'preact/hooks';
+import { useState } from 'preact/hooks';
 import type { ReactNode } from 'react';
 import { BottomSheet } from './BottomSheet';
 import { useDetailsMenu } from './ChoiceMenu';
@@ -88,7 +88,8 @@ function ChartOptions({ settings, update, view, phone }: Props) {
         <>
           <Toggle checked={settings.bars !== 'separate'} onChange={(grouped) => update({ bars: grouped ? 'grouped' : 'separate' })}>Group by model</Toggle>
           {!phone && (
-            <Toggle checked={settings.bars === 'combined'} disabled={settings.bars === 'separate'} onChange={(combined) => update({ bars: combined ? 'combined' : 'grouped' })}>
+            <Toggle title={settings.bars === 'separate' ? 'Group by model to combine reasoning bars.' : 'Combine reasoning configurations into one bar per model.'}
+              checked={settings.bars === 'combined'} disabled={settings.bars === 'separate'} onChange={(combined) => update({ bars: combined ? 'combined' : 'grouped' })}>
               Combine reasoning bars
             </Toggle>
           )}
@@ -101,11 +102,10 @@ function ChartOptions({ settings, update, view, phone }: Props) {
 }
 
 function PricingOptions({ pricing, update }: { pricing: Settings['pricing']; update: UpdateSettings }) {
-  const id = useId();
   const change = (patch: Partial<Settings['pricing']>) => update({ pricing: { ...pricing, ...patch } });
   return (
     <div className="w-full shrink-0 border-b border-line px-2 pt-2 pb-4 text-[13px]">
-      <h3 id={id} className="m-0 text-[13px] font-[600] text-fg phone:text-[15px]">Task cost</h3>
+      <h3 className="m-0 text-[13px] font-[600] text-fg phone:text-[15px]">Task cost</h3>
       <p className={`${note} mb-3 phone:text-[13px]`}>Applies to cost charts. Subscription costs are estimates.</p>
       <Segments className="phone:[&>button]:text-[14px]" label="Task cost" value={pricing.mode} options={[['api', 'API prices'], ['subscription', 'Subscription']]} onChange={(mode) => change({ mode })} />
       {pricing.mode === 'subscription' && (

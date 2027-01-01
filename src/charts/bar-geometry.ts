@@ -150,7 +150,7 @@ export function barGeometry(
       })),
     };
   });
-  const ticks = metric === 'time' ? durationTicks(domain[1]) : roundTicks(domain, 4);
+  const ticks = metric === 'time' ? durationTicks(domain) : roundTicks(domain, 4);
   const labels = placeValues(positioned.flatMap((group) => group.bars), { left, right, bottom, y });
   return { left, right, top, bottom, width, height, y, ticks, diagonal, labels, groups: positioned };
 }

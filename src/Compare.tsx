@@ -7,6 +7,7 @@ import { effortGroup } from './data/efforts';
 import { EffortChart, effortName } from './EffortChart';
 import { formatUtcDate } from './formatDate';
 import { metrics, shortName } from './formatModel';
+import { useBackdropClose } from './hooks';
 import { ChevronDown, Icon, Search, X } from './Icons';
 import { Logo } from './Logo';
 import { searchRank } from './model-presentation';
@@ -156,6 +157,7 @@ function ModelPicker({ pair, side, choose }: { pair: Pair; side: Side; choose: (
   /** Null while the dialog is closed. */
   const [query, setQuery] = useState<string | null>(null);
   const [active, setActive] = useState(0);
+  const backdrop = useBackdropClose();
   const levels = variants(model);
   // A model with one level can't face itself.
   const results = query === null ? [] : choices.filter((item) =>
@@ -173,6 +175,7 @@ function ModelPicker({ pair, side, choose }: { pair: Pair; side: Side; choose: (
     dialog.current?.close();
   }
   function move(step: number) {
+    if (!results.length) return;
     const next = (active + step + results.length) % results.length;
     setActive(next);
     dialog.current?.querySelectorAll('[role=option]')[next]?.scrollIntoView({ block: 'nearest' });
@@ -200,8 +203,7 @@ function ModelPicker({ pair, side, choose }: { pair: Pair; side: Side; choose: (
           </>
         )}
       </label>
-      <dialog ref={dialog} className="compare-search" aria-label={`Choose ${name.toLowerCase()} model`} onClose={() => search(null)}
-        onClick={(event) => { if (event.target === event.currentTarget) event.currentTarget.close(); }}>
+      <dialog ref={dialog} className="compare-search" aria-label={`Choose ${name.toLowerCase()} model`} onClose={() => search(null)} {...backdrop}>
         <div>
           <div className="compare-query">
             <Search size={18} />

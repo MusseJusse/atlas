@@ -31,7 +31,8 @@ export function firstPaint(): Plugin {
 function preloadScript(pages: Record<string, readonly string[]>) {
   return `{
     const pages = ${JSON.stringify(pages)};
-    for (const file of pages[new URLSearchParams(location.search).get('page')] ?? pages.benchmarks) {
+    const page = new URLSearchParams(location.search).get('page');
+    for (const file of pages[Object.hasOwn(pages, page) ? page : 'benchmarks']) {
       const type = file.endsWith('.css') ? { rel: 'preload', as: 'style' } : { rel: 'modulepreload' };
       document.head.append(Object.assign(document.createElement('link'), { ...type, href: '/' + file, crossOrigin: '' }));
     }

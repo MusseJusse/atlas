@@ -204,6 +204,52 @@ test('the skip link is visible when focused after lazy styles load', async ({ pa
   expect((await skip.boundingBox())!.width).toBeGreaterThan(100);
 });
 
+test('a skip link moves the keyboard into the page without reloading it', async ({ page }) => {
+  await page.goto('/?page=efficiency');
+  const row = page.locator('main [aria-expanded]').first();
+  await row.click();
+  const expanded = await row.getAttribute('aria-expanded');
+  await page.locator('a.skip-link').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('main')).toBeFocused();
+  await expect(row).toHaveAttribute('aria-expanded', expanded!);
+});
+
+test('changelog entries emptied while scrolling All come back under Added', async ({ page }) => {
+  await page.goto('/?page=changelog');
+  const articles = page.locator('#changelog-workspace article');
+  const added = await articles.count();
+  await page.getByRole('button', { name: /^All/ }).click();
+  await expect(page.getByText('updated').first()).toBeVisible();
+  for (let step = 0; step < 12; step++) {
+    await page.evaluate(() => scrollBy(0, 1500));
+    await page.waitForTimeout(40);
+  }
+  await page.evaluate(() => scrollTo(0, 0));
+  await page.getByRole('button', { name: /^Added/ }).click();
+  await expect(articles).toHaveCount(added);
+});
+
+test('tapping outside a phone sheet only closes it, and blank space in the picker keeps the search', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const page = await context.newPage();
+  await page.goto('/');
+  const link = (await page.getByRole('link', { name: 'Efficiency' }).boundingBox())!;
+  await page.getByRole('button', { name: 'Chart settings' }).tap();
+  const sheet = page.getByRole('dialog', { name: 'Chart settings' });
+  await expect(sheet).toBeVisible();
+  await page.touchscreen.tap(link.x + link.width / 2, link.y + link.height / 2);
+  await expect(sheet).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'Model benchmarks' })).toBeAttached();
+  await page.getByRole('button', { name: /Search models/ }).tap();
+  const field = page.getByRole('searchbox', { name: 'Search models' });
+  await field.fill('opus 5.6');
+  await page.touchscreen.tap(195, 800);
+  await expect(field).toHaveValue('opus 5.6');
+  await expect(field).toBeVisible();
+  await context.close();
+});
+
 test('axis menus switch between scatter plots and rankings', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');

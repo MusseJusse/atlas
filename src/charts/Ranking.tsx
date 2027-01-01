@@ -35,7 +35,7 @@ export function Ranking({ rows, metric, grouped, order, selection }: {
   const domain = niceDomain(barDomain(rows.map((row) => row.value), 0.05));
   const position = linearScale(domain, [0, 100]);
   const pixels = linearScale(domain, [0, width]);
-  const ticks = spacedLabels(metric === 'time' ? durationTicks(domain[1]) : roundTicks(domain, 4), pixels, metric);
+  const ticks = spacedLabels(metric === 'time' ? durationTicks(domain) : roundTicks(domain, 4), pixels, metric);
 
   return (
     <div className="ranking" role="group" aria-label={`${metrics[metric].label} by model`}>

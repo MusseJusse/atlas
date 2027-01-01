@@ -1,9 +1,9 @@
-import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { RefObject } from 'react';
 import { efforts, filterReasoning } from './data/efforts';
 import { filterSections, labFilters, noFilter, representative, type Filter } from './filter-sections';
 import { format, metricLabel, shortName, type Metric } from './formatModel';
-import { useHydrated } from './hooks';
+import { useBackdropClose, useHydrated } from './hooks';
 import { Check, ChevronDown, RotateCcw, Search, X } from './Icons';
 import { Logo } from './Logo';
 import { LoadMore } from './LoadMore';
@@ -38,6 +38,8 @@ export function ModelFilters({ dialog, open, onClose, settings, update, frontier
 }) {
   const { selected, excluded } = settings;
   const ready = useHydrated();
+  const backdrop = useBackdropClose();
+  const touchStart = useRef(0);
   const [filter, setFilter] = useState(noFilter);
   const [limit, setLimit] = useState(pageSize);
   // Models turned off this visit stay listed, so focus stays on the row and the change can be undone.
@@ -71,6 +73,9 @@ export function ModelFilters({ dialog, open, onClose, settings, update, frontier
     setTurnedOff([]);
     onHighlight(null);
     onClose();
+    // The dialog can't return focus to a closed menu or to a point whose model was just removed.
+    if (document.activeElement === document.body)
+      [...document.querySelectorAll<HTMLElement>('[aria-controls="model-filters"]')].find((trigger) => trigger.checkVisibility())?.focus();
   }
 
   // New results start at the top. Phones scroll the whole sheet and desktop scrolls the list.
@@ -97,8 +102,7 @@ export function ModelFilters({ dialog, open, onClose, settings, update, frontier
       aria-label="Model filters"
       className="fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-none w-[368px] max-w-none overflow-hidden border-0 bg-bg p-0 text-fg shadow-[var(--shadow-pop)] backdrop:bg-transparent phone:left-0 phone:w-auto phone:overflow-auto phone:overscroll-contain phone:bg-panel phone:shadow-none phone:motion-safe:animate-[fade-in_160ms_ease-out]"
       onClose={closed}
-      // The backdrop belongs to the dialog, so the click that closes it can't also land on the chart.
-      onClick={(event) => { if (event.target === event.currentTarget) event.currentTarget.close(); }}
+      {...backdrop}
       onKeyDown={(event) => {
         if (event.key !== '/' || event.target instanceof HTMLInputElement) return;
         event.preventDefault();
@@ -106,7 +110,7 @@ export function ModelFilters({ dialog, open, onClose, settings, update, frontier
       }}
     >
       {/* Closed at first, so the prerendered page leaves this out and stays small. */}
-      {ready && <div className="flex h-full flex-col gap-3.5 pr-[var(--drawer-pr)] pb-4 pl-5 [--drawer-pr:max(20px,env(safe-area-inset-right))] [scrollbar-color:var(--line-2)_var(--bg)] [scrollbar-width:thin] short:gap-3 [&>:not(.model-catalog)]:shrink-0 phone:h-auto phone:pb-[calc(24px+var(--keyboard,0px)+env(safe-area-inset-bottom))] phone:pl-4 phone:[--drawer-pr:16px]">
+      {ready && <div className="flex h-full flex-col gap-3.5 pr-[var(--drawer-pr)] pb-4 pl-5 [--drawer-pr:max(20px,env(safe-area-inset-right))] [scrollbar-color:var(--line-2)_var(--bg)] [scrollbar-width:thin] short:gap-3 [&>:not(.model-catalog)]:shrink-0 phone:h-auto phone:min-h-full phone:pb-[calc(24px+var(--keyboard,0px)+env(safe-area-inset-bottom))] phone:pl-4 phone:[--drawer-pr:16px]">
         <div className="sticky top-0 z-[1] -mr-[var(--drawer-pr)] -ml-5 flex flex-col gap-3 bg-bg pr-[var(--drawer-pr)] pl-5 short:gap-2.5 phone:-ml-4 phone:gap-2.5 phone:bg-panel phone:pb-1 phone:pl-4">
           <div className="-mr-[var(--drawer-pr)] -ml-5 flex h-[var(--header-height)] items-center gap-2 border-b border-line pr-[var(--drawer-pr)] pl-5 phone:-ml-4 phone:pl-4">
             <h2 className="flex-1 text-[18px] font-[650] tracking-[-0.3px]">
@@ -155,7 +159,12 @@ export function ModelFilters({ dialog, open, onClose, settings, update, frontier
             </div>
             <div className="model-catalog scroll-fade min-h-0 flex-1 overflow-y-auto py-1 pr-1 [--fade-surface:var(--bg)] phone:flex-none phone:overflow-visible phone:[--fade-surface:var(--panel)]"
               // Dragging the results puts the keyboard away, as native search lists do.
-              onTouchMove={() => { if (query) dialog.current?.querySelector('input')?.blur(); }}>
+              onTouchStart={(event) => { touchStart.current = event.touches[0]?.clientY ?? 0; }}
+              onTouchMove={(event) => {
+                const touch = event.touches[0];
+                // A tap can wobble a few pixels, and hiding the keyboard then would move the row away from it.
+                if (query && touch && Math.abs(touch.clientY - touchStart.current) > 10) dialog.current?.querySelector('input')?.blur();
+              }}>
               {filterSections(filter, new Set([...selected, ...turnedOff])).map(({ name, items }) => (
                 <div key={name} className="mb-4 last:mb-0 mobile:scroll-mt-[calc(var(--header-height)+108px)]" data-section={name}>
                   <div className="mb-1 flex items-baseline gap-2.5 px-1.5 mobile:mb-0 mobile:items-center">

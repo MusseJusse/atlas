@@ -43,6 +43,18 @@ export function useElementSize() {
   return { ref, ...size };
 }
 
+/** Close a dialog with a press that starts and ends on its backdrop, so dragging out of a text field leaves it open. */
+export function useBackdropClose() {
+  const pressed = useRef(false);
+  return {
+    onPointerDown: (event: { target: EventTarget; currentTarget: EventTarget }) => { pressed.current = event.target === event.currentTarget; },
+    // The dialog takes the whole click. Closing any earlier would land it on the page behind.
+    onClick: (event: { target: EventTarget; currentTarget: HTMLDialogElement }) => {
+      if (pressed.current && event.target === event.currentTarget) event.currentTarget.close();
+    },
+  };
+}
+
 /** Run `open` on a plain `/` press outside a text field or an open dialog. */
 export function useSearchShortcut(open: () => void) {
   const latest = useRef(open);

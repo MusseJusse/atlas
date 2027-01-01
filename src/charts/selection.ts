@@ -15,6 +15,12 @@ type Preview = Extract<Selection, { kind: 'none' | 'family' | 'hover' }>;
 
 const none = { kind: 'none' } as const satisfies Selection;
 
+/** Every mouse move previews again, and only a new target should redraw the chart. */
+function sameTarget(a: Selection, b: Selection) {
+  const target = (selection: Selection) => ('id' in selection ? selection.id : 'family' in selection ? selection.family : null);
+  return a.kind === b.kind && target(a) === target(b);
+}
+
 /** Selection state for one chart, plus the focus moves that go with pinning and closing. */
 export function useSelection(rows: readonly Model[], highlighted: string | null) {
   const container = useRef<HTMLDivElement>(null);
@@ -51,7 +57,7 @@ export function useSelection(rows: readonly Model[], highlighted: string | null)
     family: rows.some((row) => row.family === family) ? family : null,
     select,
     /** Hover and focus never replace a pin. */
-    preview: (next: Preview) => { if (current.kind !== 'pin') setPointer(next); },
+    preview: (next: Preview) => { if (current.kind !== 'pin') setPointer((last) => (sameTarget(last, next) ? last : next)); },
     togglePin: (id: string) => select(id === pinnedId ? none : { kind: 'pin', id }),
     clear: () => {
       select(none);

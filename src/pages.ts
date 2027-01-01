@@ -13,7 +13,7 @@ export type PageId = keyof typeof pages;
 export type LoadedPage = { title: string; Page: Page };
 
 function isPage(id: string | null): id is PageId {
-  return id !== null && id in pages;
+  return id !== null && Object.hasOwn(pages, id);
 }
 
 /** Load the page a query string names. A failed download loads the reload prompt instead. */

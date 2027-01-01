@@ -8,7 +8,7 @@ type Route = LoadedPage & { visit: number; arrivedBy: 'load' | 'history' | 'link
 function linkTarget(event: MouseEvent) {
   const link = event.target instanceof Element ? event.target.closest('a') : null;
   const plain = event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && !event.defaultPrevented;
-  const inApp = link?.origin === location.origin && link.pathname === '/' && !link.target && !link.getAttribute('href')?.startsWith('#');
+  const inApp = link?.origin === location.origin && link.pathname === '/' && !link.target;
   return plain && inApp ? link : null;
 }
 
@@ -37,6 +37,12 @@ export function App({ initial }: { initial: LoadedPage }) {
     }
     const back = () => void open(location.search, 'history');
     const click = (event: MouseEvent) => {
+      // Skip links. Following the fragment would count as a navigation and remount the page.
+      if (event.target instanceof Element && event.target.closest('a[href^="#"]')) {
+        event.preventDefault();
+        document.querySelector<HTMLElement>('main')?.focus();
+        return;
+      }
       const link = linkTarget(event);
       if (!link) return;
       event.preventDefault();

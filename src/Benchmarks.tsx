@@ -54,14 +54,14 @@ export function Benchmarks() {
   const frontier = scatter && settings.frontier ? new Set(paretoFrontier(plotted, metric).map((row) => row.family)) : null;
   // The picker opens and closes over the chart, which can hold a thousand points and doesn't change with it.
   const chart = useMemo(() => (
-    <Chart key={`${view.id}-${phone}`} view={view} rows={plotted} settings={settings} phone={phone} highlighted={highlighted}
+    <Chart key={view.id} view={view} rows={plotted} settings={settings} phone={phone} highlighted={highlighted}
       disclosure={subscription ? pricingDisclosure(plotted, settings.pricing.countResets) : null} />
   ), [settings, phone, highlighted]);
 
   return (
     <div className="app-shell">
       <a href="#benchmark-workspace" className="sr-only skip-link">Skip to benchmarks</a>
-      <SiteHeader current="benchmarks" />
+      <SiteHeader current="benchmarks" onCurrent={() => update({ view: defaultView() })} />
       <ModelFilters dialog={filters} open={filtersOpen} onClose={() => setFiltersOpen(false)} settings={settings} update={update}
         frontier={frontier} metric={metric} price={price} onHighlight={setHighlighted} />
       <main id="benchmark-workspace" tabIndex={-1} className="ws-main">

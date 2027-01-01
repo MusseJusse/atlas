@@ -47,10 +47,11 @@ export function barDomain(values: readonly number[], padding = 0): Interval {
 }
 
 /** Prefer familiar seconds, minutes, and hours over decimal minutes. */
-export function durationTicks(maximum: number) {
+export function durationTicks([min, max]: Interval) {
   const steps = [1, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 14400, 21600, 43200, 86400];
-  const step = steps.find((candidate) => candidate >= maximum / 5) ?? Math.ceil(maximum / 5 / 86400) * 86400;
-  return Array.from({ length: Math.floor(maximum / step) + 1 }, (_, index) => index * step);
+  const step = steps.find((candidate) => candidate >= (max - min) / 5) ?? Math.ceil((max - min) / 5 / 86400) * 86400;
+  const first = Math.ceil(min / step);
+  return Array.from({ length: Math.floor(max / step) - first + 1 }, (_, index) => (first + index) * step);
 }
 
 const decades = Array.from({ length: 24 }, (_, index) => 10 ** (index - 9));
@@ -63,7 +64,7 @@ const durationSets = [
 
 /** The densest round ticks whose labels all fit. `spaced` drops the ones that would collide. */
 export function axisTicks({ domain, log }: Scale, metric: Metric, count: number, spaced: (ticks: number[]) => number[]) {
-  if (!log) return spaced(metric === 'time' ? durationTicks(domain[1]) : roundTicks(domain, count));
+  if (!log) return spaced(metric === 'time' ? durationTicks(domain) : roundTicks(domain, count));
   const sets = (metric === 'time' ? durationSets : roundSets).map((set) => set.filter((tick) => tick >= domain[0] && tick <= domain[1]));
   // A narrow range can fall between every round value, so fall back to whatever evenly spaced ticks fit.
   return sets.find((ticks) => ticks.length > 1 && ticks.length <= count && spaced(ticks).length === ticks.length)

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { axisTicks, barDomain, linearScale, logScale, niceDomain, roundTicks } from './scales';
+import { axisTicks, barDomain, durationTicks, linearScale, logScale, niceDomain, roundTicks } from './scales';
 
 test('ticks fall on round values inside the domain', () => {
   expect(roundTicks([0, 65], 4)).toEqual([0, 20, 40, 60]);
@@ -14,6 +14,11 @@ test('log axes use the densest round ticks that fit, and still label a range bet
   expect(ticks(0.05, 12, 12)).toEqual([0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10]);
   expect(ticks(0.05, 12, 5)).toEqual([0.1, 0.3, 1, 3, 10]);
   expect(ticks(0.75, 0.85, 12).length).toBeGreaterThan(1);
+});
+
+test('duration ticks stay inside a range that starts above zero', () => {
+  expect(durationTicks([400, 1400])).toEqual([600, 900, 1200]);
+  expect(durationTicks([0, 1400])).toEqual([0, 300, 600, 900, 1200]);
 });
 
 test('log positions are proportional to ratios', () => {

@@ -119,7 +119,8 @@ function EffortTrack({ levels, active, metric, selection }: {
   }
   function slide(event: TouchEvent<HTMLDivElement>) {
     const box = event.currentTarget.getBoundingClientRect();
-    choose(levels[Math.floor(((event.touches[0]!.clientX - box.left) / box.width) * levels.length)]);
+    const index = Math.floor(((event.touches[0]!.clientX - box.left) / box.width) * levels.length);
+    choose(levels[Math.max(0, Math.min(levels.length - 1, index))]);
   }
   function step(event: KeyboardEvent<HTMLDivElement>) {
     const offset = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
