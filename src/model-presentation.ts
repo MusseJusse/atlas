@@ -3,7 +3,7 @@ import { shortName } from './formatModel.ts';
 
 /** Listed second in the model picker, after the default models. */
 export const notableFamilies = [
-  'grok-4-7',
+  'grok-5',
   'glm-5-4',
   'deepseek-v4-1-flash',
   'kimi-k3-1-pro',
