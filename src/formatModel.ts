@@ -40,9 +40,12 @@ function formatNumber(value: number, minimumFractionDigits: number, maximumFract
   return formatter.format(value);
 }
 
-/** Pick the largest unit that keeps the rounded value at 1 or more. */
+/** The largest unit the value reaches once rounded, so 999,960 reads 1M rather than 1000k. */
 function scaled(value: number, digits: number, units: readonly (readonly [size: number, suffix: string])[]) {
-  const [size, suffix] = units.find(([size]) => +(value / size).toFixed(digits) >= 1) ?? units.at(-1)!;
+  const [size, suffix] = units.find(([size], index) => {
+    const smaller = units[index + 1]?.[0] ?? size;
+    return +(value / smaller).toFixed(digits) * smaller >= size;
+  }) ?? units.at(-1)!;
   return `${+(value / size).toFixed(digits)}${suffix}`;
 }
 const countUnits = [[1e9, 'B'], [1e6, 'M'], [1e3, 'k'], [1, '']] as const;

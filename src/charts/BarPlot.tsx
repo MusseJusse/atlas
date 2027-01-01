@@ -21,13 +21,20 @@ export function BarPlot({ available, bestAtEnd, label, title, description, ...pl
   const { width, height, left, right, y, ticks, groups } = geometry;
   const { active, family, clear } = selection;
   const scroller = useRef<HTMLDivElement>(null);
-  const [scrolled, setScrolled] = useState(0);
+  // Which sides hide more bars. Booleans, so scrolling only redraws the plot when a shadow appears or goes.
+  const [moreLeft, setMoreLeft] = useState(false);
+  const [moreRight, setMoreRight] = useState(false);
   const scrolls = width > available;
+  function updateShadows({ scrollLeft }: HTMLElement) {
+    setMoreLeft(scrollLeft > 1);
+    setMoreRight(scrollLeft < width - available - 1);
+  }
   useLayoutEffect(() => {
     if (!scroller.current) return;
     scroller.current.scrollLeft = bestAtEnd ? width : 0;
-    setScrolled(scroller.current.scrollLeft);
+    updateShadows(scroller.current);
   }, [bestAtEnd, width, scrolls]);
+  useLayoutEffect(() => { if (scroller.current) updateShadows(scroller.current); }, [available]);
   const edge = 'pointer-events-none absolute top-[25px] bottom-0 z-[1] w-3 from-[var(--scroll-shadow)] to-transparent';
 
   return (
@@ -35,7 +42,7 @@ export function BarPlot({ available, bestAtEnd, label, title, description, ...pl
       <div
         ref={scroller}
         className={`absolute inset-0 ${scrolls ? 'overflow-x-auto overflow-y-hidden [scrollbar-width:thin]' : 'overflow-hidden'} focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent`}
-        onScroll={(event) => setScrolled(event.currentTarget.scrollLeft)}
+        onScroll={(event) => updateShadows(event.currentTarget)}
         style={{ scrollPaddingInline: `${left + 8}px 8px` }}
         {...(scrolls && { tabIndex: 0, role: 'region', 'aria-label': `${label}, scrolls sideways to show all ${groups.length} ${groups.some((group) => group.rows.length > 1) ? 'models' : 'configurations'}` })}
       >
@@ -59,8 +66,8 @@ export function BarPlot({ available, bestAtEnd, label, title, description, ...pl
           )}
         </svg>
       </div>
-      {scrolls && scrolled > 1 && <div aria-hidden="true" className={`${edge} bg-linear-to-r`} style={{ left }} />}
-      {scrolls && scrolled < width - available - 1 && <div aria-hidden="true" className={`${edge} right-0 bg-linear-to-l`} />}
+      {scrolls && moreLeft && <div aria-hidden="true" className={`${edge} bg-linear-to-r`} style={{ left }} />}
+      {scrolls && moreRight && <div aria-hidden="true" className={`${edge} right-0 bg-linear-to-l`} />}
       <svg aria-hidden="true" className="pointer-events-none absolute inset-0 size-full font-sans" viewBox={`0 0 ${available} ${height}`} data-fixed-bar-axis>
         <rect width={left} height={height} fill="var(--panel)" />
         {ticks.map((tick) => <text key={tick} x={left - 10} y={y(tick) + 4} textAnchor="end" fill="var(--fg-3)" fontSize={11}>{formatTick(tick, metric)}</text>)}

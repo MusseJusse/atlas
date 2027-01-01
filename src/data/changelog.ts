@@ -38,11 +38,11 @@ export function archivedChanges({ models, batches }: Archive, checkedAt: string)
   }));
 }
 
-/** Five significant digits, or whole cents for totals, or eight digits when five would hide the change. Null when even eight show none. */
+/** Whole numbers stay exact. The rest keep five significant digits, or whole cents for totals, or eight digits when five would hide the change. Null when even eight show none. */
 function rounded({ field, before, after }: FieldChange): [FieldChange['field'], FieldChange['before'], FieldChange['after']] | null {
   const isTotal = field === 'costTotal' || field === 'codingCostTotal';
   const round = (value: FieldChange['before'], digits: number) => {
-    if (typeof value !== 'number') return value;
+    if (typeof value !== 'number' || Number.isInteger(value)) return value;
     return +(isTotal && digits === 5 ? value.toFixed(2) : value.toPrecision(digits));
   };
   const digits = [5, 8].find((digits) => round(before, digits) !== round(after, digits));

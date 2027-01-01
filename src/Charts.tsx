@@ -62,6 +62,7 @@ function axisLabel(metric: Metric, estimated: boolean) {
   return estimated ? 'Estimated subscription cost per task' : 'API cost per task';
 }
 
+// The stage is keyed in the charts below, so the element being measured survives going from no models to some.
 function ScatterChart(props: ChartProps<'scatter'>) {
   const { view: { id, metric }, settings, phone, highlighted, disclosure } = props;
   const ready = useHydrated();
@@ -70,7 +71,7 @@ function ScatterChart(props: ChartProps<'scatter'>) {
   const rows = measureScatterRows(props.rows, metric, linear);
   const selection = useSelection(rows, highlighted);
   if (!ready || !rows.length)
-    return <ChartFrame selection={selection}><div className="chart-stage" ref={ref}>{ready && empty}</div></ChartFrame>;
+    return <ChartFrame selection={selection}><div key="stage" className="chart-stage" ref={ref}>{ready && empty}</div></ChartFrame>;
 
   const { labels: table, frontier } = settings;
   const geometry = scatterGeometry(rows, { metric, width, height, table, linear });
@@ -83,7 +84,7 @@ function ScatterChart(props: ChartProps<'scatter'>) {
   return (
     <ChartFrame selection={selection}>
       {phone && <TouchDock geometry={geometry} cluster={cluster} metric={metric} rows={rows} axis={axis} table={table} selection={selection} />}
-      <div className="chart-stage" ref={ref}>
+      <div key="stage" className="chart-stage" ref={ref}>
         <ScatterPlot geometry={geometry} cluster={cluster} metric={metric} phone={phone} frontier={frontier} selection={selection} {...chartText(props)} />
         {!cardBelow && card}
       </div>
@@ -101,12 +102,12 @@ function BarChart(props: ChartProps<'bars'>) {
   const rows = measureRows(props.rows, metric);
   const selection = useSelection(rows, highlighted);
   if (!ready || !rows.length)
-    return <ChartFrame selection={selection}><div className="chart-stage" ref={ref}>{ready && empty}</div></ChartFrame>;
+    return <ChartFrame selection={selection}><div key="stage" className="chart-stage" ref={ref}>{ready && empty}</div></ChartFrame>;
 
   const sort = sortOrder(metric, false, settings.sort);
   return (
     <ChartFrame selection={selection}>
-      <div className="chart-stage" ref={ref}>
+      <div key="stage" className="chart-stage" ref={ref}>
         <BarPlot geometry={barGeometry(rows, { metric, width, height, bars: settings.bars, sort })} metric={metric} combined={settings.bars === 'combined'}
           selection={selection} available={width} label={label} bestAtEnd={metrics[metric].higherIsBetter === (sort === 'asc')} {...chartText(props)} />
         <DetailsCard rows={rows} metric={metric} selection={selection} placement={sort === 'desc' ? 'top-right' : 'top-left'} />

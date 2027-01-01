@@ -73,8 +73,8 @@ export function ModelFilters({ dialog, open, onClose, settings, update, frontier
     setTurnedOff([]);
     onHighlight(null);
     onClose();
-    // The dialog can't return focus to a closed menu or to a point whose model was just removed.
-    if (document.activeElement === document.body)
+    // The dialog can't return focus to a closed menu or to a point whose model was just removed. Until it's hidden, focus stays inside it.
+    if (document.activeElement === document.body || dialog.current?.contains(document.activeElement))
       [...document.querySelectorAll<HTMLElement>('[aria-controls="model-filters"]')].find((trigger) => trigger.checkVisibility())?.focus();
   }
 
@@ -163,7 +163,7 @@ export function ModelFilters({ dialog, open, onClose, settings, update, frontier
               onTouchMove={(event) => {
                 const touch = event.touches[0];
                 // A tap can wobble a few pixels, and hiding the keyboard then would move the row away from it.
-                if (query && touch && Math.abs(touch.clientY - touchStart.current) > 10) dialog.current?.querySelector('input')?.blur();
+                if (touch && Math.abs(touch.clientY - touchStart.current) > 10) dialog.current?.querySelector('input')?.blur();
               }}>
               {filterSections(filter, new Set([...selected, ...turnedOff])).map(({ name, items }) => (
                 <div key={name} className="mb-4 last:mb-0 mobile:scroll-mt-[calc(var(--header-height)+108px)]" data-section={name}>

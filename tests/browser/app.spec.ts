@@ -204,6 +204,26 @@ test('the skip link is visible when focused after lazy styles load', async ({ pa
   expect((await skip.boundingBox())!.width).toBeGreaterThan(100);
 });
 
+test('a scatter chart comes back after every model is cleared', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('[data-point]').first()).toBeVisible();
+  await page.keyboard.press('/');
+  const picker = page.getByRole('dialog', { name: 'Model filters' });
+  await picker.getByRole('button', { name: 'Clear', exact: true }).click();
+  await expect(page.getByText('No models to display')).toBeAttached();
+  await picker.getByRole('button', { name: 'Default', exact: true }).click();
+  await expect.poll(async () => (await page.locator('.chart-svg').boundingBox())?.width ?? 0).toBeGreaterThan(400);
+});
+
+test('closing the picker returns focus to its button when the point that opened it is gone', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('[data-point]').first().focus();
+  await page.keyboard.press('/');
+  await page.getByRole('dialog', { name: 'Model filters' }).getByRole('button', { name: 'Clear', exact: true }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.models-btn')).toBeFocused();
+});
+
 test('a skip link moves the keyboard into the page without reloading it', async ({ page }) => {
   await page.goto('/?page=efficiency');
   const row = page.locator('main [aria-expanded]').first();

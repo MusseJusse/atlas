@@ -47,6 +47,8 @@ export function App({ initial }: { initial: LoadedPage }) {
       if (!link) return;
       event.preventDefault();
       const { href, search } = link;
+      // Already here, so keep the page's search and open rows.
+      if (link.ariaCurrent === 'page' && href === location.href) return;
       void open(search, 'link', () => { if (href !== location.href) history.pushState(null, '', href); });
     };
     addEventListener('popstate', back);

@@ -60,7 +60,7 @@ export function Ranking({ rows, metric, grouped, order, selection }: {
               <button
                 className="ranking-row ranking-grid"
                 aria-label={`${best.name}, rank ${index + 1}, ${metrics[metric].label}. ${extreme} ${formatModelValue(best, metric)}. ${levels}, range ${format(group.minimum, metric)} to ${format(group.maximum, metric)}. ${overlap ? `${overlap} configurations overlap visually. ` : ''}${expanded ? 'Hide' : 'Show'} configurations.`}
-                data-highlighted={family === best.family || undefined}
+                data-highlighted={(!pinned && family === best.family) || undefined}
                 {...familyPreview(best.family, selection)}
                 aria-expanded={expanded}
                 onClick={() => setOpen(expanded ? null : group.id)}
