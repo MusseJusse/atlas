@@ -87,7 +87,7 @@ it('scrolls only when bars would get too thin', () => {
   // Nine models fit the narrowest desktop plot.
   expect(barGeometry(rowsOf(...Array<number>(9).fill(4)), { ...plot, width: 577 }).width).toBe(577);
   expect(barGeometry(rowsOf(...Array<number>(34).fill(4)), { ...plot, width: 1100 }).width).toBeGreaterThan(1100);
-  const combined = barGeometry(rowsOf(5, ...Array<number>(9).fill(4)), { ...plot, width: 537, bars: 'combined' });
+  const combined = barGeometry(rowsOf(5, ...Array<number>(10).fill(4)), { ...plot, width: 537, bars: 'combined' });
   expect(combined.width).toBe(537);
   expect(combined.groups.every((group) => group.barWidth >= 30)).toBe(true);
 });

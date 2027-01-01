@@ -9,4 +9,5 @@ export const defaultSelected = [
   'claude-fable-5-2',
   'gemini-4-neon',
   'gemini-helium',
+  'grok-5',
 ];

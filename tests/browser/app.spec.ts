@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { defaultSelected } from '../../src/default-selected';
+import { notableLabs } from '../../src/model-presentation';
 
 const browserErrors = new WeakMap<Page, string[]>();
 
@@ -297,7 +298,7 @@ test('the model picker opens from its button or the slash key and closes outside
   const helium = picker.locator('[data-section="Frontier"]').getByRole('button', { name: /Gemini Helium/ });
   await expect(helium).toHaveAttribute('aria-pressed', 'true');
   await helium.click();
-  await expect(page.locator('button[aria-controls="model-filters"]:visible')).toContainText('9 models');
+  await expect(page.locator('button[aria-controls="model-filters"]:visible')).toContainText(`${defaultSelected.length - 1} models`);
   // The click that closes the picker must not also flip the control under it.
   const frontier = page.getByRole('button', { name: 'Frontier', exact: true });
   const box = (await frontier.boundingBox())!;
@@ -445,12 +446,12 @@ test('combined bars fit the defaults and keep keyboard selection usable when mor
   const chart = page.locator('#intelligence svg[role=group]');
   const scrollArea = chart.locator('..');
   const families = chart.locator('[data-bar-family]');
-  await expect(families).toHaveCount(10);
+  await expect(families).toHaveCount(defaultSelected.length);
   expect(await scrollArea.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
 
   const selection = await families.evaluateAll((groups) => groups.map((group) => group.getAttribute('data-bar-family')).join(','));
   await page.goto(`/?chart=intelligence&combined=true&selected=${selection},gemini-4-carbon,gemini-4-hydrogen`);
-  await expect(families).toHaveCount(12);
+  await expect(families).toHaveCount(defaultSelected.length + 2);
   expect(await scrollArea.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
   const axis = page.locator('#intelligence [data-fixed-bar-axis]');
   const axisX = (await axis.boundingBox())!.x;
@@ -555,11 +556,11 @@ test('score rows pin the same point across layouts and restore focus on close', 
 
 test('phone labels follow their points in Frontier mode and clear during inspection', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 800 });
-  for (const route of ['/', '/?chart=time-intelligence']) {
+  for (const route of ['/', '/?chart=tokens-task', '/?chart=time-intelligence']) {
     await page.goto(route);
     const svg = page.locator('.chart-svg-scatter');
     const labels = svg.locator('[data-label-point]');
-    await expect(labels).toHaveCount(3);
+    await expect(labels).toHaveCount(notableLabs.size);
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
     const { svgRight, svgLeft, boxes } = await svg.evaluate((el) => {
       const sr = el.getBoundingClientRect();
@@ -586,7 +587,7 @@ test('phone labels follow their points in Frontier mode and clear during inspect
   await page.setViewportSize({ width: 375, height: 667 });
   await page.goto('/?frontier=true');
   const labels = page.locator('.chart-svg-scatter [data-label-point]');
-  await expect(labels).toHaveCount(3);
+  await expect(labels).toHaveCount(notableLabs.size);
   for (const label of await labels.all()) {
     const id = await label.getAttribute('data-label-point');
     const point = page.locator(`[data-point="${id}"]`);
@@ -596,7 +597,7 @@ test('phone labels follow their points in Frontier mode and clear during inspect
   await page.locator('.chart-svg-scatter [data-point]').first().focus();
   await expect(labels).toHaveCount(0);
   await page.locator('.chart-svg-scatter [data-point]').first().blur();
-  await expect(labels).toHaveCount(3);
+  await expect(labels).toHaveCount(notableLabs.size);
   await page.setViewportSize({ width: 1280, height: 800 });
   await expect(labels).toHaveCount(0);
 });
@@ -1300,7 +1301,7 @@ test('deselecting a scatter table row clears chart dimming and restores frontier
   const firstFamily = (await firstRow.getAttribute('data-label-family'))!;
   const secondFamily = (await secondRow.getAttribute('data-label-family'))!;
 
-  await expect(labels).toHaveCount(3);
+  await expect(labels).toHaveCount(notableLabs.size);
   await expect(dimmed).toHaveCount(0);
 
   // Clicking a mobile table row twice (including a row lower in the table that triggers scrollIntoView)
@@ -1318,7 +1319,7 @@ test('deselecting a scatter table row clears chart dimming and restores frontier
   await expect(targetRow).toHaveAttribute('data-active', 'false');
   await expect(targetRow).toHaveAttribute('data-endpoint', 'false');
   await expect(dimmed).toHaveCount(0);
-  await expect(labels).toHaveCount(3);
+  await expect(labels).toHaveCount(notableLabs.size);
 
   // Move pointer clear of the table before testing pure keyboard navigation.
   await page.mouse.move(0, 0);
@@ -1343,7 +1344,7 @@ test('deselecting a scatter table row clears chart dimming and restores frontier
   await expect(details).toHaveCount(0);
   await expect(firstRow).toBeFocused();
   await expect(dimmed).toHaveCount(0);
-  await expect(labels).toHaveCount(3);
+  await expect(labels).toHaveCount(notableLabs.size);
 
   // Tabbing after Escape still highlights the newly focused row.
   await page.keyboard.press('Tab');
@@ -1364,7 +1365,7 @@ test('deselecting a scatter table row clears chart dimming and restores frontier
   await expect(secondRow).toBeFocused();
   await expect(secondRow).toHaveAttribute('aria-pressed', 'false');
   await expect(dimmed).toHaveCount(0);
-  await expect(labels).toHaveCount(3);
+  await expect(labels).toHaveCount(notableLabs.size);
 
   // Touch tap twice on a real touch context also leaves the chart un-dimmed with frontier labels restored.
   const touchContext = await browser.newContext({ viewport: { width: 360, height: 800 }, hasTouch: true, isMobile: true });
@@ -1391,7 +1392,7 @@ test('deselecting a scatter table row clears chart dimming and restores frontier
     await expect(touchRow).toHaveAttribute('data-active', 'false');
     await expect(touchRow).toHaveAttribute('data-endpoint', 'false');
     await expect(touchSvg.locator('.scatter-dimmed')).toHaveCount(0);
-    await expect(touchSvg.locator('[data-label-point]')).toHaveCount(3);
+    await expect(touchSvg.locator('[data-label-point]')).toHaveCount(notableLabs.size);
     expect(touchErrors).toEqual([]);
   } finally {
     await touchContext.close();
