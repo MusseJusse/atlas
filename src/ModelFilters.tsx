@@ -72,6 +72,8 @@ export function ModelFilters({ dialog, open, onClose, settings, update, frontier
     narrow({ query: '', selectedOnly: false, lab: null });
     setTurnedOff([]);
     onHighlight(null);
+    // The close event arrives late, so the picker can already be open again.
+    if (dialog.current?.open) return;
     onClose();
     // The dialog can't return focus to a closed menu or to a point whose model was just removed. Until it's hidden, focus stays inside it.
     if (document.activeElement === document.body || dialog.current?.contains(document.activeElement))
