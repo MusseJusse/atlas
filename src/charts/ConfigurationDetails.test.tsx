@@ -1,8 +1,7 @@
 import { renderToStaticMarkup } from 'preact-render-to-string';
 import { expect, it } from 'vitest';
 import { models, type Model } from '../models';
-import { formatModelValue } from '../formatModel';
-import type { Metric } from '../chart-definitions';
+import { formatModelValue, type Metric } from '../formatModel';
 import { ConfigurationDetails } from './ConfigurationDetails';
 
 // Fix formatting inputs so upstream benchmark changes do not alter these UI assertions.
@@ -14,6 +13,7 @@ function render(model: Model, metric: Metric = 'cost') {
     <ConfigurationDetails
       model={model}
       metric={metric}
+      rows={[]}
       pinned
       onClose={() => {}}
     />,
@@ -59,26 +59,24 @@ it('renders a deterministic observation when given the active dataset', () => {
       model={mid}
       metric="cost"
       rows={[opus, mid]}
-      mode="scatter"
       pinned
       onClose={() => {}}
     />,
   );
   expect(markup).toContain('data-insight');
-  expect(markup).toContain('3.1 points behind Opus 5.6 at 42% lower cost.');
+  expect(markup).toContain('Lowest cost in this view — 3.1 points behind Opus 5.6.');
 });
 
-it('distinguishes subscription estimates and API fallbacks with provenance', async () => {
-  // Loading the module registers the capture date that the card prints.
-  await import('../data/subscriptions');
+it('distinguishes subscription estimates and API fallbacks with provenance', () => {
   const markup = render({ ...sol, taskPricing: {
     basis: 'subscription', apiCost: 0.8, plan: 'ChatGPT Pro 10x', feeUsd: 100, confidence: 'high',
-    dataDate: '2026-11-01', ratio: 0.5, resetBoost: 1,
+    dataDate: '2026-09-08~2026-10-30', ratio: 0.5, resetBoost: 1,
   } });
   expect(markup).toContain('Estimated subscription cost per task');
   expect(markup).toContain('Measured API cost per task');
   expect(markup).toContain('External coding token mix');
   expect(markup).toContain('ChatGPT Pro 10x');
+  expect(markup).toContain('Allowance data: 8 Sep 2026 to 30 Oct 2026.');
   const fallback = render({ ...sol, taskPricing: { basis: 'api-fallback', reason: 'No subscription estimate for this model.' } });
   expect(fallback).toContain('API fallback');
   expect(fallback).not.toContain('Estimated subscription cost per task');

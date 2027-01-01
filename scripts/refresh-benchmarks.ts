@@ -1,7 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { changeBatchSchema, historySchema, snapshotSchema } from '../src/data/schema.ts';
-import { compareSnapshots, fetchSnapshot, upstreamUrl } from './model-updates.ts';
+import { compareSnapshots, describeChanges, fetchSnapshot, upstreamUrl } from './model-updates.ts';
 
 const serialize = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
 
@@ -42,14 +42,5 @@ export async function refreshBenchmarks({
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const batch = await refreshBenchmarks({ checkOnly: process.argv.includes('--check') });
-  const counts = ['added', 'updated', 'removed']
-    .map((kind) => `${batch.changes.filter((change) => change.kind === kind).length} ${kind}`)
-    .join(', ');
-  // Names, not ids, so whoever runs this can report what changed without opening the snapshot.
-  for (const kind of ['added', 'removed'] as const) {
-    const names = new Set(batch.changes.filter((change) => change.kind === kind).map((change) => change.name));
-    if (names.size) console.log(`Models ${kind}: ${[...names].join(', ')}`);
-  }
-  const summary = `Checked ${batch.checkedAt}\nUpstream snapshot: ${batch.fetchedAt}\n${counts}.\n`;
-  console.log(summary);
+  console.log([...describeChanges(batch), `Checked ${batch.checkedAt}`, `Upstream snapshot: ${batch.fetchedAt}`].join('\n'));
 }

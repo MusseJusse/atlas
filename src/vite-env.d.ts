@@ -5,19 +5,9 @@ declare module 'virtual:benchmarks' {
   export default snapshot;
 }
 
-declare module 'virtual:benchmarks-core' {
-  const snapshot: import('./data/schema').Snapshot;
-  export default snapshot;
-}
-
-declare module 'virtual:benchmarks-efficiency' {
-  const snapshot: import('./data/schema').Snapshot;
-  export default snapshot;
-}
-
 declare module 'virtual:changelog' {
-  const history: import('./data/changelog').SummaryChangeHistory;
-  export default history;
+  const summary: import('./data/changelog').ChangeSummary;
+  export default summary;
 }
 
 declare module 'virtual:changelog-archive-url' {

@@ -12,12 +12,13 @@ pnpm dev
 Serves locally at `http://127.0.0.1:4387`.
 
 ```sh
+pnpm verify         # Lint, unit tests, type check, and build
+pnpm lint           # Oxlint with type-aware rules
 pnpm check          # Type check
 pnpm test           # Unit tests
 pnpm build          # Production build
 pnpm test:browser   # Playwright tests (requires `pnpm exec playwright install chromium`)
-pnpm inspect        # Fast parallel multi-viewport/theme UI probe against dist/
-pnpm browser:stop   # Stop the warm local Playwright browser server
+pnpm inspect        # Check dist/ for overflow and errors, e.g. --routes '/,/?page=compare' --viewports 390x844 --themes light,dark
 ```
 
 ## Data

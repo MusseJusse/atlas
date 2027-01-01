@@ -2,93 +2,68 @@ import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { FocusEvent, KeyboardEvent, ReactNode, ToggleEvent } from 'react';
 import { Check, ChevronDown } from './Icons';
 
-export type ChoiceOption<Id extends string> = {
-  id: Id;
-  label: string;
-  divider?: boolean;
-};
-
-/** State and closing behavior for a <details> menu: blur, Escape, or a press outside closes it. */
+/** State and closing behaviour for a <details> menu. Losing focus, Escape, or a press outside closes it. */
 export function useDetailsMenu() {
   const menu = useRef<HTMLDetailsElement>(null);
   const [open, setOpen] = useState(false);
-
+  const closeUnlessInside = (target: EventTarget | null) => {
+    if (menu.current && target instanceof Node && !menu.current.contains(target)) menu.current.open = false;
+  };
   // Before paint, so a press right after opening already closes the menu.
   useLayoutEffect(() => {
     if (!open) return;
-    const outside = (event: PointerEvent) => {
-      if (event.target instanceof Node && menu.current && !menu.current.contains(event.target)) menu.current.open = false;
-    };
-    document.addEventListener('pointerdown', outside);
-    return () => document.removeEventListener('pointerdown', outside);
+    const press = (event: PointerEvent) => closeUnlessInside(event.target);
+    document.addEventListener('pointerdown', press);
+    return () => document.removeEventListener('pointerdown', press);
   }, [open]);
-
   const close = () => {
-    if (menu.current) menu.current.open = false;
+    if (!menu.current) return;
+    menu.current.querySelector('summary')?.focus({ preventScroll: true });
+    menu.current.open = false;
   };
   const details = {
     ref: menu,
     onToggle: (event: ToggleEvent<HTMLDetailsElement>) => setOpen(event.currentTarget.open),
-    onBlur: (event: FocusEvent) => {
-      const next = event.relatedTarget;
-      if (menu.current?.open && next instanceof Node && !menu.current.contains(next)) close();
-    },
+    onBlur: (event: FocusEvent) => closeUnlessInside(event.relatedTarget),
     onKeyDown: (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && menu.current?.open) {
-        close();
-        menu.current.querySelector('summary')?.focus();
-        event.stopPropagation();
-      }
+      if (event.key !== 'Escape' || !open) return;
+      close();
+      event.stopPropagation();
     },
   };
-  return { menu, open, close, details };
+  return { open, close, details };
 }
 
-export function ChoiceMenu<Id extends string>({
-  name,
-  label,
-  children,
-  options,
-  current,
-  choose,
-  align,
-}: {
+export function ChoiceMenu<Id extends string>({ name, label, short = label, options, current, choose, align }: {
   /** Names the menu for screen readers, such as "Vertical axis". */
   name: string;
-  /** The current choice, read after the name. It's also the visible text unless children replace it. */
+  /** The current choice, read after the name. */
   label: string;
-  children?: ReactNode;
-  options: readonly ChoiceOption<Id>[];
+  /** Visible text when the label is too long for the toolbar. */
+  short?: ReactNode;
+  options: readonly (readonly [id: Id, label: string])[];
   current: Id;
   choose: (id: Id) => void;
   align: 'start' | 'end';
 }) {
-  const { menu, open, close, details } = useDetailsMenu();
+  const { open, close, details } = useDetailsMenu();
   return (
     <details {...details} className="choice">
       <summary className="menu-btn" aria-label={`${name}: ${label}`}>
-        {/* Two menus share a phone row, so a long label truncates instead of wrapping the row. */}
-        {children ?? <span className="choice-lbl">{label}</span>}
+        <span className="choice-lbl">{short}</span>
         <ChevronDown size={14} aria-hidden="true" className="choice-chev" />
       </summary>
       {open && (
         <div className={`choice-panel choice-${align}`} role="group" aria-label={name} tabIndex={-1}>
-          {options.flatMap((option) => [
-            ...(option.divider ? [<span key={`${option.id}-sep`} role="separator" className="choice-sep" />] : []),
-            <button
-              key={option.id}
-              className="choice-option"
-              aria-pressed={option.id === current}
-              onClick={() => {
-                menu.current?.querySelector('summary')?.focus({ preventScroll: true });
-                choose(option.id);
-                close();
-              }}
-            >
-              <Check size={14} aria-hidden="true" className={option.id === current ? '' : 'choice-off'} />
-              {option.label}
-            </button>,
-          ])}
+          {options.map(([id, text]) => (
+            <button key={id} className="choice-option" aria-pressed={id === current} onClick={() => {
+              close();
+              choose(id);
+            }}>
+              <Check size={14} aria-hidden="true" className={id === current ? '' : 'choice-off'} />
+              {text}
+            </button>
+          ))}
         </div>
       )}
     </details>

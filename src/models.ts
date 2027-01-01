@@ -1,32 +1,34 @@
 import snapshot from 'virtual:benchmarks';
+import type { Metric } from './formatModel';
 import type { Model } from './data/schema';
-import { filterReasoning } from './data/efforts';
-import { catalogStore } from './catalog-store';
-import './extra-colors';
+
 export type { Model } from './data/schema';
-export { paretoFrontier } from './catalog-store';
-export { barGroups } from './charts/bar-groups';
-export { views, type Metric, type View, type ViewId } from './chart-definitions';
 export type Family = { family: string; model: Model; variants: Model[] };
 
-export const models: Model[] = snapshot.models;
-export const fetchedAt = snapshot.fetchedAt;
-export { efforts } from './data/efforts';
+export const { models, fetchedAt } = snapshot;
 
-const byFamily = Map.groupBy(models, (model) => model.family);
-export const families: Family[] = [...byFamily].map(([family, variants]) => ({
-  family,
-  model: variants.toSorted((a, b) => b.effortOrder - a.effortOrder)[0]!,
-  variants: variants.toSorted((a, b) => a.effortOrder - b.effortOrder),
-}));
+/** Each family with its reasoning levels in ascending order. `model` is the highest level. */
+export const families: Family[] = [...Map.groupBy(models, (model) => model.family)].map(([family, rows]) => {
+  const variants = rows.toSorted((a, b) => a.effortOrder - b.effortOrder);
+  return { family, model: variants.at(-1)!, variants };
+});
 export const familyMap = new Map(families.map((family) => [family.family, family]));
-/** Configurations and endpoints of the selected families, minus the excluded reasoning groups. */
-export function visibleModels(selected: string[], excluded: string[]) {
-  const selectedFamilies = new Set(selected);
-  return filterReasoning(models.filter((model) => selectedFamilies.has(model.family)), excluded);
+export const familyIds = [...familyMap.keys()];
+
+export function selectedModels(selected: readonly string[]) {
+  const families = new Set(selected);
+  return models.filter((model) => families.has(model.family));
 }
 
-catalogStore.register({
-  familyIds: families.map((family) => family.family),
-  visibleModels,
-});
+/** Keep configurations that score higher than every cheaper alternative for the metric. */
+export function paretoFrontier<Row extends Model>(rows: readonly Row[], metric: Metric) {
+  let best = -Infinity;
+  return rows
+    .filter((row) => row[metric] !== null && row.intelligence !== null)
+    .sort((a, b) => a[metric]! - b[metric]! || b.intelligence! - a.intelligence!)
+    .filter((row) => {
+      const leads = row.intelligence! > best;
+      best = Math.max(best, row.intelligence!);
+      return leads;
+    });
+}

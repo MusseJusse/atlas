@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { costMultiplier, efficiencySeries, elapsedTimeSinceFirstRecord } from './efficiency-data';
+import { efficiencySeries, elapsed } from './efficiency-data';
 
 const fixture = (
   id: string,
@@ -9,23 +9,11 @@ const fixture = (
 ) => ({ id, released, intelligence, cost });
 
 it('shows days below one month, including leap days, and months otherwise', () => {
-  const line = { points: [{ date: '2024-02-28' }] };
-  expect(elapsedTimeSinceFirstRecord(line, { date: '2024-02-29' })).toBe('1 day');
-  expect(elapsedTimeSinceFirstRecord(line, { date: '2024-03-01' })).toBe('2 days');
-  expect(elapsedTimeSinceFirstRecord(line, { date: '2024-03-29' })).toBe('30 days');
-  expect(elapsedTimeSinceFirstRecord(line, { date: '2024-03-30' })).toBe('1 month');
-  expect(elapsedTimeSinceFirstRecord(line, { date: '2024-04-14' })).toBe('1.5 months');
-});
-
-it('compares each record with the first cost at its own threshold', () => {
-  const lines = efficiencySeries([
-    fixture('first', '2026-01-01', 30, 10),
-    fixture('higher', '2026-02-01', 40, 5),
-    fixture('latest', '2026-03-01', 40, 2),
-  ]);
-  expect(costMultiplier(lines[2]!, lines[2]!.points[2]!)).toBe(5);
-  expect(costMultiplier(lines[3]!, lines[3]!.points[1]!)).toBe(2.5);
-  expect(costMultiplier(lines[3]!, lines[3]!.points[0]!)).toBe(1);
+  expect(elapsed('2024-02-28', '2024-02-29')).toBe('1 day');
+  expect(elapsed('2024-02-28', '2024-03-01')).toBe('2 days');
+  expect(elapsed('2024-02-28', '2024-03-29')).toBe('30 days');
+  expect(elapsed('2024-02-28', '2024-03-30')).toBe('1 month');
+  expect(elapsed('2024-02-28', '2024-04-14')).toBe('1.5 months');
 });
 
 it('keeps strict cost records in release order without changing the input', () => {

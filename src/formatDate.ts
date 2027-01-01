@@ -1,27 +1,14 @@
-const shortDateFormat = new Intl.DateTimeFormat('en-GB', {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-  timeZone: 'UTC',
-});
+const formats = {
+  short: new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }),
+  long: new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }),
+};
 
-const longDateFormat = new Intl.DateTimeFormat('en-GB', {
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-  timeZone: 'UTC',
-});
-
-function formatDateObj(date: Date, month: 'short' | 'long') {
+export function formatUtcDate(value: string, month: keyof typeof formats = 'short') {
   // en-GB abbreviates September as "Sept"; match the three-letter form of every other month.
-  return (month === 'short' ? shortDateFormat : longDateFormat).format(date).replace(/\bSept\b/, 'Sep');
+  return formats[month].format(new Date(value)).replace(/\bSept\b/, 'Sep');
 }
 
-export function formatUtcDate(value: string, month: 'short' | 'long' = 'long') {
-  return formatDateObj(new Date(value), month);
-}
-
-export function formatUtcDateTime(value: string, month: 'short' | 'long' = 'long') {
-  const date = new Date(value);
-  return `${formatDateObj(date, month)}, ${date.toISOString().slice(11, 16)} UTC`;
+/** Drop the year from a formatted date when it's the year of `now`, so only older dates carry one. */
+export function withoutYear(date: string, now: string) {
+  return date.replace(` ${now.slice(0, 4)}`, '');
 }

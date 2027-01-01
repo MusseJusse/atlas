@@ -1,109 +1,86 @@
+import { formatTick, type Metric } from './formatModel';
+
 type Interval = readonly [number, number];
+export type Scale = ReturnType<typeof linearScale>;
 
-const e10 = Math.sqrt(50);
-const e5 = Math.sqrt(10);
-const e2 = Math.sqrt(2);
-
-/** D3's tick step for an ascending domain. Every axis asks for at least three ticks. */
-function tickSpec(start: number, stop: number, count: number): [number, number, number] {
-  const step = (stop - start) / count;
-  const power = Math.floor(Math.log10(step));
-  const error = step / 10 ** power;
-  const factor = error >= e10 ? 10 : error >= e5 ? 5 : error >= e2 ? 2 : 1;
-  let i1: number;
-  let i2: number;
-  let inc: number;
-  if (power < 0) {
-    inc = 10 ** -power / factor;
-    i1 = Math.round(start * inc);
-    i2 = Math.round(stop * inc);
-    if (i1 / inc < start) ++i1;
-    if (i2 / inc > stop) --i2;
-    inc = -inc;
-  } else {
-    inc = 10 ** power * factor;
-    i1 = Math.round(start / inc);
-    i2 = Math.round(stop / inc);
-    if (i1 * inc < start) ++i1;
-    if (i2 * inc > stop) --i2;
-  }
-  return [i1, i2, inc];
+/** The 1, 2, 5, or 10 step that splits a span into about `count` parts. */
+function tickStep(span: number, count: number) {
+  const power = 10 ** Math.floor(Math.log10(span / count));
+  const factor = span / count / power;
+  return power * (factor >= 7 ? 10 : factor >= 3.2 ? 5 : factor >= 1.4 ? 2 : 1);
 }
 
-function ticks(start: number, stop: number, count: number): number[] {
-  if (start === stop) return [start];
-  const [i1, i2, inc] = tickSpec(start, stop, count);
-  return Array.from({ length: i2 - i1 + 1 }, (_, i) => (inc < 0 ? (i1 + i) / -inc : (i1 + i) * inc));
+export function roundTicks([min, max]: Interval, count: number) {
+  if (min === max) return [min];
+  const step = tickStep(max - min, count);
+  const first = Math.ceil(min / step - 1e-9);
+  const last = Math.floor(max / step + 1e-9);
+  // Twelve digits drop floating point noise such as 0.30000000000000004.
+  return Array.from({ length: last - first + 1 }, (_, index) => +((first + index) * step).toPrecision(12));
 }
 
-function nice(start: number, stop: number, count: number): [number, number] {
-  let prestep: number | undefined;
-  while (true) {
-    const step = tickSpec(start, stop, count)[2];
-    if (step === prestep || step === 0 || !Number.isFinite(step)) return [start, stop];
-    if (step > 0) {
-      start = Math.floor(start / step) * step;
-      stop = Math.ceil(stop / step) * step;
-    } else {
-      start = Math.ceil(start * step) / step;
-      stop = Math.floor(stop * step) / step;
-    }
-    prestep = step;
-  }
+/** Widen a domain to whole ticks. */
+export function niceDomain([min, max]: Interval, count = 10): Interval {
+  if (min === max) return [min, max];
+  const step = tickStep(max - min, count);
+  return [Math.floor(min / step) * step, Math.ceil(max / step) * step];
+}
+
+export function linearScale(domain: Interval, [start, end]: Interval) {
+  const [min, max] = domain;
+  const position = (value: number) => (max === min ? 0.5 : (value - min) / (max - min));
+  return Object.assign((value: number) => start + (end - start) * position(value), { domain, log: false });
+}
+
+/** Chart data and log domains are positive. */
+export function logScale(domain: Interval, range: Interval): Scale {
+  const linear = linearScale([Math.log(domain[0]), Math.log(domain[1])], range);
+  return Object.assign((value: number) => linear(Math.log(value)), { domain, log: true });
 }
 
 /** Include every signed measurement and zero, with optional space beyond the bar ends. */
-export function barDomain(values: number[], padding = 0): Interval {
+export function barDomain(values: readonly number[], padding = 0): Interval {
   const min = Math.min(0, ...values);
   // An all-zero plot still needs a span; otherwise small values like sub-dollar costs fill the height.
   const max = Math.max(0, ...values) || (min < 0 ? 0 : 1);
   return [min * (1 + padding), max * (1 + padding)];
 }
 
-/** Numeric chart coordinates only. Color and string interpolation are not needed here. */
-export function linearScale(domain: Interval, range: Interval, options: { nice?: boolean | number } = {}) {
-  const count = typeof options.nice === 'number' ? options.nice : 10;
-  const [min, max] = options.nice ? nice(domain[0], domain[1], count) : domain;
-  const [start, end] = range;
-  return Object.assign(
-    (value: number) => {
-      const position = max === min ? 0.5 : (value - min) / (max - min);
-      return start * (1 - position) + end * position;
-    },
-    { ticks: (count: number) => ticks(min, max, count) },
-  );
-}
-
-/** Chart data and log domains are positive. Match D3's base-ten tick placement. */
-export function logScale([min, max]: Interval, range: Interval) {
-  const coordinate = linearScale([Math.log(min), Math.log(max)], range);
-  return Object.assign(
-    (value: number) => coordinate(Math.log(value)),
-    {
-      ticks(count: number) {
-        const first = Math.log10(min);
-        const last = Math.log10(max);
-        const powerOfTen = (power: number) => Number(`1e${power}`);
-        if (last - first >= count)
-          return ticks(first, last, Math.min(last - first, count)).map(powerOfTen);
-        const values: number[] = [];
-        for (let power = Math.floor(first); power <= Math.ceil(last); power++) {
-          for (let multiple = 1; multiple < 10; multiple++) {
-            const value = power < 0
-              ? multiple / powerOfTen(-power)
-              : multiple * powerOfTen(power);
-            if (value >= min && value <= max) values.push(value);
-          }
-        }
-        return values.length * 2 < count ? ticks(min, max, count) : values;
-      },
-    },
-  );
-}
-
-/** Prefer familiar seconds/minutes/hours instead of decimal-minute intervals. */
-export function durationTicks(maximum: number) {
+/** Prefer familiar seconds, minutes, and hours over decimal minutes. */
+export function durationTicks([min, max]: Interval) {
   const steps = [1, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 14400, 21600, 43200, 86400];
-  const step = steps.find((candidate) => candidate >= maximum / 5) ?? Math.ceil(maximum / 5 / 86400) * 86400;
-  return Array.from({ length: Math.floor(maximum / step) + 1 }, (_, index) => index * step);
+  const step = steps.find((candidate) => candidate >= (max - min) / 5) ?? Math.ceil((max - min) / 5 / 86400) * 86400;
+  const first = Math.ceil(min / step);
+  return Array.from({ length: Math.floor(max / step) - first + 1 }, (_, index) => (first + index) * step);
+}
+
+const decades = Array.from({ length: 24 }, (_, index) => 10 ** (index - 9));
+const roundSets = [[1, 2, 5], [1, 3], [1]].map((multiples) => decades.flatMap((decade) => multiples.map((multiple) => +(multiple * decade).toPrecision(3))));
+const durationSets = [
+  [10, 20, 30, 60, 120, 300, 600, 1200, 1800, 3600, 7200, 14400],
+  [10, 30, 60, 300, 600, 1200, 3600, 14400],
+  [10, 60, 600, 3600],
+];
+
+/** The densest round ticks whose labels all fit. `spaced` drops the ones that would collide. */
+export function axisTicks({ domain, log }: Scale, metric: Metric, count: number, spaced: (ticks: number[]) => number[]) {
+  if (!log) return spaced(metric === 'time' ? durationTicks(domain) : roundTicks(domain, count));
+  const sets = (metric === 'time' ? durationSets : roundSets).map((set) => set.filter((tick) => tick >= domain[0] && tick <= domain[1]));
+  // A narrow range can fall between every round value, so fall back to whatever evenly spaced ticks fit.
+  return sets.find((ticks) => ticks.length > 1 && ticks.length <= count && spaced(ticks).length === ticks.length)
+    ?? spaced(roundTicks(domain, 5));
+}
+
+/** Keep horizontal tick labels readable when precise low prices need more characters. */
+export function spacedLabels(ticks: number[], scale: Scale, metric: Metric) {
+  let edge = -Infinity;
+  const used = new Set<string>();
+  return ticks.filter((tick) => {
+    const label = formatTick(tick, metric);
+    const halfWidth = label.length * 3.5;
+    if (used.has(label) || scale(tick) - halfWidth < edge + 10) return false;
+    edge = scale(tick) + halfWidth;
+    used.add(label);
+    return true;
+  });
 }

@@ -1,251 +1,157 @@
-import { barDomain, durationTicks, linearScale } from '../scales';
-import { barGroups } from './bar-groups';
 import type { Model } from '../data/schema';
-import { formatModelValue, shortName } from '../formatModel';
-import type { Metric } from '../chart-definitions';
+import { formatModelValue, shortName, type Metric } from '../formatModel';
+import { barDomain, durationTicks, linearScale, roundTicks } from '../scales';
+import type { Settings } from '../settings';
 import type { MeasuredRow } from './scatter-geometry';
 
-export const barLayout = { left: 64, narrowLeft: 46, right: 18, padding: 16, gap: 4, gapRatio: 0.025, minCombinedColumn: 44 };
+/** One group per model, or per configuration when ungrouped. Groups sort by their better or worse end. */
+export function barGroups(rows: readonly MeasuredRow[], grouped: boolean, order: 'asc' | 'desc', by: 'minimum' | 'maximum') {
+  return [...Map.groupBy(rows, (row) => (grouped ? row.family : row.id))]
+    .map(([id, list]) => ({
+      id,
+      rows: list.toSorted((a, b) => a.effortOrder - b.effortOrder),
+      minimum: Math.min(...list.map((row) => row.value)),
+      maximum: Math.max(...list.map((row) => row.value)),
+    }))
+    .sort((a, b) => (order === 'desc' ? b[by] - a[by] : a[by] - b[by]));
+}
+type Group = ReturnType<typeof barGroups>[number];
 
-// Approximate 13px IBM Plex Sans Medium widths for model names.
-function captionGlyph(char: string) {
-  if ('., ilj()'.includes(char)) return 4;
-  if ('-Ifrt'.includes(char)) return 5;
-  if ('MWmw…'.includes(char)) return 11;
-  return /[A-Z0-9]/.test(char) ? 8.4 : 7;
+/** Rough width of a 13px model name. */
+function nameWidth(name: string) {
+  return Array.from(name).reduce((sum, char) => sum + ('., ilj()'.includes(char) ? 4 : '-Ifrt'.includes(char) ? 5 : 'MWmw…'.includes(char) ? 11 : /[A-Z0-9]/.test(char) ? 8.4 : 7), 0);
+}
+/** Rough width of an 11px value, whose digits all share one width. */
+const valueWidth = (value: string) => Array.from(value).reduce((sum, char) => sum + (char === '.' ? 3 : char === 'm' || char === 'M' ? 9.3 : 6.6), 0);
+/** The " (API)" that follows the name of a model without a subscription price. */
+export const isApiFallback = ({ taskPricing }: Model, metric: Metric) => metric === 'cost' && taskPricing?.basis === 'api-fallback';
+
+export const captionAngle = 40;
+const radians = (captionAngle * Math.PI) / 180;
+
+function shorten(name: string, limit: number) {
+  if (nameWidth(name) <= limit) return name;
+  let end = name.length;
+  while (end > 1 && nameWidth(`${name.slice(0, end)}…`) > limit) end--;
+  return `${name.slice(0, end).trimEnd()}…`;
 }
 
-const captionWidth = (text: string) => {
-  let sum = 0;
-  for (let i = 0; i < text.length; i++) sum += captionGlyph(text[i]!);
-  return sum;
-};
+/** Split a name in two at the space nearest its middle. */
+function splitName(name: string) {
+  const spaces = [...name.matchAll(/ /g)].map((match) => match.index);
+  const [middle] = spaces.sort((a, b) => Math.abs(a - name.length / 2) - Math.abs(b - name.length / 2));
+  return middle === undefined ? [name] : [name.slice(0, middle), name.slice(middle + 1)];
+}
 
-/** Split a name at the space nearest its middle. */
-function splitCaption(name: string) {
-  const spaces: number[] = [];
-  for (let i = name.indexOf(' '); i !== -1; i = name.indexOf(' ', i + 1)) spaces.push(i);
-  if (!spaces.length) return [name];
-  const mid = name.length / 2;
-  let split = spaces[0]!;
-  let bestDist = Math.abs(split - mid);
-  for (let i = 1; i < spaces.length; i++) {
-    const dist = Math.abs(spaces[i]! - mid);
-    if (dist < bestDist) {
-      bestDist = dist;
-      split = spaces[i]!;
+/** Bar prices keep cents and scores keep a decimal, so neighbours share precision. */
+function valueLabel(row: MeasuredRow, metric: Metric) {
+  return formatModelValue(row, metric, metric === 'cost' ? row.value < 0.001 : metric !== 'intelligence');
+}
+
+/** Stack a model's levels from zero outward. Values are endpoints, so each segment starts where the last one ended. */
+function stack(rows: readonly MeasuredRow[]) {
+  const starts = new Map<string, number>();
+  for (const side of [rows.filter((row) => row.value >= 0), rows.filter((row) => row.value < 0)]) {
+    let end = 0;
+    for (const row of side.sort((a, b) => Math.abs(a.value) - Math.abs(b.value) || a.effortOrder - b.effortOrder)) {
+      starts.set(row.id, end);
+      end = row.value;
     }
   }
-  return [name.slice(0, split), name.slice(split + 1)];
+  return starts;
 }
 
-/** A 13px model name under its group: one line when it fits, otherwise two. */
-export function captionLines(name: string, width: number) {
-  return captionWidth(name) <= width ? [name] : splitCaption(name);
-}
-
-/** The wider line of a name's caption, as captionLines would set it in two lines. */
-function captionSpan(name: string) {
-  return Math.min(captionWidth(name), Math.max(...splitCaption(name).map(captionWidth)));
-}
+type Bar = { row: MeasuredRow; x: number; width: number; from: number; value: string };
+type Label = { x: number; y: number; width: number };
 
 /**
- * Diagonal captions run at most this long, which keeps about 95% of names whole. Longer names end in an
- * ellipsis; their full name is in the caption's tooltip and in the card a bar's hover, focus or pin opens.
+ * Where each bar's value goes, by row ID. A value wider than its bar slides over a shorter neighbour or moves up a
+ * line. One with no free spot is left out, and stays in the bar's details.
  */
-export const diagonalCaption = { angle: 40, maxWidth: 200 };
-/** The 11px " (API)" suffix that follows captions of models priced at API rates. */
-export const apiSuffixWidth = 32;
-export function fitDiagonalCaption(name: string, maxWidth: number) {
-  if (captionWidth(name) <= maxWidth) return name;
-  let cut = name;
-  while (cut.length > 1 && captionWidth(`${cut}…`) > maxWidth) cut = cut.slice(0, -1);
-  return `${cut.trimEnd()}…`;
-}
-
-/**
- * Separate bars scroll once a group could no longer fit 5px bars, as with the All preset.
- * Names that don't fit their group turn diagonal (see barGeometry), so dense plots stay compact.
- * Weights match barGeometry, where a group spans max(3, bars) shares of the plot.
- */
-export function separateBarWidth(rows: Model[], width: number, grouped: boolean) {
-  const counts = new Map<string, number>();
-  for (const row of rows) {
-    const key = grouped ? row.family : row.id;
-    counts.set(key, (counts.get(key) ?? 0) + 1);
+function placeValues(bars: readonly Bar[], { left, right, bottom, y }: { left: number; right: number; bottom: number; y: (value: number) => number }) {
+  const placed = new Map<string, Label>();
+  const columns = bars.map((bar) => ({ start: bar.x, end: bar.x + bar.width, top: Math.min(y(bar.row.value), y(0)), bottom: Math.max(y(bar.row.value), y(0)) }));
+  const free = (label: Label) => label.y >= 31 && label.y <= bottom + 3
+    && ![...placed.values()].some((other) => Math.abs(other.x - label.x) < (other.width + label.width) / 2 + 1 && Math.abs(other.y - label.y) < 17)
+    && !columns.some((column) => column.start < label.x + label.width / 2 + 1 && column.end > label.x - label.width / 2 - 1 && column.top < label.y + 3 && column.bottom > label.y - 9);
+  // The longest bars go first. They block their neighbours anyway.
+  for (const bar of bars.toSorted((a, b) => Math.abs(b.row.value) - Math.abs(a.row.value))) {
+    if (!bar.value) continue;
+    const width = valueWidth(bar.value);
+    const center = bar.x + bar.width / 2;
+    const overhang = Math.max(0, (width - bar.width) / 2);
+    const end = y(bar.row.value) + (bar.row.value < 0 ? 16 : -8);
+    const spot = [end, end + (bar.row.value < 0 ? 17 : -17)]
+      .flatMap((labelY) => [center, center - overhang, center + overhang].map((x) => ({ x: Math.max(left + width / 2, Math.min(right - width / 2, x)), y: labelY, width })))
+      .find(free);
+    if (spot) placed.set(bar.row.id, spot);
   }
-  let total = 0;
-  let maxShare = 0;
-  for (const count of counts.values()) {
-    const weight = Math.max(3, count);
-    total += weight;
-    const share = Math.max(32, count * (5 + barLayout.gap) + barLayout.padding) / weight;
-    if (share > maxShare) maxShare = share;
-  }
-  return Math.max(width, Math.ceil(total * maxShare + barLayout.left + barLayout.right));
-}
-
-/** Efforts stack vertically, so each family needs just one column regardless of its effort count. */
-export function combinedBarWidth(rows: Model[], width: number) {
-  const families = new Set(rows.map((row) => row.family));
-  return Math.max(width, families.size * barLayout.minCombinedColumn + barLayout.left + barLayout.right);
+  return placed;
 }
 
 export function barGeometry(
-  rows: MeasuredRow[],
-  metric: Metric,
-  width: number,
-  height: number,
-  grouped: boolean,
-  descending: boolean,
-  combine = false,
+  rows: readonly MeasuredRow[],
+  { metric, width: available, height, bars, sort }: { metric: Metric; width: number; height: number; bars: Settings['bars']; sort: 'asc' | 'desc' },
 ) {
-  const combined = grouped && combine;
-  const left = width < 600 ? barLayout.narrowLeft : barLayout.left;
-  const right = width - barLayout.right;
+  const combined = bars === 'combined';
+  const groups = barGroups(rows, bars !== 'separate', sort, 'maximum');
+  const left = available < 600 ? 46 : 64;
   const top = 30;
-  const groups = barGroups(rows, metric, grouped, descending);
-  const weightOf = (group: (typeof groups)[number]) => combined ? 1 : Math.max(3, group.rows.length);
-  const totalWeight = groups.reduce((total, group) => total + weightOf(group), 0);
-  // When any name can't fit its group in two lines, every caption runs diagonally from under its logo,
-  // and the plot gives up enough height for the longest one.
+  // Levels share a column when combined. Otherwise a group is at least three bars wide, so its name has room.
+  const shares = (group: Group) => (combined ? 1 : Math.max(3, group.rows.length));
+  const totalShares = groups.reduce((total, group) => total + shares(group), 0);
+  // The plot scrolls sideways rather than let any group's bars get thinner than 5px.
+  const minShare = combined ? 44 : Math.max(...groups.map((group) => Math.max(32, group.rows.length * 9 + 16) / shares(group)));
+  const width = Math.max(available, Math.ceil(totalShares * minShare + left + 18));
+  const right = width - 18;
+
   const names = groups.map((group) => shortName(group.rows[0]!));
-  // Subscription prices mark models priced at API rates. Horizontal captions set "API" on its own line, so only
-  // diagonal captions, which append " (API)", budget for its width.
-  const suffixes = groups.map((group) => metric === 'cost' && group.rows[0]!.taskPricing?.basis === 'api-fallback' ? apiSuffixWidth : 0);
-  const diagonal = groups.some((group, index) => captionSpan(names[index]!) > ((right - left) * weightOf(group)) / totalWeight - 6);
-  const radians = (diagonalCaption.angle * Math.PI) / 180;
-  const values = rows.map((row) => row.value);
-  // Leave room for negative value labels above the reasoning marks and model names.
-  const labelSpace = values.some((value) => value < 0) ? 42 : 0;
-  // The value axis always keeps at least 100px. Diagonal captions start 54px below it and must end inside
-  // the plot, so on short plots they shorten to whatever depth is left, and hide below 24px.
-  const minimumPlot = 100;
-  const captionRoom = Math.min(diagonalCaption.maxWidth, (height - 58 - top - labelSpace - minimumPlot) / Math.sin(radians));
-  const diagonalMax = captionRoom >= 24 ? captionRoom : 0;
-  const diagonalWidths = names.map((name, index) => Math.min(diagonalMax, captionWidth(name) + suffixes[index]!));
-  const diagonalDepth = Math.sin(radians) * Math.max(0, ...diagonalWidths);
-  // Diagonal captions reach left of their group, so the first groups start far enough in to keep theirs clear of the axis.
-  let inset = 0;
-  if (diagonal) {
-    let offset = 0;
-    groups.forEach((group, index) => {
-      const groupWidth = ((right - left) * weightOf(group)) / totalWeight;
-      // The 12px margin absorbs error in the width estimate and the slight rescale from the inset itself.
-      inset = Math.max(inset, Math.cos(radians) * diagonalWidths[index]! + 12 - (offset + groupWidth / 2));
-      offset += groupWidth;
-    });
-  }
-  const groupWidthOf = (group: (typeof groups)[number]) => ((right - left - inset) * weightOf(group)) / totalWeight;
-  const bottom = Math.max(top + labelSpace + minimumPlot, diagonal ? Math.min(height - 96, height - 58 - diagonalDepth) : height - 96);
-  const domain = barDomain(values, 0.15);
-  const y = linearScale(domain, [bottom - labelSpace, top]);
-  // Durations tick at whole seconds, minutes and hours, as the phone ranking does, never at "8.3m".
-  const ticks = metric === 'time' ? durationTicks(domain[1]) : y.ticks(4);
-  let groupStart = left + inset;
-  const laidOut = groups.map((group) => {
-    const groupWidth = groupWidthOf(group);
-    const center = groupStart + groupWidth / 2;
-    groupStart += groupWidth;
-    const gap = Math.min(barLayout.gap, groupWidth * barLayout.gapRatio);
-    // Combined bars keep a proportional gap as columns narrow.
-    const barWidth = combined
-      ? Math.min(74, groupWidth * 0.8)
-      : Math.max(1, Math.min(38, (groupWidth - barLayout.padding) / group.rows.length - gap));
-    const start = center - (combined ? barWidth : group.rows.length * (barWidth + gap) - gap) / 2;
-    // Values are endpoints, not additive scores. Sort by distance from zero so
-    // non-monotonic reasoning results and signed scores keep their true heights.
-    const ordered = combined ? group.rows.toSorted((a, b) => Math.abs(a.value) - Math.abs(b.value) || a.effortOrder - b.effortOrder) : group.rows;
-    let positive = 0;
-    let negativeEnd = 0;
-    const bars = ordered.map((row, index) => {
-      const baseline = combined ? row.value < 0 ? negativeEnd : positive : 0;
-      if (row.value < 0) negativeEnd = row.value;
-      else positive = row.value;
-      const x = start + (combined ? 0 : index * (barWidth + gap));
-      const endpoint = !combined || row.value === (row.value < 0 ? group.minimum : group.maximum);
-      // Bars from 6px carry a value label; collision placement decides which ones fit.
-      const text = barWidth > 6 && endpoint && (!combined || ordered.findLast((item) => item.value === row.value)?.id === row.id) ? valueLabel(row, metric) : '';
-      return { row, x, baseline, labelX: x + barWidth / 2, labelY: 0, text };
-    });
-    // Keep keyboard navigation in effort order, independent of segment height.
-    const effortOrder = new Map(group.rows.map((row, index) => [row.id, index]));
-    bars.sort((a, b) => effortOrder.get(a.row.id)! - effortOrder.get(b.row.id)!);
-    return { ...group, center, groupWidth, barWidth, bars };
-  });
-  const positioned = placeValueLabels(laidOut, y, left, right, bottom);
-  return { left, right, top, bottom, y, ticks, positioned, diagonal, diagonalMax };
-}
-
-export type BarGeometry = ReturnType<typeof barGeometry>;
-
-type LaidOutGroup = { barWidth: number; bars: { row: MeasuredRow; x: number; labelX: number; labelY: number; text: string }[] };
-
-/** Bar prices keep cents ("$3.10", not "$3.1") and scores keep a decimal ("57.0"), so neighbours share precision.
- * Sub-cent prices and other metrics use the compact form. */
-function valueLabel(row: MeasuredRow, metric: Metric) {
-  const compact = metric === 'cost' ? row.value < 0.001 : metric !== 'intelligence';
-  return formatModelValue(row, metric, compact);
-}
-
-// Glyph side bearings already leave air between labels, so 1px of extra gap reads as separate.
-const valueLabelMetrics = { lineHeight: 17, gap: 1 };
-// 11px IBM Plex Sans advances. Every digit, the dollar sign and the estimate mark are 6.6px wide.
-const glyphWidths: Record<string, number> = { '.': 3, ',': 3, '-': 4.4, M: 9, B: 7.2, k: 5.8, s: 5.4, m: 9.6, h: 6.3, ' ': 2.6 };
-
-/** Estimate a bar value label's rendered width, so labels pack as tightly as they really are. */
-export function valueLabelWidth(text: string) {
-  let width = 0;
-  for (let i = 0; i < text.length; i++) width += glyphWidths[text[i]!] ?? 6.6;
-  return width;
-}
-
-/**
- * Place each value label at its bar's end without covering another label or any bar.
- * Labels wider than their bar first slide sideways over the shorter neighbour, then step away from the axis.
- * Labels stay between the unit heading and the reasoning marks and move at most one line off their bar,
- * so a stagger never reads as a different value. A label with no free spot is dropped, and its value
- * remains in the focus and pin details.
- */
-function placeValueLabels<Group extends LaidOutGroup>(groups: Group[], y: (value: number) => number, left: number, right: number, bottom: number) {
-  const { lineHeight, gap } = valueLabelMetrics;
-  const zeroY = y(0);
-  const columns = groups.flatMap((group) => group.bars.map((bar) => {
-    const barY = y(bar.row.value);
-    return { x0: bar.x, x1: bar.x + group.barWidth, y0: Math.min(barY, zeroY), y1: Math.max(barY, zeroY) };
+  const share = (right - left) / totalShares;
+  const room = (group: Group) => share * shares(group) - 6;
+  const lines = names.map((name, index) => (nameWidth(name) <= room(groups[index]!) ? [name] : splitName(name)));
+  const diagonal = groups.some((group, index) => lines[index]!.some((line) => nameWidth(line) > room(group)));
+  // Negative value labels sit between the bars and the names.
+  const labelSpace = rows.some((row) => row.value < 0) ? 42 : 0;
+  // Slanted names give up length before the plot drops below 100px.
+  const nameLimit = Math.max(0, Math.min(200, (height - 188 - labelSpace) / Math.sin(radians)));
+  const suffixes = groups.map((group) => (isApiFallback(group.rows[0]!, metric) ? 32 : 0));
+  const captions = diagonal ? names.map((name, index) => [shorten(name, nameLimit - suffixes[index]!)]) : lines;
+  const slanted = diagonal ? captions.map(([name], index) => nameWidth(name!) + suffixes[index]!) : [0];
+  const bottom = Math.max(top + labelSpace + 100, height - Math.max(96, 58 + Math.sin(radians) * Math.max(...slanted)));
+  // Slanted names reach left of their group, so start far enough in for the first few to clear the axis.
+  let before = 0;
+  const inset = Math.max(0, ...slanted.map((length, index) => {
+    const center = before + (share * shares(groups[index]!)) / 2;
+    before += share * shares(groups[index]!);
+    return diagonal ? Math.cos(radians) * length + 12 - center : 0;
   }));
-  const placed: { x: number; y: number; width: number }[] = [];
-  const clear = (x: number, labelY: number, width: number) =>
-    !placed.some((label) => Math.abs(label.x - x) < (label.width + width) / 2 + gap && Math.abs(label.y - labelY) < lineHeight) &&
-    // The glyph box spans roughly cap height above the baseline and a little below it.
-    !columns.some((column) => column.x0 < x + width / 2 + 1 && column.x1 > x - width / 2 - 1 && labelY + 3 > column.y0 && labelY - 9 < column.y1);
 
-  // Tallest bars place first: they block their neighbours anyway, and their labels matter most.
-  const order = groups.flatMap((group) => group.bars.map((bar) => ({ group, bar })))
-    .toSorted((a, b) => Math.abs(b.bar.row.value) - Math.abs(a.bar.row.value));
-  const placedBars = new Map<Group['bars'][number], Group['bars'][number]>();
-  for (const { group, bar } of order) placedBars.set(bar, place(group, bar));
-  return groups.map((group) => ({ ...group, bars: group.bars.map((bar) => placedBars.get(bar)!) }));
-
-  function place(group: Group, bar: Group['bars'][number]) {
-    if (!bar.text) return bar;
-    const width = valueLabelWidth(bar.text);
-    const negative = bar.row.value < 0;
-    const fit = (x: number) => Math.max(left + width / 2, Math.min(right - width / 2, x));
-    const centre = bar.x + group.barWidth / 2;
-    const xs = width > group.barWidth
-      ? [centre, bar.x + group.barWidth - width / 2, bar.x + width / 2].map(fit)
-      : [fit(centre)];
-    const start = y(bar.row.value) + (negative ? 16 : -8);
-    // The unit heading's baseline is at 17px; reasoning marks start about 8px below the axis bottom.
-    const inside = (labelY: number) => (negative ? labelY + 3 <= bottom + 6 : labelY - 9 >= 22);
-    for (const labelY of [start, start + (negative ? lineHeight : -lineHeight)]) {
-      if (!inside(labelY)) break;
-      const x = xs.find((candidate) => clear(candidate, labelY, width));
-      if (x === undefined) continue;
-      placed.push({ x, y: labelY, width });
-      return { ...bar, labelX: x, labelY };
-    }
-    return { ...bar, text: '' };
-  }
+  const domain = barDomain(rows.map((row) => row.value), 0.15);
+  const y = linearScale(domain, [bottom - labelSpace, top]);
+  let start = left + inset;
+  const positioned = groups.map((group, index) => {
+    const groupWidth = ((right - left - inset) * shares(group)) / totalShares;
+    const center = start + groupWidth / 2;
+    start += groupWidth;
+    const count = combined ? 1 : group.rows.length;
+    const gap = Math.min(4, groupWidth * 0.025);
+    const barWidth = combined ? Math.min(74, groupWidth * 0.8) : Math.max(1, Math.min(38, (groupWidth - 16) / count - gap));
+    const first = center - (count * (barWidth + gap) - gap) / 2;
+    const starts = combined ? stack(group.rows) : null;
+    const longest = group.rows.findLast((row) => Math.abs(row.value) === Math.max(group.maximum, -group.minimum));
+    return {
+      ...group, center, barWidth, caption: captions[index]!, columnX: first,
+      bars: group.rows.map((row, level): Bar => ({
+        row,
+        x: first + (combined ? 0 : level * (barWidth + gap)),
+        width: barWidth,
+        from: starts?.get(row.id) ?? 0,
+        value: barWidth > 6 && (!combined || row === longest) ? valueLabel(row, metric) : '',
+      })),
+    };
+  });
+  const ticks = metric === 'time' ? durationTicks(domain) : roundTicks(domain, 4);
+  const labels = placeValues(positioned.flatMap((group) => group.bars), { left, right, bottom, y });
+  return { left, right, top, bottom, width, height, y, ticks, diagonal, labels, groups: positioned };
 }
+export type BarGeometry = ReturnType<typeof barGeometry>;

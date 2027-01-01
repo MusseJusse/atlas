@@ -2,7 +2,7 @@ import { cp, mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { parseGithubRepo, runCommandAsync, syncData, type CommandRunner } from './sync-data';
+import { runCommand, syncData, type CommandRunner } from './sync-data';
 import { historySchema, snapshotSchema } from '../src/data/schema';
 import { fetchSnapshot } from './model-updates';
 import { aaModels, sourceFixture } from './fixtures/aa-source';
@@ -18,7 +18,7 @@ beforeAll(async () => {
   const cwd = join(templateDir, 'repo');
   templateRemote = join(templateDir, 'remote.git');
   await mkdir(join(cwd, 'src/data'), { recursive: true });
-  const git = (...args: string[]) => runCommandAsync('git', args, cwd);
+  const git = (...args: string[]) => runCommand('git', args, cwd);
   await Promise.all([git('init', '--bare', templateRemote), git('init', '-b', 'main')]);
   await git('config', 'user.name', 'Sync test');
   await git('config', 'user.email', 'sync@example.com');
@@ -70,7 +70,7 @@ async function fixture() {
   const configPath = join(cwd, '.git/config');
   const config = await readFile(configPath, 'utf8');
   await writeFile(configPath, config.replace(templateRemote, remote));
-  const git = (...args: string[]) => runCommandAsync('git', args, cwd);
+  const git = (...args: string[]) => runCommand('git', args, cwd);
   const { rows: next, fetcher } = sourceFixture([structuredClone(aaModels[0]!)]);
   next[0]!.release.name = 'Baseline';
   const originalHead = templateOriginalHead;
@@ -84,12 +84,12 @@ async function fixture() {
   const run: CommandRunner = async (command, args, commandCwd) => {
     calls.push([command, args]);
     if (command === 'pnpm') {
-      if (args[0] === 'test' && failValidation) throw new Error('Validation failed');
-      if (args[0] === 'test' && racePush && request)
+      if (args[0] === 'verify' && failValidation) throw new Error('Validation failed');
+      if (args[0] === 'verify' && racePush && request)
         await git('--git-dir', remote, 'update-ref', `refs/heads/${request.headRefName}`, originalHead);
       return '';
     }
-    if (command !== 'gh') return runCommandAsync(command, args, commandCwd);
+    if (command !== 'gh') return runCommand(command, args, commandCwd);
     if (args[0] === 'repo') return JSON.stringify({ nameWithOwner: 'example/benchmarks' });
     if (args[1] === 'list') {
       if (request)
@@ -148,13 +148,6 @@ async function fixture() {
   };
 }
 
-it.concurrent('parses standard GitHub remote URLs without calling gh repo view', () => {
-  expect(parseGithubRepo('https://github.com/MusseJusse/atlas.git')).toBe('MusseJusse/atlas');
-  expect(parseGithubRepo('git@github.com:MusseJusse/atlas.git')).toBe('MusseJusse/atlas');
-  expect(parseGithubRepo('https://github.com/MusseJusse/atlas')).toBe('MusseJusse/atlas');
-  expect(parseGithubRepo('/tmp/remote.git')).toBeNull();
-});
-
 it.concurrent('skips PRs and validation commands when the source matches main', async () => {
   const test = await fixture();
   expect(await syncData(test)).toBeNull();
@@ -173,7 +166,7 @@ it.concurrent('creates and updates one data PR, while repeated identical syncs d
   expect(
     test.calls.filter(([command, args]) => command === 'gh' && args[1] === 'create'),
   ).toHaveLength(1);
-  expect(test.calls.filter(([command]) => command === 'pnpm')).toHaveLength(4);
+  expect(test.calls.filter(([command]) => command === 'pnpm')).toHaveLength(2);
 
   test.next[0]!.release.name = 'Second update';
   expect(await syncData(test)).toBe(test.url);
@@ -192,26 +185,6 @@ it.concurrent('creates and updates one data PR, while repeated identical syncs d
   await test.expectCallerUntouched();
 });
 
-it.concurrent('reuses root node_modules when pnpm-lock.yaml matches origin/main', async () => {
-  const test = await fixture();
-  const lockfile = "lockfileVersion: '9.0'\n";
-  await test.git('checkout', 'main');
-  await writeFile(join(test.cwd, 'pnpm-lock.yaml'), lockfile);
-  await test.git('add', 'pnpm-lock.yaml');
-  await test.git('commit', '-m', 'Add lockfile');
-  await test.git('push', 'origin', 'main');
-  await test.git('checkout', 'my-work');
-  await writeFile(join(test.cwd, 'pnpm-lock.yaml'), lockfile);
-  await mkdir(join(test.cwd, 'node_modules'), { recursive: true });
-
-  test.next[0]!.release.name = 'Reuse deps update';
-  expect(await syncData(test)).toBe(test.url);
-  const pnpmCalls = test.calls
-    .filter(([command]) => command === 'pnpm')
-    .map(([, args]) => args[0]);
-  expect(pnpmCalls.sort()).toEqual(['check', 'exec', 'test']);
-});
-
 it.concurrent('rebuilds an unchanged sync PR when the data on main has moved', async () => {
   const test = await fixture();
   test.next[0]!.release.name = 'First update';
@@ -220,8 +193,8 @@ it.concurrent('rebuilds an unchanged sync PR when the data on main has moved', a
   await test.git('worktree', 'add', '--detach', external, 'origin/main');
   const path = join(external, 'src/data/benchmarks.json');
   await writeFile(path, JSON.stringify(JSON.parse(await readFile(path, 'utf8')), null, 2));
-  await runCommandAsync('git', ['commit', '-am', 'Data change on main'], external);
-  await runCommandAsync('git', ['push', 'origin', 'HEAD:refs/heads/main'], external);
+  await runCommand('git', ['commit', '-am', 'Data change on main'], external);
+  await runCommand('git', ['push', 'origin', 'HEAD:refs/heads/main'], external);
   await test.git('worktree', 'remove', '--force', external);
 
   expect(await syncData(test)).toBe(test.url);
@@ -245,8 +218,8 @@ it.concurrent('ignores a fork PR that uses a sync branch name', async () => {
   const test = await fixture();
   test.next[0]!.release.name = 'First update';
   const fork = { url: 'https://github.com/example/benchmarks/pull/2', headRefName: 'data/model-sync-deadbeef', headRefOid: 'a'.repeat(40), isCrossRepository: true };
-  const run: CommandRunner = (command, args, cwd, inherit) =>
-    command === 'gh' && args[1] === 'list' ? JSON.stringify([fork]) : test.run(command, args, cwd, inherit);
+  const run: CommandRunner = async (command, args, cwd) =>
+    command === 'gh' && args[1] === 'list' ? JSON.stringify([fork]) : test.run(command, args, cwd);
   expect(await syncData({ ...test, run })).toBe(test.url);
 });
 
@@ -273,9 +246,9 @@ it.concurrent('preserves non-data edits that someone adds to the managed PR bran
   await test.git('worktree', 'add', '--detach', external, `origin/${branch}`);
   try {
     await writeFile(join(external, 'README.md'), 'A manual edit on the PR');
-    await runCommandAsync('git', ['add', 'README.md'], external);
-    await runCommandAsync('git', ['commit', '-m', 'Manual edit'], external);
-    await runCommandAsync('git', ['push', 'origin', `HEAD:refs/heads/${branch}`], external);
+    await runCommand('git', ['add', 'README.md'], external);
+    await runCommand('git', ['commit', '-m', 'Manual edit'], external);
+    await runCommand('git', ['push', 'origin', `HEAD:refs/heads/${branch}`], external);
   } finally {
     await test.git('worktree', 'remove', '--force', external);
   }
@@ -283,6 +256,6 @@ it.concurrent('preserves non-data edits that someone adds to the managed PR bran
   test.next[0]!.release.name = 'Second update';
   await expect(syncData(test)).rejects.toThrow('non-data changes');
   expect(await test.git('--git-dir', test.remote, 'rev-parse', `refs/heads/${branch}`)).toBe(head);
-  expect(test.calls.filter(([command]) => command === 'pnpm')).toHaveLength(4);
+  expect(test.calls.filter(([command]) => command === 'pnpm')).toHaveLength(2);
   await test.expectCallerUntouched();
 });

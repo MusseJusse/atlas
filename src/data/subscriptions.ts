@@ -1,14 +1,10 @@
 import snapshot from 'virtual:subscriptions';
 import type { Model } from './schema';
 import type { SubscriptionModel, SubscriptionPlan, SubscriptionSnapshot } from './subscription-schema';
-import { pricingStore } from '../pricing-store';
 
 export const subscriptionSource = snapshot;
-export type PricingSettings = {
-  pricingMode: 'api' | 'subscription';
-  subscriptionPlans: Record<string, string>;
-  countResets: boolean;
-};
+/** Plans are keyed by provider. A provider without one uses each model's default plan. */
+export type Pricing = { mode: 'api' | 'subscription'; plans: Partial<Record<string, string>>; countResets: boolean };
 export type TaskPricing =
   | { basis: 'api-fallback'; reason: string }
   | { basis: 'subscription'; apiCost: number | null; plan: string; feeUsd: number; confidence: string;
@@ -22,13 +18,10 @@ export const subscriptionProviders = [...new Map(snapshot.models.map((model) => 
     .sort((a, b) => a.feeUsd - b.feeUsd || a.id.localeCompare(b.id)),
 }])).values()];
 
-/** Unknown URL plan IDs are discarded; supported provider/plan pairs retain their exact names. */
-export function readSubscriptionPlans(values: string[]) {
-  return Object.fromEntries(subscriptionProviders.flatMap((provider) => {
-    const plan = values.map((value) => value.split(':')).find(([id, ...parts]) =>
-      id === provider.id && provider.plans.some((plan) => plan.id === parts.join(':')));
-    return plan ? [[provider.id, plan.slice(1).join(':')]] : [];
-  }));
+/** Read `provider:plan` pairs, discarding unknown plans. */
+export function readPlans(values: readonly string[]): Pricing['plans'] {
+  return Object.fromEntries(subscriptionProviders.flatMap(({ id, plans }) =>
+    plans.filter((plan) => values.includes(`${id}:${plan.id}`)).slice(0, 1).map((plan) => [id, plan.id])));
 }
 
 export function blendedApiPrice(model: Extract<SubscriptionModel, { mix: unknown }>) {
@@ -62,13 +55,13 @@ const resetBoosts = new Map(snapshot.resets.map((tracker) =>
   [tracker.provider, resetBoost(tracker, snapshot.sourceGeneratedAt)]));
 
 /** Resolve only the main Intelligence Index task costs, preserving every measured API value. */
-export function subscriptionRows(rows: Model[], settings: PricingSettings): Model[] {
-  if (settings.pricingMode === 'api') return rows;
+export function subscriptionRows(rows: Model[], pricing: Pricing): Model[] {
+  if (pricing.mode === 'api') return rows;
   return rows.map((model) => {
     const fallback = (reason: string): Model => ({ ...model, taskPricing: { basis: 'api-fallback', reason } });
     const data = byFamily.get(model.family);
     if (!data) return fallback('No subscription estimate for this model.');
-    const planId = settings.subscriptionPlans[data.provider] ?? data.defaultPlan;
+    const planId = pricing.plans[data.provider] ?? data.defaultPlan;
     const plan = data.plans.find((plan) => plan.id === planId);
     if (!plan) return fallback('Selected plan has no estimate for this model.');
     // Benchmark refreshes also change scores and unrelated models. Validate rates per model.
@@ -76,7 +69,7 @@ export function subscriptionRows(rows: Model[], settings: PricingSettings): Mode
       return fallback('API prices changed since the subscription capture.');
     const apiPrice = 'mix' in data ? blendedApiPrice(data) : 1;
     if (apiPrice <= 0) return fallback('No comparable API token price.');
-    const boost = settings.countResets ? resetBoosts.get(data.provider) ?? 1 : 1;
+    const boost = pricing.countResets ? resetBoosts.get(data.provider) ?? 1 : 1;
     const ratio = ('apiRatio' in plan ? plan.apiRatio : plan.usdPerMtok / apiPrice) / boost;
     return { ...model, cost: model.cost === null ? null : model.cost * ratio, taskPricing: {
       basis: 'subscription', apiCost: model.cost, plan: plan.id, feeUsd: plan.feeUsd,
@@ -86,21 +79,15 @@ export function subscriptionRows(rows: Model[], settings: PricingSettings): Mode
   });
 }
 
-export function pricingDisclosure(rows: Model[], countResets: boolean) {
-  const plans = [...new Set(rows.flatMap((row) => row.taskPricing?.basis === 'subscription' ? [row.taskPricing.plan] : []))];
-  const hasDirectRatio = rows.some((row) => row.taskPricing?.basis === 'subscription' && row.taskPricing.reading);
+/** Say what the estimates assume, for the chart's accessible description. */
+export function pricingDisclosure(rows: readonly Model[], countResets: boolean) {
+  const estimates = rows.flatMap(({ taskPricing }) => (taskPricing?.basis === 'subscription' ? [taskPricing] : []));
+  const plans = [...new Set(estimates.map((estimate) => estimate.plan))].join(', ') || 'none';
   return [
-    hasDirectRatio
-      ? 'Estimated subscription pricing. One model uses the full allowance. Uses MyPriors API-cost ratios where available and an external coding token mix otherwise.'
-      : 'Estimated subscription pricing. One model uses the full allowance. External coding token mix across reasoning levels.',
-    `MyPriors pricing captured ${snapshot.capturedAt.slice(0, 10)}. ${plans.length ? `Plans: ${plans.join(', ')}.` : 'No supported plan estimates.'}`,
-    `${countResets ? 'Includes confirmed bonus resets where available' : 'Excludes bonus resets'}. ${rows.some((row) => row.taskPricing?.basis === 'api-fallback') ? 'Includes API fallback.' : 'Subscription estimates only.'}`,
-  ];
+    `Estimated subscription pricing. One model uses the full allowance. ${estimates.some((estimate) => estimate.reading)
+      ? 'Uses MyPriors API-cost ratios where available and an external coding token mix otherwise.'
+      : 'External coding token mix across reasoning levels.'}`,
+    `MyPriors pricing captured ${snapshot.capturedAt.slice(0, 10)}. Plans: ${plans}.`,
+    `${countResets ? 'Includes confirmed' : 'Excludes'} bonus resets. ${estimates.length < rows.length ? 'Includes API fallback.' : 'Subscription estimates only.'}`,
+  ].join(' ');
 }
-
-pricingStore.register({
-  capturedAt: snapshot.capturedAt,
-  readSubscriptionPlans,
-  subscriptionRows,
-  pricingDisclosure,
-});

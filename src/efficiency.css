@@ -1,13 +1,7 @@
-@import 'tailwindcss/theme.css' layer(theme);
-@import './tailwind-config.css';
-@import 'tailwindcss/utilities.css' layer(utilities) source(none);
-@source './Efficiency.tsx';
-
 /* Efficiency price ladder. Rows share one log cost axis; positions are percentages of the track. */
-.efficiency-workspace {
+#efficiency-workspace {
   --expanded: light-dark(#f4f7fc, #1f3049);
   overflow: hidden;
-  box-shadow: var(--shadow-card);
 }
 
 /* Miniature legend mirroring the actual right-to-left arrow mark. */
@@ -30,7 +24,6 @@
 
 .ladder-row { --row-bg: var(--panel); border-top: 1px solid var(--line); background: var(--row-bg); transition: background-color 140ms ease; }
 .ladder-open { --row-bg: var(--expanded); }
-.ladder-empty { min-height: 62px; }
 .ladder-toggle { width: 100%; min-height: 62px; padding-block: 0; text-align: left; }
 .ladder-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
@@ -131,7 +124,7 @@
   .ladder-score-prefix { display: none; }
 }
 @media (width <= 600px) {
-  .efficiency-workspace { box-shadow: none; }
+  #efficiency-workspace { box-shadow: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ladder-row, .ladder-chevron, .ladder-chevron svg { transition: none; }

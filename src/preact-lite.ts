@@ -1,78 +1,25 @@
-import { createElement, options, type ComponentType } from 'preact';
-import type { FC } from 'react';
+import { options } from 'preact';
 
-const svgAttr = /^(?:stroke|fill|text|font|clip|dominant|pointer)[A-Z]/;
-const upper = /[A-Z]/g;
+// Components use React's types and prop names. This maps the few that Preact passes to the DOM unchanged.
+const svgProp = /^(?:stroke|fill|text|font|clip|dominant|pointer)[A-Z]/;
 const unitless = /^(?:opacity|zIndex|flex|flexGrow|flexShrink|fontWeight|lineHeight|order|zoom|fillOpacity|strokeOpacity)$/;
-const nonTextInput = /^(?:checkbox|radio|file)$/;
+const eventProps: Partial<Record<string, string>> = { onFocus: 'onFocusIn', onBlur: 'onFocusOut' };
+const textInput = { onChange: 'onInput' };
 
-const prevVnode = options.vnode;
+function withUnits(style: object) {
+  return Object.fromEntries(Object.entries(style).map(([name, value]: [string, unknown]) =>
+    [name, typeof value === 'number' && value !== 0 && !name.startsWith('--') && !unitless.test(name) ? `${value}px` : value]));
+}
+
+const previous = options.vnode?.bind(options);
 options.vnode = (vnode) => {
-  if (typeof vnode.type === 'string' && vnode.props) {
-    const type = vnode.type;
-    const props = vnode.props as Record<string, unknown>;
-    if ((type === 'input' || type === 'textarea') && props.onChange && !props.onInput && !nonTextInput.test(String(props.type ?? ''))) {
-      props.onInput = props.onChange;
-      delete props.onChange;
-    }
-    if (props.onFocus && !props.onFocusIn) {
-      props.onFocusIn = props.onFocus;
-      delete props.onFocus;
-    }
-    if (props.onBlur && !props.onFocusOut) {
-      props.onFocusOut = props.onBlur;
-      delete props.onBlur;
-    }
-    for (const key in props) {
-      if (svgAttr.test(key)) {
-        const mapped = key.replace(upper, '-$&').toLowerCase();
-        if (!(mapped in props)) {
-          props[mapped] = props[key];
-          delete props[key];
-        }
-      }
-    }
-    const style = props.style;
-    if (style && typeof style === 'object') {
-      // Copy first, since callers share style objects and still read their numbers.
-      const s = (props.style = { ...style }) as Record<string, unknown>;
-      for (const k in s) {
-        const v = s[k];
-        if (typeof v === 'number' && v !== 0 && !k.startsWith('--') && !unitless.test(k)) {
-          s[k] = `${v}px`;
-        }
-      }
-    }
+  if (typeof vnode.type === 'string') {
+    const names = vnode.type === 'input' || vnode.type === 'textarea' ? { ...eventProps, ...textInput } : eventProps;
+    const props = Object.entries(vnode.props).map(([name, value]: [string, unknown]) => [
+      svgProp.test(name) ? name.replace(/[A-Z]/g, '-$&').toLowerCase() : names[name] ?? name,
+      name === 'style' && typeof value === 'object' && value ? withUnits(value) : value,
+    ]);
+    vnode.props = { ...Object.fromEntries(props), children: vnode.props.children };
   }
-  prevVnode?.(vnode);
+  previous?.(vnode);
 };
-
-function shallowDiff(a: Record<string, unknown>, b: Record<string, unknown>) {
-  for (const k in a) if (a[k] !== b[k]) return true;
-  for (const k in b) if (!(k in a)) return true;
-  return false;
-}
-
-export function memo<P extends object>(Comp: FC<P>): FC<P> {
-  function Memoed(this: { props: P; shouldComponentUpdate?: (next: P) => boolean }, props: P) {
-    this.shouldComponentUpdate = (next) => shallowDiff(this.props as Record<string, unknown>, next as Record<string, unknown>);
-    return createElement(Comp as unknown as ComponentType<P>, props);
-  }
-  (Memoed as unknown as { prototype: { isReactComponent: boolean } }).prototype.isReactComponent = true;
-  return Memoed as unknown as FC<P>;
-}
-
-export function flushSync<R>(callback: () => R): R {
-  let flush: (() => void) | undefined;
-  const prev = options.debounceRendering;
-  options.debounceRendering = (cb) => {
-    flush = cb;
-  };
-  try {
-    const result = callback();
-    if (flush) flush();
-    return result;
-  } finally {
-    options.debounceRendering = prev;
-  }
-}

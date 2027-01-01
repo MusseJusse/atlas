@@ -1,4 +1,4 @@
-/** Replaces a page whose code or data failed to download. A new deploy removes old files, so reloading usually fixes it. */
+/** Replaces a page that failed to download. A new deploy removes old files, so reloading usually fixes it. */
 export function LoadFailed() {
   return (
     <p className="route-loading" role="alert">

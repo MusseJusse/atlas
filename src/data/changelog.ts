@@ -1,117 +1,72 @@
 import type { ChangeBatch, ChangeHistory, FieldChange, ModelChange } from './schema.ts';
 
-export type { ChangeKind, FieldChange, ModelChange, ChangeHistory } from './schema.ts';
-
-const timingFields = new Set<FieldChange['field']>(['speed', 'time', 'codingTime']);
-
-export function isTimingField(field: FieldChange['field']) {
-  return timingFields.has(field);
+const timingFields = ['speed', 'time', 'codingTime'];
+/** Speeds and times drift on almost every sync, so the changelog hides them unless asked. */
+export function isTimingField({ field }: FieldChange) {
+  return timingFields.includes(field);
 }
 
-/** Ignore IEEE-754 floating-point noise that does not reflect a real measurement change. */
-export function isEpsilonChange(before: FieldChange['before'], after: FieldChange['after']) {
-  return (
-    typeof before === 'number' &&
-    typeof after === 'number' &&
-    Math.abs(before - after) <= 1e-9 * Math.max(Math.abs(before), Math.abs(after))
-  );
-}
-
-/** Count a model once per kind and snapshot, even if several reasoning efforts changed. */
+/** Count a model once per kind, even if several reasoning efforts changed. */
 export function countChanges(changes: readonly ModelChange[]) {
-  const added = new Set<string>();
-  const removed = new Set<string>();
-  const updated = new Set<string>();
-  const nonTiming = new Set<string>();
-  for (const { name, kind, fields } of changes) {
-    if (kind === 'added') added.add(name);
-    else if (kind === 'removed') removed.add(name);
-    else {
-      for (const { field, before, after } of fields) {
-        if (isEpsilonChange(before, after)) continue;
-        updated.add(name);
-        if (!isTimingField(field)) {
-          nonTiming.add(name);
-          break;
-        }
-      }
-    }
-  }
-  return { added: added.size, removed: removed.size, updated: updated.size, nonTiming: nonTiming.size };
+  const count = (matches: (change: ModelChange) => boolean) => new Set(changes.filter(matches).map((change) => change.name)).size;
+  return {
+    added: count(({ kind }) => kind === 'added'),
+    removed: count(({ kind }) => kind === 'removed'),
+    updated: count(({ kind }) => kind === 'updated'),
+    /** Models with an update other than timing. */
+    nonTiming: count(({ kind, fields }) => kind === 'updated' && fields.some((field) => !isTimingField(field))),
+  };
 }
 
-/** Bundled history: `counts` cover every change, but `updated` entries live in the lazily fetched archive asset. */
-export type SummaryChangeHistory = Omit<ChangeHistory, 'updates'> & {
-  updates: (Omit<ChangeBatch, 'previousFetchedAt'> & { counts: ReturnType<typeof countChanges> })[];
-};
-export type ChangelogArchive = Record<string, ModelChange[]>;
-
-export type EncodedChangelogArchive = {
-  s: string[];
-  m: [number, number, number][];
-  t: [string, number][];
-  r: [number[], number[], number[], unknown[], unknown[]];
+/** The bundled history. `counts` cover every change, but `updated` entries are in the archive, which downloads on demand. */
+export type ChangeSummary = Omit<ChangeHistory, 'updates'> & {
+  updates: (Pick<ChangeBatch, 'checkedAt' | 'changes'> & { counts: ReturnType<typeof countChanges> })[];
 };
 
-export function decodeChangelogArchive(raw: EncodedChangelogArchive): ChangelogArchive {
-  const { s, m, t, r } = raw;
-  const [mCol, fCount, fCol, bCol, aCol] = r;
-  const val = (v: unknown) => (Array.isArray(v) ? s[v[0] as number]! : v) as FieldChange['before'];
-  const archive: ChangelogArchive = Object.create(null);
-  let rowIdx = 0;
-  let fieldIdx = 0;
-  for (let i = 0; i < t.length; i++) {
-    const [checkedAt, count] = t[i]!;
-    const out = new Array<ModelChange>(count);
-    for (let j = 0; j < count; j++) {
-      const tuple = m[mCol[rowIdx]!]!;
-      const numFields = fCount[rowIdx]!;
-      rowIdx++;
-      const fields = new Array<FieldChange>(numFields);
-      for (let k = 0; k < numFields; k++) {
-        fields[k] = {
-          field: s[fCol[fieldIdx]!] as FieldChange['field'],
-          before: val(bCol[fieldIdx]),
-          after: val(aCol[fieldIdx]),
-        };
-        fieldIdx++;
-      }
-      out[j] = { id: s[tuple[0]]!, name: s[tuple[1]]!, effortLabel: s[tuple[2]]!, kind: 'updated', fields };
-    }
-    archive[checkedAt] = out;
-  }
-  return archive;
+/** Updated models as JSON. Each batch refers to `models` by index, since the same few hundred recur in every one. */
+export type Archive = {
+  models: Pick<ModelChange, 'id' | 'name' | 'effortLabel'>[];
+  batches: Record<string, [model: number, fields: [FieldChange['field'], FieldChange['before'], FieldChange['after']][]][]>;
+};
+
+/** One batch's updated models. */
+export function archivedChanges({ models, batches }: Archive, checkedAt: string): ModelChange[] {
+  return (batches[checkedAt] ?? []).map(([model, fields]) => ({
+    ...models[model]!,
+    kind: 'updated',
+    fields: fields.map(([field, before, after]) => ({ field, before, after })),
+  }));
 }
 
-export const fieldLabels = {
-  id: 'Model ID',
-  family: 'Model family',
-  name: 'Name',
-  variant: 'Variant',
-  lab: 'Lab ID',
-  labName: 'Lab',
-  released: 'Release date',
-  open: 'Open weights',
-  deprecated: 'Deprecated',
-  effort: 'Reasoning ID',
-  effortLabel: 'Reasoning',
-  effortOrder: 'Reasoning order',
-  intelligence: 'Intelligence index',
-  omniscience: 'AA-Omniscience',
-  terminalBench40: 'Terminal-Bench 4.0',
-  frontierCode20: 'FrontierCode 2.0',
-  codingCost: 'Coding cost per task',
-  codingTokens: 'Coding tokens per task',
-  codingTime: 'Coding time per task',
-  codingTokensTotal: 'Coding total tokens',
-  codingCostTotal: 'Coding total cost',
-  cost: 'Cost per task',
-  costTotal: 'Total cost',
-  tokens: 'Tokens per task',
-  tokensTotal: 'Total tokens',
-  speed: 'Output speed',
-  time: 'Time per task',
-  inputPrice: 'Input price',
-  outputPrice: 'Output price',
-  context: 'Context tokens',
-} as const satisfies Record<FieldChange['field'], string>;
+/** Whole numbers stay exact. The rest keep five significant digits, or whole cents for totals, or eight digits when five would hide the change. Null when even eight show none. */
+function rounded({ field, before, after }: FieldChange): [FieldChange['field'], FieldChange['before'], FieldChange['after']] | null {
+  const isTotal = field === 'costTotal' || field === 'codingCostTotal';
+  const round = (value: FieldChange['before'], digits: number) => {
+    if (typeof value !== 'number' || Number.isInteger(value)) return value;
+    return +(isTotal && digits === 5 ? value.toFixed(2) : value.toPrecision(digits));
+  };
+  const digits = [5, 8].find((digits) => round(before, digits) !== round(after, digits));
+  return digits ? [field, round(before, digits), round(after, digits)] : null;
+}
+
+/** Split the stored history into the bundled summary and the archive. */
+export function splitHistory(history: ChangeHistory): { summary: ChangeSummary; archive: Archive } {
+  const models = new Map<string, number>();
+  const batches = history.updates.map(({ checkedAt, changes }) => {
+    const updated = changes.flatMap(({ kind, id, name, effortLabel, fields }) => {
+      const kept = fields.flatMap((field) => { const pair = rounded(field); return pair ? [pair] : []; });
+      if (kind !== 'updated' || !kept.length) return [];
+      const key = JSON.stringify({ id, name, effortLabel });
+      const model = models.get(key) ?? models.size;
+      models.set(key, model);
+      return [[model, kept] satisfies Archive['batches'][string][number]];
+    });
+    return [checkedAt, updated] as const;
+  });
+  const archive: Archive = { models: [...models.keys()].map((key) => JSON.parse(key)), batches: Object.fromEntries(batches) };
+  const updates = history.updates.map(({ checkedAt, changes }) => {
+    const listed = changes.filter((change) => change.kind !== 'updated');
+    return { checkedAt, changes: listed, counts: countChanges([...listed, ...archivedChanges(archive, checkedAt)]) };
+  });
+  return { summary: { ...history, updates }, archive };
+}
